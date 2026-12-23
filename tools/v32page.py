@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""v32page.py: a web page that plays a cartridge with v32emu.
+
+  v32page.py [CART.v32] [options] [-o PAGE.html]
+
+By default everything goes into the one page: emulator, cartridge, card and BIOS. It works from disk and from any
+web server. With --server the page is small: it uses the emulator of a server, and the cartridge beside the page.
+
+  --server URL      folder of the server's embed.js, e.g. https://lab46.example.edu/v32emu (or /v32emu on the same server)
+  --embed FILE      the embed.js to put into the page (default: beside this program, or in ../build/web)
+  --js              with --server: the cartridge goes into CART.v32.js beside the page, so that it also works from disk
+  --features LIST   only these of open,reload,restart,panel,random,trace,fullscreen,sound,card,status,pad; or --features=-panel,-trace:
+                    all but these. A page with a cartridge does not open others unless "open" is listed
+  --bios FILE       a BIOS other than StubBios      --card FILE   the memory card to begin with
+  --title TEXT      the page's title                --fixed-rng N the same random numbers in every run
+"""
+import argparse, base64, html, os, sys
+P = argparse.ArgumentParser(usage=__doc__, add_help=True)
+P.add_argument('cart', nargs='?')
+P.add_argument('-o', '--output')
+for o in 'server embed features bios card title fixed-rng'.split(): P.add_argument('--' + o)
+P.add_argument('--js', action='store_true')
+A = P.parse_args()
+here = os.path.dirname(os.path.abspath(__file__))
+out = A.output or (os.path.splitext(os.path.basename(A.cart))[0] + '.html' if A.cart else 'v32emu.html')
+folder = os.path.dirname(os.path.abspath(out))
+
+def read(path):
+    try:
+        with open(path, 'rb') as f: return f.read()
+    except OSError as e: sys.exit('v32page: %s: %s' % (path, e.strerror))
+
+files, attributes = {}, {'whole': ''}
+for kind, sign in (('cart', b'V32-CART'), ('bios', b'V32-BIOS'), ('card', b'V32-MEMC')):
+    path = getattr(A, kind)
+    if not path: continue
+    data = read(path)
+    if data[:8] != sign: sys.exit('v32page: %s is not a Vircon32 %s' % (path, {'cart': 'cartridge', 'bios': 'BIOS', 'card': 'memory card'}[kind]))
+    # beside the page: named relative to it; inside the page: by its own name
+    attributes[kind] = os.path.basename(path) if not A.server or A.js else os.path.relpath(path, folder).replace(os.sep, '/')
+    files[attributes[kind]] = data
+if A.features is not None: attributes['features'] = A.features
+if A.fixed_rng is not None: attributes['fixed-rng'] = A.fixed_rng
+if A.title: attributes['title'] = A.title
+if not A.cart: attributes.update({'options': '', 'storage': ''})
+
+def script(names):
+    return '(window.v32files = window.v32files || {});\n' + ''.join('window.v32files[%s] = "%s";\n' % (
+        '"' + n.replace('\\', '\\\\').replace('"', '\\"').replace('<', '\\u003c') + '"', base64.b64encode(files[n]).decode()) for n in names)
+
+if A.server:
+    scripts = ''
+    if A.js and files:
+        name = (os.path.basename(A.cart) if A.cart else os.path.splitext(os.path.basename(out))[0]) + '.js'
+        with open(os.path.join(folder, name), 'w') as f: f.write(script(files))
+        scripts = '<script src="%s"></script>\n' % html.escape(name)
+    scripts += '<script src="%s/embed.js"></script>\n' % html.escape(A.server.rstrip('/'))
+else:
+    embed = A.embed or next((p for p in (os.path.join(here, 'embed.js'), os.path.join(here, '..', 'build', 'web', 'embed.js')) if os.path.exists(p)), None)
+    if not embed: sys.exit('v32page: no embed.js found: name it with --embed, or use --server')
+    scripts = ('<script>\n%s</script>\n' % script(files) if files else '') + '<script>\n%s</script>\n' % read(embed).decode().replace('</script', '<\\/script')
+title = A.title or (os.path.splitext(os.path.basename(A.cart))[0] if A.cart else 'v32emu')
+page = '''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>%s</title>
+<style>body { margin: 0; background: #12181f; } .v32emu { min-height: 100vh; }</style>
+</head>
+<body>
+<div data-v32emu%s></div>
+%s</body>
+</html>
+''' % (html.escape(title), ''.join(' data-%s' % k + ('="%s"' % html.escape(v) if v or k == 'storage' else '') for k, v in attributes.items()), scripts)
+with open(out, 'w') as f: f.write(page)
+print('wrote %s (%d KB)' % (out, len(page) // 1024))

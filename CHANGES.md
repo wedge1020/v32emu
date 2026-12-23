@@ -1,0 +1,18 @@
+# Changes
+
+## 20261223-dev, second build
+- The console is v32sim's `core/` now (`libv32core.a`); the copies here are gone. Textures take 4 bytes a pixel instead of 16 or 24.
+- V32TRACE: `--v32trace`, F7, F8, and in the browser.
+- `--fixed-rng` (F6), `--host-math`, `--features`.
+- Debug panel: averages, 95th percentiles and peaks.
+- Web: `embed.js` for pages anywhere, with their own cartridge and choice of features; Reload; `tools/v32page.py`; `docs/WEB.md`.
+
+## 20261223-dev
+First version: phases 0 and 1 of the v32core plan.
+- `core/`: v32sim's hardware sources, unchanged, as a library (`v32core.h`), with an interpreter that runs a frame at a time.
+- Its own math functions, so that native, WebAssembly and ARM builds give the same bits. With each C library's own, the last bit
+  of SIN, ACOS, ATAN2 and of rotated drawing differed.
+- `core/gpu_fb.c`: paints v32sim's queue of draws four pixels at a time: 2.5 to 3.5 times as fast natively, same pictures.
+- `host/`: the SDL3 window, sound, keyboard and controllers; the debug panel; `v32emu-headless`, with v32sim's test options.
+- `web/`: the browser page, also as one file.
+- `tests/`: comparison with v32sim and the stock ConsoleLogic.

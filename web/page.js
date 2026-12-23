@@ -1,0 +1,254 @@
+// v32emu in a page. embed.js is this file with page.css, StubBios and the emulator itself inside, so that any
+// page can load it with one <script>, from any server or from disk. See docs/WEB.md for the attributes.
+//
+//   <div data-v32emu data-cart="game.v32" data-features="restart,fullscreen,sound"></div>
+//   <script src="https://server/v32emu/embed.js"></script>
+//
+// Files are named relative to the page, not to embed.js. What must last (a BIOS, the memory cards) is kept in
+// this browser's IndexedDB.
+(() => {
+const box = document.querySelector('[data-v32emu]') || document.body.appendChild(document.createElement('div'));
+const set = { ...box.dataset };                        // cart, bios, card, features, fixedRng, hostMath, storage, options, title
+if ('options' in set)                                  // the page lets its address choose: ?cart=game.v32&features=-panel
+  for (const [k, v] of new URLSearchParams(location.search)) set[k.replace(/-(.)/g, (m, c) => c.toUpperCase())] = v;
+
+// ---- features: "a,b" only these, "-a,-b" all but these. A page with a cartridge of its own does not open others
+// unless it says so ----
+const all = ['open', 'reload', 'restart', 'panel', 'random', 'trace', 'fullscreen', 'sound', 'card', 'status', 'pad'];
+const list = (set.features || '').split(',').map(s => s.trim()).filter(Boolean);
+const only = list.filter(s => s[0] !== '-');
+const has = f => list.includes('-' + f) ? false : only.length ? only.includes(f) : f === 'open' ? !set.cart : true;
+
+box.classList.add('v32emu');
+if ('whole' in set) box.classList.add('whole');
+const style = document.createElement('style');
+style.textContent = V32EMU_CSS;
+document.head.append(style);
+const button = (f, id, text, title) => has(f) ? `<button data-id="${id}" title="${title || ''}">${text}</button>` : '';
+box.innerHTML = `
+<div class="screen">
+  <canvas id="canvas" tabindex="0" aria-label="Vircon32 screen"></canvas>
+  <div class="start" data-id="start">${button('open', 'open', 'Open a cartridge (.v32)').replace('<button', '<button class="main"')}<p data-id="hint">Loading the emulator…</p></div>
+</div>
+${has('pad') ? `<div class="pad" aria-label="On-screen gamepad">
+  <div><button data-b="9">L</button><button data-b="2">▲</button><span></span><button data-b="0">◀</button><button data-b="3">▼</button><button data-b="1">▶</button></div>
+  <div><button data-b="4">Start</button><button data-b="7">X</button><button data-b="10">R</button><button data-b="8">Y</button><button data-b="6">B</button><button data-b="5">A</button></div>
+</div>` : ''}
+<nav>
+  ${button('open', 'cart', 'Open…', 'A cartridge or BIOS; with a V32TRACE meta and labels file if you like')}
+  ${button('reload', 'reload', 'Reload', 'Read the cartridge again and start it: after a new build')}
+  ${button('restart', 'restart', 'Restart', 'F2')}
+  ${button('panel', 'panel', 'Debug panel', '` (the key left of 1)')}
+  ${button('fullscreen', 'full', 'Full screen')}
+  ${button('sound', 'mute', 'Mute')}
+  ${button('card', 'save', 'Save card', 'The memory card, to a file')}
+  ${button('card', 'load', 'Load card', 'The memory card, from a file')}
+  ${button('random', 'random', 'Fix random', 'F6: the same random numbers whatever seed the program takes, for tests')}
+  ${button('trace', 'trace', 'Record trace', "V32TRACE (F7); F8 sets a marker. Needs the translator's .v32trace.meta and .labels.txt")}
+  <span class="status" data-id="status"></span>
+</nav>
+<input type="file" data-id="file" accept=".v32,.meta,.txt" multiple hidden>
+<input type="file" data-id="tracefiles" accept=".meta,.txt" multiple hidden>
+<input type="file" data-id="cardfile" accept=".memc" hidden>`;
+const $ = id => box.querySelector(`[data-id="${id}"]`), canvas = box.querySelector('canvas');
+const click = (id, f) => { const b = $(id); if (b) b.onclick = f; };
+if (!box.querySelector('nav button') && !has('status')) box.querySelector('nav').hidden = true;
+
+// Pages of several people can share one server (and so one IndexedDB): each folder of pages has its own drawer
+const storage = 'storage' in set ? set.storage : location.pathname.replace(/[^/]*$/, '');
+const keepAt = '/keep' + (storage ? '/' + encodeURIComponent(storage) : '');
+let cardName = null, ready = false, savedAt = 0, waiting = null, haveBios = false, again = null;
+
+window.Module = {
+  canvas, noExitRuntime: true,
+  printErr: t => console.warn(t),
+  onAbort: why => { $('start').hidden = false; hint('The emulator stopped: ' + why + '. Reload the page to go on.'); },
+  preRun: [() => {
+    const { FS, IDBFS } = Module;
+    FS.mkdir('/trace'); FS.mkdir('/trace/out');
+    FS.mkdirTree(keepAt); FS.mount(IDBFS, {}, keepAt);
+    Module.addRunDependency('keep');
+    FS.syncfs(true, err => {
+      if (err) console.warn('nothing can be kept in this browser:', err);
+      if (!FS.analyzePath(keepAt + '/cards').exists) FS.mkdir(keepAt + '/cards');
+      FS.symlink(keepAt + '/cards', '/cards');
+      Module.removeRunDependency('keep');
+    });
+  }],
+  onRuntimeInitialized: () => setTimeout(started, 0)          // after main() has set the window up
+};
+const call = (name, type, ...args) => Module.ccall(name, type, args.map(a => typeof a === 'string' ? 'string' : 'number'), args);
+const command = c => { call('v32web_command', null, c.charCodeAt(0)); canvas.focus(); };
+const keep = () => new Promise(done => Module.FS.syncfs(false, err => { if (err) console.warn(err); done(); }));
+const hint = t => { $('hint').textContent = t; return false; };
+const signature = b => String.fromCharCode(...b.subarray(0, 8));
+const stem = name => name.replace(/\.[^.]*$/, '');
+const base = url => decodeURIComponent(url.split(/[?#]/)[0].split('/').pop());
+
+function insert(name, bytes) {
+  const p = Module._malloc(bytes.length);
+  if (!p) return hint('Not enough memory for this cartridge.');
+  Module.HEAPU8.set(bytes, p);
+  const ok = call('v32web_insert', 'number', name, p, bytes.length);
+  Module._free(p);
+  return ok;
+}
+
+// A file named by the page. Pages opened from disk may not read their neighbours, so a file can also come as a
+// script, made by tools/v32page.py: it puts the bytes into window.v32files.
+async function fetchBytes(url) {
+  const built = (window.v32files || {})[url];
+  if (built) return Uint8Array.from(atob(built), c => c.charCodeAt(0));
+  try { const r = await fetch(url, { cache: 'no-cache' }); if (r.ok) return new Uint8Array(await r.arrayBuffer()); } catch (e) {}
+  return null;
+}
+
+async function started() {
+  if (list.length || set.cart) call('v32web_features', null, all.filter(has).join(',') || 'none');
+  if (set.fixedRng !== undefined) call('v32web_fix_random', null, +set.fixedRng || 1);
+  if ('hostMath' in set) call('v32web_host_math', null, 1);
+  // the BIOS: the page's, else the one this browser was given, else StubBios
+  let bios = set.bios ? await fetchBytes(set.bios) : null;
+  if (!bios) try { bios = Module.FS.readFile(keepAt + '/bios.v32'); } catch (e) {}
+  if (!bios) bios = Uint8Array.from(atob(V32EMU_BIOS), c => c.charCodeAt(0));
+  haveBios = !!insert('bios.v32', bios);
+  ready = true;
+  hint(has('open') ? 'Or drop it anywhere on this page. Arrows, Enter = Start, X = A, Z = B, S = X, A = Y, Q = L, W = R. Controllers work too.' : '');
+  if (waiting) return open(waiting.name, waiting.bytes);
+  if (set.cart) loadCart();
+}
+
+async function loadCart() {                            // the page's own cartridge, and its card the first time
+  const bytes = await fetchBytes(set.cart), name = base(set.cart);
+  if (!bytes) {
+    $('start').hidden = false;
+    return hint('Could not load ' + set.cart + (location.protocol === 'file:' ? '. A page opened from disk cannot read files beside it: put both on a web server, or let tools/v32page.py make the page.' : '.'));
+  }
+  const card = '/cards/' + stem(name) + '.memc';
+  if (set.card && !Module.FS.analyzePath(card).exists) {
+    const b = await fetchBytes(set.card);
+    if (b && validCard(b)) Module.FS.writeFile(card, b); else console.warn('not a memory card:', set.card);
+  }
+  await open(name, bytes);
+  again = loadCart;
+}
+
+async function open(name, bytes) {
+  if (!ready) { waiting = { name, bytes }; return; }
+  const kind = signature(bytes);
+  if (kind !== 'V32-CART' && kind !== 'V32-BIOS') { $('start').hidden = false; return hint(name + ' is not a Vircon32 ROM.'); }
+  if (kind === 'V32-CART') placeTraceFiles(name);
+  if (!insert(kind === 'V32-CART' ? '/trace/' + name : name, bytes)) { $('start').hidden = false; return hint(call('v32web_error', 'string')); }
+  if (kind === 'V32-BIOS') {
+    Module.FS.writeFile(keepAt + '/bios.v32', bytes); keep();
+    haveBios = true;
+    if (!cardName) return hint('The BIOS is in. Now open a cartridge.');
+  } else {
+    cardName = stem(name) + '.memc';
+    if ('whole' in set) document.title = (set.title || stem(name)) + ' - v32emu';
+  }
+  $('start').hidden = true;
+  canvas.focus();
+}
+
+// V32TRACE: the translator's two files, given with the cartridge or later, go where the recorder looks for them
+let meta = null, labels = null;
+function placeTraceFiles(name) {
+  for (const [bytes, end] of [[meta, '.v32trace.meta'], [labels, '.labels.txt']])
+    if (bytes) Module.FS.writeFile('/trace/' + stem(name) + end, bytes);
+}
+async function readFiles(list) {                       // any of: cartridge or BIOS, .v32trace.meta, .labels.txt
+  const files = [...list], rom = files.find(f => !/\.(meta|txt)$/.test(f.name));
+  if (rom && files.length === 1) meta = labels = null;
+  for (const f of files) if (f !== rom) {
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    if (/\.meta$/.test(f.name)) meta = bytes; else labels = bytes;
+  }
+  if (rom) return open(rom.name, new Uint8Array(await rom.arrayBuffer()));
+  if (cardName) placeTraceFiles(cardName);
+}
+let recording = false;
+function traceChanged() {                              // also when F7 did it
+  const now = !!call('v32web_recording', 'number');
+  if (now === recording) return;
+  recording = now;
+  if ($('trace')) $('trace').textContent = now ? 'Stop trace' : 'Record trace';
+  if (now) return;
+  for (const f of Module.FS.readdir('/trace/out').filter(f => /_latest\./.test(f)))
+    download(f, Module.FS.readFile('/trace/out/' + f));
+}
+const toggleTrace = () => { command('t'); traceChanged(); };
+click('trace', () => { if (!cardName) return; if (recording || (meta && labels)) toggleTrace(); else $('tracefiles').click(); });
+$('tracefiles').onchange = async e => { await readFiles(e.target.files); e.target.value = ''; if (meta && labels) toggleTrace(); };
+
+function download(name, bytes) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([bytes]));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+// ---- opening files. Browsers that can (Chrome, Edge) keep hold of the file itself, so that Reload reads the
+// new build; the others hand over a copy ----
+async function pick() {
+  if (!window.showOpenFilePicker) return $('file').click();
+  let handles;
+  try { handles = await showOpenFilePicker({ multiple: true }); }
+  catch (e) { if (e.name !== 'AbortError') $('file').click(); return; }
+  const read = async () => readFiles(await Promise.all(handles.map(h => h.getFile())));
+  await read();
+  if (handles.some(h => /\.v32$/i.test(h.name))) again = read;
+}
+click('open', pick); click('cart', pick);
+click('reload', () => again ? again() : command('r'));
+$('file').onchange = async e => { if (e.target.files[0]) { again = null; await readFiles(e.target.files); } e.target.value = ''; };
+if (has('open')) {
+  addEventListener('dragover', e => { e.preventDefault(); box.classList.add('drag'); });
+  addEventListener('dragleave', () => box.classList.remove('drag'));
+  addEventListener('drop', async e => {
+    e.preventDefault(); box.classList.remove('drag');
+    if (!e.dataTransfer.files[0]) return;
+    again = null;
+    const item = e.dataTransfer.items[0], held = item && item.getAsFileSystemHandle && e.dataTransfer.files.length === 1 ? item.getAsFileSystemHandle() : null;
+    await readFiles(e.dataTransfer.files);
+    const h = held && await held.catch(() => null);
+    if (h && h.kind === 'file' && /\.v32$/i.test(h.name)) again = async () => readFiles([await h.getFile()]);
+  });
+}
+
+// ---- the other controls ----
+for (const [id, c] of [['restart', 'r'], ['panel', 'd'], ['random', 'e']]) click(id, () => command(c));
+click('full', () => { box.querySelector('.screen').requestFullscreen(); canvas.focus(); });
+let muted = false;
+click('mute', () => { muted = !muted; call('v32web_mute', null, +muted); $('mute').textContent = muted ? 'Unmute' : 'Mute'; canvas.focus(); });
+for (const b of box.querySelectorAll('[data-b]')) {
+  const press = down => e => { e.preventDefault(); call('v32web_button', null, +b.dataset.b, down); };
+  b.onpointerdown = press(1); b.onpointerup = b.onpointercancel = b.onpointerleave = press(0);
+}
+
+// ---- the memory card: to and from a file, and into IndexedDB when the game has written it ----
+const validCard = b => signature(b) === 'V32-MEMC' && b.length === 8 + 0x40000 * 4;
+click('save', () => cardName && download(cardName, Module.FS.readFile('/cards/' + cardName)));
+click('load', () => cardName && $('cardfile').click());
+$('cardfile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const b = new Uint8Array(await f.arrayBuffer());
+  if (!validCard(b)) { alert(f.name + ' is not a Vircon32 memory card.'); return; }
+  Module.FS.writeFile('/cards/' + cardName, b); await keep();
+  if (!has('restart')) location.reload(); else command('r');
+};
+function keepCard() {
+  if (!cardName) return;
+  try {
+    const t = +Module.FS.stat('/cards/' + cardName).mtime;
+    if (t !== savedAt) { savedAt = t; keep(); }
+  } catch (e) {}
+}
+setInterval(keepCard, 2000);
+addEventListener('visibilitychange', () => { if (document.hidden) keepCard(); });
+setInterval(() => {
+  if (!ready || !cardName) return;
+  if (has('trace')) traceChanged();
+  if (has('status')) $('status').textContent = call('v32web_fps', 'number').toFixed(0) + ' fps, ' + call('v32web_ms', 'number').toFixed(1) + ' ms per frame';
+}, 1000);
+})();

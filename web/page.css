@@ -1,0 +1,20 @@
+.v32emu { --ground: #12181f; --line: #2c3844; --text: #d6dee6; --dim: #8b98a5; --mark: #ffd060;
+  color-scheme: dark; display: flex; flex-direction: column; background: var(--ground); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+.v32emu * { box-sizing: border-box; }
+.v32emu [hidden] { display: none !important; }
+.v32emu .screen { flex: 1; min-height: 240px; position: relative; background: #000; }
+.v32emu:not(.whole) .screen { flex: none; aspect-ratio: 16 / 9; }
+.v32emu canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; outline: none; image-rendering: pixelated; }
+.v32emu .start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; text-align: center; background: #06090c; }
+.v32emu .start p { margin: 0; max-width: 34em; color: var(--dim); }
+.v32emu.drag .screen { outline: 3px solid var(--mark); outline-offset: -3px; }
+.v32emu nav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); }
+.v32emu button { font: inherit; color: var(--text); background: #1d2731; border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.v32emu button:hover { border-color: var(--dim); }
+.v32emu button:focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
+.v32emu button.main { background: var(--mark); color: #1a1400; border-color: var(--mark); font-weight: 600; font-size: 17px; padding: 10px 20px; }
+.v32emu .status { margin-left: auto; color: var(--dim); font-variant-numeric: tabular-nums; }
+.v32emu .pad { display: none; justify-content: space-between; padding: 12px; touch-action: none; user-select: none; -webkit-user-select: none; }
+@media (pointer: coarse) { .v32emu .pad { display: flex; } }
+.v32emu .pad div { display: grid; grid-template-columns: repeat(3, 56px); grid-auto-rows: 48px; gap: 6px; }
+.v32emu .pad button { padding: 0; }
