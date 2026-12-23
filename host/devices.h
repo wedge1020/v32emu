@@ -3,8 +3,6 @@
 #ifndef V32EMU_DEVICES_H
 #define V32EMU_DEVICES_H
 #include <stdbool.h>
-#define KEYBOARD_PORT 2                         // where they go unless told otherwise: gamepads 3 and 4
-#define MOUSE_PORT 3
 int  devices_option(const char *arg);           // --v32kbd[=PORT] --v32mouse[=PORT] --v32dev-host=N=SPEC: 1 taken, -1 wrong
 void devices_start(void);                       // after the options, before the first v32_power_on(): $V32DEV_...
 const char *devices_power_on(bool ok);          // after v32_power_on(), and whether it worked; what is wrong, or NULL

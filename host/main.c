@@ -435,6 +435,7 @@ static void debug_key(const char *command)         // F9, F10 and the page's but
 }
 
 EMSCRIPTEN_KEEPALIVE int  v32web_debug_state(void) { return !v32dbg_active() ? 0 : v32dbg_stopped() ? 2 : 1; }
+EMSCRIPTEN_KEEPALIVE const char *v32web_debug_where(void) { return v32dbg_where(); }
 EMSCRIPTEN_KEEPALIVE void v32web_debug_line(const char *text) { debug_line(text); }
 #ifdef __EMSCRIPTEN__
 EMSCRIPTEN_KEEPALIVE const char *v32web_debug_text(void)
@@ -466,8 +467,8 @@ EMSCRIPTEN_KEEPALIVE void v32web_command(int c)
     case 'z': debug_key("step"); break;
     case 'g': debug_key("finish"); break;
     case 'p': paused = !paused; if (paused) let_go(); break;
-    case 'k': set_devices(next_port(devices_keyboard_port(), KEYBOARD_PORT, devices_mouse_port()), devices_mouse_port()); break;
-    case 'u': set_devices(devices_keyboard_port(), next_port(devices_mouse_port(), MOUSE_PORT, devices_keyboard_port())); break;
+    case 'k': set_devices(next_port(devices_keyboard_port(), V32KBD_PORT, devices_mouse_port()), devices_mouse_port()); break;
+    case 'u': set_devices(devices_keyboard_port(), next_port(devices_mouse_port(), V32MOUSE_PORT, devices_keyboard_port())); break;
     case 'n': if (paused) { input(); v32_run_frame(); panel_frame(0); } break;
     case 'i': if (paused) v32_step(1); break;
     case 's': smooth = !smooth; break;
@@ -651,6 +652,7 @@ static bool emulate(void)
         ran = true;
     }
     if (now - second >= SDL_NS_PER_SECOND) {
+        if (now - second >= 2 * SDL_NS_PER_SECOND) second = 0;     // nothing ran for a while: no measure
         host.fps = second ? frames * (double)SDL_NS_PER_SECOND / (double)(now - second) : 0;
         second = now;
         frames = 0;
@@ -661,14 +663,17 @@ static bool emulate(void)
 SDL_AppResult SDL_AppIterate(void *state)
 {
     (void)state;
-    static bool was_smooth = true;
+    static bool was_soft = true;
     if (running && !paused) emulate();
-    if (smooth != was_smooth) {
-        was_smooth = smooth;
+    int width = 0, height = 0;                                 // smaller than the console's screen, whole pixels would leave lines out
+    SDL_GetRenderOutputSize(renderer, &width, &height);
+    bool soft = smooth || (width > 0 && (width < VIEW_W || height < VIEW_H));
+    if (soft != was_soft) {
+        was_soft = soft;
 #if SDL_VERSION_ATLEAST(3, 4, 0)
-        SDL_SetTextureScaleMode(screen, smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_PIXELART);
+        SDL_SetTextureScaleMode(screen, soft ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_PIXELART);
 #else
-        SDL_SetTextureScaleMode(screen, smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
+        SDL_SetTextureScaleMode(screen, soft ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
 #endif
     }
     SDL_UpdateTexture(screen, NULL, v32_framebuffer(), V32_WIDTH * 4);

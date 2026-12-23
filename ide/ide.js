@@ -1,0 +1,432 @@
+// The IDE's page: projects, files, building, and the emulator beside the editor. See docs/IDE.md.
+//
+//   <div data-v32ide></div>
+//   <script src="https://server/v32emu/ide.js"></script>        embed.js is loaded from the same folder
+//
+// Projects live in this browser (IndexedDB), each folder of pages with its own drawer, as embed.js does with memory cards; or, in browsers
+// that can, in a folder of the visitor's own disk.
+(() => {
+const here = document.currentScript, box = document.querySelector('[data-v32ide]') || document.body.appendChild(document.createElement('div')), set = { ...box.dataset };
+const drawer = 'storage' in set ? set.storage : location.pathname.replace(/[^/]*$/, '');
+const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const { extension, nameOf, stem } = V32BUILD, bytes = s => new TextEncoder().encode(s), text = b => new TextDecoder().decode(b);
+const isText = f => /^(c|h|asm|inc|xml|txt|md|tone|csv|tmx|tsx|json|lua|py|sh|bat|mk|meta)$/.test(extension(f)) || /^(makefile|readme|license)$/i.test(nameOf(f));
+const usable = p => p.replace(/\\/g, '/').split('/').filter(s => s && s !== '.' && s !== '..').join('/').replace(/[\0-\x1f:*?"<>|]/g, '_');
+
+const style = document.createElement('style'); style.textContent = V32IDE_CSS; document.head.append(style);
+box.classList.add('v32ide');
+box.innerHTML = `
+<header>
+  <select data-id="projects" aria-label="Project"></select>
+  <button data-id="new" title="A new project">New…</button>
+  <button data-id="import" title="Files, or a .zip with a project">Import…</button>
+  <button data-id="folder" title="Work on a folder of this computer: files are read from it and saved to it" hidden>Open folder…</button>
+  <button data-id="zip" title="The whole project as a .zip">Export</button>
+  <button data-id="options" title="How it is built; rename or delete the project">Options…</button>
+  <span class="gap"></span>
+  <span data-id="saved" class="dim" role="status"></span>
+  <button data-id="rom" title="The built cartridge, as a file" disabled>Get .v32</button>
+  <button data-id="build" title="Ctrl+B">Build</button>
+  <button data-id="run" class="main" title="Ctrl+Enter: build it, and run it with your breakpoints">Run</button>
+</header>
+<main>
+  <aside>
+    <div class="title">Files <button data-id="add" title="A new file" aria-label="New file">+</button></div>
+    <ul data-id="files"></ul>
+  </aside>
+  <section class="edit">
+    <div class="name"><span data-id="file"></span><span class="gap"></span><button data-id="rename" title="Rename or move this file">Rename</button><button data-id="remove" title="Delete this file">Delete</button></div>
+    <div class="editor" data-id="editor"></div>
+    <div class="view" data-id="view" hidden></div>
+  </section>
+  <section class="machine" data-id="machine"></section>
+  <section class="output"><div class="title"><span data-id="result">Output</span></div><ol data-id="messages"></ol><pre data-id="log" tabindex="0" aria-label="Build output"></pre></section>
+</main>
+<input type="file" data-id="pick" multiple hidden>
+<dialog data-id="ask"><form method="dialog"></form></dialog>`;
+const parts = Object.fromEntries([...box.querySelectorAll('[data-id]')].map(e => [e.dataset.id, e]));      // the emulator, added later, has ids of its own
+const $ = id => parts[id], on = (id, f) => { $(id).onclick = f; };
+
+// ---- what is kept: files by [drawer, project, path], projects by [drawer, name] ----
+let db;
+const open = () => new Promise((ok, no) => { const r = indexedDB.open('v32ide', 1); r.onupgradeneeded = () => { r.result.createObjectStore('files'); r.result.createObjectStore('projects'); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const store = (name, mode, f) => new Promise((ok, no) => { const t = db.transaction(name, mode), r = f(t.objectStore(name)); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => no(t.error); });
+const range = (...k) => IDBKeyRange.bound(k, [...k, []]);
+const kept = {
+  projects: async () => (await store('projects', 'readonly', s => s.getAllKeys(range(drawer)))).map(k => k[1]),
+  project: n => store('projects', 'readonly', s => s.get([drawer, n])),
+  keep: (n, v) => store('projects', 'readwrite', s => s.put(v, [drawer, n])),
+  async files(n) { const [k, v] = await Promise.all([store('files', 'readonly', s => s.getAllKeys(range(drawer, n))), store('files', 'readonly', s => s.getAll(range(drawer, n)))]); return Object.fromEntries(k.map((x, i) => [x[2], v[i]])); },
+  put: (n, f, data) => store('files', 'readwrite', s => s.put(data, [drawer, n, f])),
+  drop: (n, f) => store('files', 'readwrite', s => s.delete(f === undefined ? range(drawer, n) : [drawer, n, f])),
+  forget: n => store('projects', 'readwrite', s => s.delete([drawer, n]))
+};
+
+// ---- dialogs: ask('title', html, 'OK') -> the form's values, or null ----
+function ask(title, inside, yes = 'OK', danger) {
+  const d = $('ask'), form = d.querySelector('form');
+  form.innerHTML = `<h2>${esc(title)}</h2>${inside}<div class="buttons"><button value="no" formnovalidate>Cancel</button><button value="yes" class="${danger ? 'danger' : 'main'}">${yes}</button></div>`;
+  const last = form.querySelector('[value=yes]');
+  form.onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); last.click(); } };
+  d.returnValue = 'no'; d.showModal();
+  const first = form.querySelector('input:not([type=radio]), select'); if (first) { first.focus(); if (first.select) first.select(); }
+  return new Promise(done => { d.onclose = () => done(d.returnValue === 'yes' ? Object.fromEntries(new FormData(form)) : null); });
+}
+const tell = (title, t) => { const d = $('ask'), form = d.querySelector('form'); form.innerHTML = `<h2>${esc(title)}</h2><p>${esc(t)}</p><div class="buttons"><button class="main">OK</button></div>`; d.showModal(); };
+
+// ---- the project that is open ----
+let name = '', files = {}, about = {}, file = null, folder = null, times = {}, dirty = new Set(), timer = 0, editor, builds = 0;
+const breaks = () => about.breaks || (about.breaks = {});
+const remember = () => kept.keep(name, about);
+function changed() {                                   // the editor's file: kept half a second after the last key
+  files[file] = bytes(editor.text()); dirty.add(file); $('saved').textContent = 'saving…';
+  clearTimeout(timer); timer = setTimeout(save, 500);
+}
+async function save() {
+  clearTimeout(timer);
+  const list = [...dirty]; dirty.clear();
+  try {
+    for (const f of list) if (files[f]) { if (folder) await toDisk(f); else await kept.put(name, f, files[f]); }
+    $('saved').textContent = list.length ? 'saved' : '';
+  } catch (e) { for (const f of list) dirty.add(f); $('saved').textContent = 'could not save: ' + (e.message || e); }
+}
+addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+addEventListener('beforeunload', e => { if (dirty.size) { save(); e.preventDefault(); } });
+
+// ---- a folder of the visitor's disk (Chrome, Edge) ----
+const skip = /^(\.|node_modules$|obj$|bin$|build$)/, TOO_MUCH = 64 << 20;
+async function readFolder(dir, to = '', out = {}) {
+  for await (const h of dir.values()) {
+    if (skip.test(h.name)) continue;
+    if (h.kind === 'directory') { await readFolder(h, to + h.name + '/', out); continue; }
+    if (!isText(h.name) && !/^(png|wav|ogg|mp3|flac|vtex|vsnd|vmap|bin|dat)$/.test(extension(h.name))) continue;
+    const f = await h.getFile(), p = to + h.name;
+    if (files[p] && times[p] === f.lastModified) { out[p] = files[p]; continue; }
+    if (f.size > TOO_MUCH) continue;
+    out[p] = new Uint8Array(await f.arrayBuffer()); times[p] = f.lastModified;
+  }
+  return out;
+}
+async function place(p, make) {
+  let d = folder; const parts = p.split('/'), last = parts.pop();
+  for (const s of parts) d = await d.getDirectoryHandle(s, { create: make });
+  return [d, last];
+}
+async function toDisk(p) {
+  const [d, n] = await place(p, true), h = await d.getFileHandle(n, { create: true }), w = await h.createWritable();
+  await w.write(files[p]); await w.close();
+  times[p] = (await h.getFile()).lastModified;
+}
+async function fromDisk() {                            // what another editor has changed in the meantime
+  if (!folder) return;
+  await save();
+  const now = await readFolder(folder), before = files;
+  files = now;
+  if (file && !now[file]) { editor.forget(file); file = null; }
+  if (Object.keys(now).join('\n') !== Object.keys(before).join('\n')) listFiles();
+  if (!file) showFile(first()); else if (isText(file) && text(now[file]) !== editor.text()) showFile(file);
+}
+
+// ---- opening ----
+async function openProject(n) {
+  await save();
+  about = await kept.project(n) || {}; name = n; folder = null; times = {}; files = {}; file = null; editor.forget(); last = null; $('rom').disabled = true;
+  report(null);
+  if (about.folder) {
+    folder = about.folder;
+    if (await folder.queryPermission({ mode: 'readwrite' }) !== 'granted') {
+      const yes = await ask('Open the folder again?', `<p>The browser asks each time before this page may use “${esc(folder.name)}”.</p>`, 'Open');
+      if (!yes || await folder.requestPermission({ mode: 'readwrite' }) !== 'granted') { folder = null; await listProjects(); return tell('Folder not open', 'Choose the project again to try once more.'); }
+    }
+    try { files = await readFolder(folder); } catch (e) { tell('Cannot read the folder', e.message); }
+  } else files = await kept.files(n);
+  try { localStorage.setItem('v32ide:' + drawer, n); } catch (e) {}
+  await listProjects(); listFiles(); showFile(files[about.file] ? about.file : first());
+}
+const first = () => { const l = Object.keys(files).sort(); return l.find(f => /^main\.(c|asm)$/i.test(nameOf(f))) || l.find(f => /\.(c|asm)$/i.test(f)) || l.find(isText) || l[0] || null; };
+async function listProjects() {
+  const l = await kept.projects(); $('projects').innerHTML = l.map(n => `<option>${esc(n)}</option>`).join(''); $('projects').value = name;
+}
+function listFiles() {
+  const l = Object.keys(files).sort((a, b) => a.includes('/') - b.includes('/') || (a < b ? -1 : 1));
+  $('files').innerHTML = l.map(f => `<li><button data-file="${esc(f)}" title="${esc(f)}">${f.includes('/') ? `<span class="dim">${esc(f.replace(/[^/]*$/, ''))}</span>` : ''}${esc(nameOf(f))}</button></li>`).join('');
+  mark();
+}
+function mark() {
+  for (const b of $('files').querySelectorAll('button')) {
+    b.setAttribute('aria-current', b.dataset.file === file);
+    const bad = last && last.messages.filter(m => m.file === b.dataset.file);
+    b.className = bad && bad.some(m => m.kind === 'error') ? 'error' : bad && bad.length ? 'warning' : '';
+  }
+}
+$('files').onclick = e => { const b = e.target.closest('[data-file]'); if (b) showFile(b.dataset.file); };
+let shown = null;                                      // a blob: URL
+function showFile(f) {
+  if (file && isText(file) && dirty.has(file)) save();
+  file = f; $('file').textContent = f || ''; $('rename').hidden = $('remove').hidden = !f;
+  const readable = f && isText(f);
+  $('editor').hidden = !readable; $('view').hidden = !!readable; $('view').innerHTML = '';
+  if (shown) { URL.revokeObjectURL(shown); shown = null; }
+  if (readable) { editor.show(f, text(files[f]), breaks()[f]); paint(); }
+  else if (f) {
+    const e = extension(f), url = shown = URL.createObjectURL(new Blob([files[f]], { type: { png: 'image/png', wav: 'audio/wav', ogg: 'audio/ogg', mp3: 'audio/mpeg', flac: 'audio/flac' }[e] || '' }));
+    const size = `${(files[f].length / 1024).toFixed(1)} KB`;
+    if (e === 'png') { const i = new Image(); i.src = url; i.alt = f; i.onload = () => { $('view').querySelector('p').textContent = `${i.naturalWidth} x ${i.naturalHeight} pixels, ${size}`; i.style.width = Math.max(1, Math.floor(Math.min(480 / i.naturalWidth, 400 / i.naturalHeight))) * i.naturalWidth + 'px'; }; $('view').append(i, el('<p class="dim"></p>')); }
+    else if (/^(wav|ogg|mp3|flac)$/.test(e)) $('view').append(el(`<audio controls src="${url}"></audio>`), el(`<p class="dim">${size}</p>`));
+    else $('view').append(el(`<p class="dim">${size}. There is nothing to show for this kind of file.</p>`));
+  } else $('view').append(el('<p class="dim">This project has no files yet. + makes one, and files can be dropped here.</p>'));
+  if (f && about.file !== f) { about.file = f; remember(); }
+  mark();
+}
+function paint() {                                     // build messages and the debugger's line in the file that is shown
+  editor.messages(last ? last.messages.filter(m => m.file === file) : []);
+  editor.here(stoppedAt && same(stoppedAt.file, file) ? stoppedAt.line : 0);
+}
+const same = (a, b) => nameOf(a || '').toLowerCase() === nameOf(b || '').toLowerCase();
+const go = (f, line, col) => { const real = files[f] ? f : Object.keys(files).find(x => same(x, f)); if (!real) return false; if (real !== file) showFile(real); editor.go(line || 1, col || 1); return true; };
+
+// ---- projects and files: new, import, export ----
+async function create(n, what, more = {}) {
+  n = usable(n).replace(/\//g, '-') || 'project';
+  const taken = await kept.projects(); let free = n; for (let i = 2; taken.includes(free); i++) free = `${n}-${i}`;
+  await kept.keep(free, { options: {}, breaks: {}, ...more });
+  for (const f in what) await kept.put(free, f, typeof what[f] === 'string' ? bytes(what[f]) : what[f]);
+  await openProject(free);
+}
+on('new', async () => {
+  const v = await ask('New project', `<label>Name <input name="name" value="game" required></label><fieldset><legend>Begin with</legend>${Object.entries(V32TEMPLATES).map(([k, t], i) => `<label class="row"><input type="radio" name="kind" value="${k}" ${i ? '' : 'checked'}> ${esc(t.what)}</label>`).join('')}<label class="row"><input type="radio" name="kind" value=""> Nothing</label></fieldset>`, 'Create');
+  if (v) create(v.name, v.kind ? await V32TEMPLATES[v.kind].files() : {});
+});
+$('projects').onchange = e => openProject(e.target.value);
+on('add', async () => { const v = await ask('New file', '<label>Name <input name="name" value="" placeholder="enemy.c" required></label>', 'Create'); if (v && usable(v.name)) addFile(usable(v.name), new Uint8Array(0)); });
+async function addFile(p, data) {
+  if (files[p] && !data.length) return showFile(p);
+  files[p] = data; dirty.add(p); editor.forget(p); await save(); listFiles(); showFile(p);
+}
+async function dropFile(p) { if (folder) { const [d, n] = await place(p, false); await d.removeEntry(n); } else await kept.drop(name, p); delete files[p]; dirty.delete(p); }
+on('rename', async () => {
+  const was = file, v = await ask('Rename', `<label>Name <input name="name" value="${esc(was)}" required></label>`, 'Rename'), to = v && usable(v.name);
+  if (!to || to === was) return;
+  if (files[to]) return tell('Not renamed', to + ' is there already.');
+  await save(); const data = files[was]; if (breaks()[was]) { breaks()[to] = breaks()[was]; delete breaks()[was]; remember(); }
+  file = null; await dropFile(was); editor.forget(was); await addFile(to, data);
+});
+on('remove', async () => { const f = file; if (await ask(`Delete ${f}?`, `<p>${folder ? 'It is deleted from the folder on your disk.' : 'There is no way back, except from an export.'}</p>`, 'Delete', true)) { await dropFile(f); editor.forget(f); file = null; listFiles(); showFile(first()); } });
+on('import', () => $('pick').click());
+$('pick').onchange = e => { take([...e.target.files]); e.target.value = ''; };
+async function take(list) {                            // zips become projects, other files join this one
+  for (const f of list) {
+    const data = new Uint8Array(await f.arrayBuffer());
+    if (/\.zip$/i.test(f.name)) { try { await create(stem(f.name), await unzip(data)); } catch (e) { tell('Not imported', `${f.name}: ${e.message}`); } }
+    else await addFile(usable(f.name), data);
+  }
+}
+box.addEventListener('dragover', e => { if (!e.target.closest('.machine')) e.preventDefault(); });
+box.addEventListener('drop', e => { if (e.target.closest('.machine') || !e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); take([...e.dataTransfer.files]); }, true);
+if (window.showDirectoryPicker) {
+  $('folder').hidden = false;
+  on('folder', async () => {
+    let h; try { h = await showDirectoryPicker({ mode: 'readwrite' }); } catch (e) { return; }
+    const taken = await kept.projects();
+    for (const n of taken) { const p = await kept.project(n); if (p && p.folder && await p.folder.isSameEntry(h)) return openProject(n); }
+    await create(h.name, {}, { folder: h });
+  });
+}
+const download = (n, data) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+on('zip', async () => { await save(); download(name + '.zip', zip(files)); });
+on('rom', () => last && last.rom && download(last.base + '.v32', last.rom));
+on('options', async () => {
+  const o = about.options || {};
+  const v = await ask('Options', `<label>Project name <input name="name" value="${esc(name)}" required></label>
+    <label class="row"><input type="checkbox" name="stock" ${o.stock ? 'checked' : ''}> Compile C as the stock compiler does: its dialect, one source file and what it includes</label>
+    <label class="row"><input type="checkbox" name="hosted" ${o.hosted ? 'checked' : ''}> Use the C library (stdio.h, stdlib.h and the rest)</label>
+    <label>More options for v32cc <input name="cc" value="${esc(o.cc || '')}" spellcheck="false"></label>
+    <label>More options for v32as <input name="as" value="${esc(o.as || '')}" spellcheck="false"></label>
+    <label class="row"><input type="checkbox" name="gone"> Delete this project${folder ? ' from the list (the folder on your disk stays)' : ' and its files'}</label>`, 'Save');
+  if (!v) return;
+  if (v.gone) {
+    if (!await ask(`Delete ${name}?`, folder ? '<p>Your folder is not touched.</p>' : '<p>There is no way back, except from an export.</p>', 'Delete', true)) return;
+    dirty.clear(); await kept.drop(name); await kept.forget(name);
+    const rest = await kept.projects(); name = ''; return rest.length ? openProject(rest[0]) : create('hello', await V32TEMPLATES.c.files());
+  }
+  about.options = { stock: !!v.stock, hosted: !!v.hosted, cc: v.cc.trim(), as: v.as.trim() };
+  const to = usable(v.name).replace(/\//g, '-');
+  if (to && to !== name) {
+    if ((await kept.projects()).includes(to)) return tell('Not renamed', `There is a project ${to} already.`);
+    await save(); const old = name, all = files; await kept.keep(to, about);
+    if (!folder) for (const f in all) await kept.put(to, f, all[f]);
+    await kept.drop(old); await kept.forget(old); return openProject(to);
+  }
+  remember();
+});
+
+// ---- .zip: written without compression; read with or without ----
+function zip(all) {
+  const table = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ n >>> 1 : n >>> 1; return n >>> 0; });
+  const crc = b => { let c = ~0; for (const x of b) c = table[(c ^ x) & 255] ^ c >>> 8; return ~c >>> 0; };
+  const d = new Date(), time = d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1, date = d.getFullYear() - 1980 << 9 | d.getMonth() + 1 << 5 | d.getDate();
+  const parts = [], central = []; let at = 0;
+  const head = (sign, size, fields) => { const v = new DataView(new ArrayBuffer(size)); v.setUint32(0, sign, true); for (const [o, n, x] of fields) n === 2 ? v.setUint16(o, x, true) : v.setUint32(o, x, true); return new Uint8Array(v.buffer); };
+  for (const f of Object.keys(all).sort()) {
+    const b = all[f], n = bytes(f), c = crc(b);
+    parts.push(head(0x04034B50, 30, [[4, 2, 20], [6, 2, 0x800], [10, 2, time], [12, 2, date], [14, 4, c], [18, 4, b.length], [22, 4, b.length], [26, 2, n.length]]), n, b);
+    central.push(head(0x02014B50, 46, [[4, 2, 20], [6, 2, 20], [8, 2, 0x800], [12, 2, time], [14, 2, date], [16, 4, c], [20, 4, b.length], [24, 4, b.length], [28, 2, n.length], [42, 4, at]]), n);
+    at += 30 + n.length + b.length;
+  }
+  const size = central.reduce((s, p) => s + p.length, 0), count = central.length / 2;
+  return new Blob([...parts, ...central, head(0x06054B50, 22, [[8, 2, count], [10, 2, count], [12, 4, size], [16, 4, at]])]);
+}
+async function unzip(b) {
+  const v = new DataView(b.buffer, b.byteOffset, b.length); let end = b.length - 22;
+  while (end >= 0 && v.getUint32(end, true) !== 0x06054B50) end--;
+  if (end < 0) throw new Error('not a .zip file');
+  const out = {}; let at = v.getUint32(end + 16, true);
+  for (let i = v.getUint16(end + 10, true); i > 0; i--) {
+    const how = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true), n = v.getUint16(at + 28, true), from = v.getUint32(at + 42, true), p = usable(text(b.subarray(at + 46, at + 46 + n)));
+    const start = from + 30 + v.getUint16(from + 26, true) + v.getUint16(from + 28, true), data = b.subarray(start, start + size);
+    if (!text(b.subarray(at + 46, at + 46 + n)).endsWith('/')) {
+      if (how !== 0 && how !== 8) throw new Error('compressed in a way browsers do not read');
+      out[p] = how ? new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()) : data.slice();
+    }
+    at += 46 + n + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+  }
+  // one folder around everything is left out
+  const names = Object.keys(out), top = names.length && names[0].includes('/') ? names[0].split('/')[0] + '/' : '';
+  return top && names.every(f => f.startsWith(top)) ? Object.fromEntries(names.map(f => [f.slice(top.length), out[f]])) : out;
+}
+
+// ---- building ----
+let worker, number = 0, last = null, busy = false; const answers = {};
+let known = V32EDITOR.opcodes.map(o => ({ label: o.toUpperCase(), type: 'keyword' })), headers = [];
+function startWorker() {
+  worker = new Worker(URL.createObjectURL(new Blob([V32IDE_WORKER], { type: 'text/javascript' })));
+  worker.onmessage = async e => {
+    if (e.data.audio) {                                 // ogg, mp3, other rates: only the page can decode them
+      try {
+        const a = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(e.data.data.slice().buffer), left = a.getChannelData(0), right = a.numberOfChannels > 1 ? a.getChannelData(1) : left;
+        worker.postMessage({ audio: e.data.audio, left, right });
+      } catch (x) { worker.postMessage({ audio: e.data.audio, error: 'this browser cannot read the sound' }); }
+    } else { answers[e.data.id](e.data.result); delete answers[e.data.id]; }
+  };
+}
+const request = m => new Promise(ok => { const id = ++number; answers[id] = ok; worker.postMessage({ id, ...m }); });
+function report(r, title) {
+  $('result').textContent = title || 'Output'; $('log').textContent = r ? r.log.join('\n') : '';
+  $('messages').innerHTML = r ? r.messages.map((m, i) => `<li class="${m.kind}"><button data-n="${i}"${m.line && (files[m.file] || Object.keys(files).some(f => same(f, m.file))) ? '' : ' disabled'}><span class="dim">${m.line ? `${esc(m.file)}:${m.line}` : esc(m.file)}</span> ${esc(m.text)}</button></li>`).join('') : '';
+}
+$('messages').onclick = e => { const b = e.target.closest('[data-n]'); if (b) { const m = last.messages[+b.dataset.n]; go(m.file, m.line, m.col); } };
+async function build() {
+  if (busy) return null;
+  busy = true; $('build').disabled = $('run').disabled = true; $('result').textContent = 'Building…';
+  try {
+    await fromDisk(); await save();
+    const r = await request({ build: { name: name.replace(/\s+/g, '_'), files, options: about.options || {} } });
+    last = r;
+    const errors = r.messages.filter(m => m.kind === 'error').length, warnings = r.messages.filter(m => m.kind === 'warning').length, n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
+    report(r, r.ok ? 'Built' + (warnings ? `, ${n(warnings, 'warning')}` : '') : `Not built: ${n(errors, 'error')}${warnings ? `, ${n(warnings, 'warning')}` : ''}`);
+    $('rom').disabled = !r.ok; mark(); if (file && isText(file)) paint();
+    if (!r.ok) { const m = r.messages.find(m => m.kind === 'error' && m.line); if (m) go(m.file, m.line, m.col); }
+    return r;
+  } catch (e) { $('result').textContent = 'Not built: ' + (e.message || e); return null; }
+  finally { busy = false; $('build').disabled = $('run').disabled = false; }
+}
+on('build', build);
+
+// ---- running, and the debugger ----
+const emulator = () => window.v32emu;
+let stoppedAt = null, starting;
+async function run() {
+  const r = await build();
+  if (!r || !r.ok) return;
+  await starting;
+  if (!emulator()) return tell('No emulator', 'embed.js did not load; it belongs beside ide.js.');
+  stoppedAt = null;
+  const d = emulator().debug, extra = { ...r.debug };
+  for (const f in files) if (isText(f)) extra[nameOf(f)] = files[f];
+  if (d.state() === 1) d.stop();
+  if (d.state() !== 0) { d.key('b'); }                  // a new cartridge begins without what was set for the old one
+  await emulator().load(r.base + '.v32', r.rom, extra);
+  await sync(true);
+}
+on('run', run);
+// The editor's breakpoints to the debugger's list. It takes commands only while stopped, so a running program is stopped for a moment
+let syncing = Promise.resolve();
+const sync = after => syncing = syncing.then(() => syncNow(after)).catch(e => console.warn(e));
+async function syncNow(after) {
+  const d = emulator().debug, was = d.state();
+  if (was === 0 && (!Object.values(breaks()).some(l => l.length) || !last || !last.ok)) return;
+  quiet = true;
+  if (was === 0) d.open(); else if (was === 1) d.stop();
+  for (let i = 0; i < 100 && d.state() !== 2; i++) await new Promise(ok => setTimeout(ok, 10));
+  if (d.state() !== 2) { quiet = false; return; }
+  d.ask('set mode = src');
+  for (let i = (d.ask('break').match(/^\s*\[\d+\]/gm) || []).length; i > 0; i--) d.ask('unbreak 0');
+  for (const f in breaks()) for (const n of breaks()[f]) {
+    const said = d.ask(`break ${nameOf(f)}:${n}`), m = /using line (\d+)/.exec(said);
+    if (!/\[break\] 0x/.test(said)) $('log').textContent += `\nno breakpoint at ${f}:${n}: ${said.split('\n')[0]}`;
+    else if (m) $('log').textContent += `\nthe breakpoint at ${f}:${n} stops at line ${m[1]}, the next one with code`;
+  }
+  quiet = false;
+  if (after || was !== 2) d.ask('continue');
+}
+let quiet = false;
+function debugState(state) {
+  if (quiet) return;
+  const w = state === 2 ? emulator().debug.where() : '', m = /^(.*):(\d+)/.exec(w);
+  stoppedAt = m ? { file: m[1], line: +m[2] } : null;
+  if (stoppedAt) go(stoppedAt.file, stoppedAt.line);
+  if (file && isText(file)) paint();
+}
+function debugKey(c) { return () => { const d = emulator() && emulator().debug; if (d && (d.state() || c === 'b')) d.key(c); return true; }; }
+
+// ---- the emulator, from embed.js, in its own part of the page ----
+function startEmulator() {
+  const slot = el(`<div data-v32emu data-features="${esc(set.features || '-open,-reload')}" data-storage="${esc(drawer ? drawer + '#ide' : 'ide')}"></div>`);
+  if (set.bios) slot.dataset.bios = set.bios;
+  if ('fixedRng' in set) slot.dataset.fixedRng = set.fixedRng;
+  $('machine').append(slot);
+  return new Promise((ok, no) => {
+    const s = document.createElement('script');
+    if (window.V32EMU_EMBED) s.textContent = window.V32EMU_EMBED; else { s.src = new URL('embed.js', here.src || location.href).href; s.onerror = () => no(new Error('embed.js is not beside ide.js')); }
+    s.onload = ok; document.head.append(s); if (window.V32EMU_EMBED) ok();
+  }).then(() => {
+    let seen = '';
+    emulator().debug.changed = debugState;
+    setInterval(() => {                                 // a step ends where it began for the emulator: stopped. So look where
+      const d = emulator().debug, w = d.state() === 2 && !quiet ? d.where() : '';
+      if (w !== seen) { seen = w; if (w) debugState(2); }
+    }, 100);
+    return emulator().ready();
+  });
+}
+
+(async () => {
+  const names = () => { const mine = new Set(); for (const f in files) if (/\.(c|h|asm|inc)$/i.test(f)) for (const m of text(files[f]).matchAll(/^[ \t]*(?:#\s*define\s+(\w+)|(?:[\w*]+\s+)+\*?(\w+)\s*\(|(\w+):)/gm)) mine.add(m[1] || m[2] || m[3]); return [...mine].map(label => ({ label, type: 'variable' })); };
+  editor = V32EDITOR.make($('editor'), {
+    changed, breaksChanged(lines) { if (lines.length) breaks()[file] = lines; else delete breaks()[file]; remember(); if (emulator() && last && last.ok) sync(false); },
+    words: f => [...(/\.(asm|inc)$/i.test(f) ? known : headers), ...names()],
+    keys: { 'Mod-Enter': run, 'Mod-b': build, 'Mod-s': () => { save(); }, F9: debugKey('b'), F10: debugKey('x'), 'Shift-F10': debugKey('z'), 'Ctrl-F10': debugKey('g') }
+  });
+  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.defaultPrevented && (e.key === 'Enter' || e.key === 'b') && !e.target.closest('.machine, dialog')) { e.preventDefault(); e.key === 'b' ? build() : run(); } });
+  startWorker(); request({ headers: true }).then(h => { if (Array.isArray(h)) headers = h; });
+  try { db = await open(); } catch (e) { return tell('Nothing can be kept here', 'This browser does not let the page store files (' + (e && e.message) + '). A private window may be the reason.'); }
+  // a page for an assignment: data-project="NAME" data-files="main.c,ball.png", beside the page; copied into the browser the first time
+  if (set.project && set.files && !(await kept.projects()).includes(set.project)) {
+    const got = {}, missing = [];
+    for (const u of set.files.split(',').map(s => s.trim()).filter(Boolean)) {
+      const built = (window.v32files || {})[u];
+      if (built) got[usable(u)] = Uint8Array.from(atob(built), c => c.charCodeAt(0));
+      else try { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw 0; got[usable(u)] = new Uint8Array(await r.arrayBuffer()); } catch (e) { missing.push(u); }
+    }
+    if (missing.length) tell('Some files did not load', missing.join(', '));
+    if (Object.keys(got).length) await create(set.project, got, { options: { stock: 'stock' in set } });
+  }
+  if (!name) {
+    const l = await kept.projects(); let recent; try { recent = localStorage.getItem('v32ide:' + drawer); } catch (e) {}
+    if (l.length) await openProject(set.project && l.includes(set.project) ? set.project : l.includes(recent) ? recent : l[0]); else await create('hello', await V32TEMPLATES.c.files());
+  }
+  starting = startEmulator().catch(e => { $('machine').append(el(`<p class="dim">${esc(e.message)}</p>`)); });
+  window.v32ide = { build, run, files: () => files, result: () => last, stoppedAt: () => stoppedAt, editor };
+})();
+})();
