@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ide_page.py WEB_BUILD [PICTURES_DIR]: the IDE in Chromium (needs playwright): writing, errors, running, breakpoints, projects."""
+"""ide_page.py WEB_BUILD [PICTURES_DIR [SOUNDS_DIR]]: the IDE in Chromium (needs playwright): writing, errors, running, breakpoints, projects."""
 import functools, http.server, os, sys, threading, time, zipfile
 from playwright.sync_api import sync_playwright
 web = sys.argv[1]; pictures = sys.argv[2] if len(sys.argv) > 2 else None
@@ -47,7 +47,7 @@ with sync_playwright() as pw:
     picture(p, 'ide-error'); write(good)
 
     new('ball', 'sprite'); check('a project from a template', p.locator('[data-file="ball.png"]').count() == 1)
-    p.locator('[data-file="ball.png"]').click(); check('pictures open in the texture editor', until(lambda: p.evaluate('(window.v32ide.pixels.size() || {}).width') == 32))
+    p.locator('[data-file="ball.png"]').click(); check('pictures open in the texture editor', until(lambda: p.evaluate('(window.v32ide.studio("pixels").size() || {}).width') == 32))
     p.wait_for_timeout(400); picture(p, 'ide-picture')
     c = p.locator('.art canvas').first.bounding_box(); before = p.evaluate("[...window.v32ide.files()['ball.png']].join()"); p.keyboard.press('b')
     p.mouse.move(c['x'] + c['width'] / 2, c['y'] + c['height'] / 2); p.mouse.down(); p.mouse.move(c['x'] + c['width'] / 2 + 60, c['y'] + c['height'] / 2 + 20, steps=5); p.mouse.up()
@@ -74,6 +74,23 @@ with sync_playwright() as pw:
     check('... its errors are at their lines', until(lambda: 'Not built' in result()) and 'main.lua:%d' % n in by('messages').text_content(), by('messages').text_content()); write(good)
     p.evaluate('n => window.v32ide.editor.go(n)', n - 1); p.wait_for_timeout(200); b = p.locator('.cm-lineNumbers .cm-gutterElement', has_text=str(n - 1)).first.bounding_box(); p.mouse.click(b['x'] - 9, b['y'] + 8)
     by('run').click(); check('... and breakpoints stop it', until(lambda: stopped() and stopped()['file'].endswith('main.lua') and stopped()['line'] == n - 1) and ' in main)' in p.locator('.debugger pre').text_content()[-400:], stopped()); p.wait_for_timeout(300); picture(p, 'ide-lua-stopped')
+    new('sharp', 'cs'); by('run').click(); check('C# runs, with a sprite, a sound and music', until(lambda: result() == 'Built' and frames() > 30), result() + by('log').text_content())
+    p.wait_for_timeout(1000); picture(p, 'ide-cs'); good = p.evaluate('window.v32ide.editor.text()')
+    n = good.split('\n').index('        X += dx;') + 1; write(good.replace('        X += dx;', '        X += ddx;')); by('build').click()
+    check('... its errors are at their lines', until(lambda: 'Not built' in result()) and 'main.cs:%d' % n in by('messages').text_content(), by('messages').text_content()); write(good)
+    p.evaluate('n => window.v32ide.editor.go(n)', n); p.wait_for_timeout(200); b = p.locator('.cm-lineNumbers .cm-gutterElement', has_text=str(n)).first.bounding_box(); p.mouse.click(b['x'] - 9, b['y'] + 8)
+    by('run').click(); check('... and breakpoints stop it', until(lambda: stopped() and stopped()['file'].endswith('main.cs') and stopped()['line'] == n), stopped())
+    # music and sounds in editors of their own; what is written there is what is built
+    p.locator('[data-file="tunes.tone"]').click(); check('.tone opens in the music editor', until(lambda: p.locator('[data-studio=tone]').is_visible())); p.wait_for_timeout(1200); picture(p, 'ide-tone')
+    p.locator('[data-file="bounce.wav"]').click(); check('.wav opens in the sound editor', until(lambda: p.locator('[data-studio=wave]').is_visible() and p.evaluate('window.v32ide.studio("wave").samples().length') == 2 * 5292), p.evaluate('window.v32ide.studio("wave").samples().length')); p.wait_for_timeout(300); picture(p, 'ide-wave')
+    if len(sys.argv) > 3:                               # tests/sounds.sh's files: every kind builds, or says why not
+        def with_sound(f):
+            by('pick').set_input_files(os.path.join(sys.argv[3], f)); until(lambda: by('file').text_content() == f); p.wait_for_timeout(200)
+            p.locator('[data-file="main.cs"]').click(); write(good.replace('bounce.wav', f)); by('build').click(); until(lambda: result() not in ('', 'Building…') and (f in by('messages').text_content() or result().startswith('Built')))
+            return result() + ' ' + by('messages').text_content()
+        for f in ('ima_22k.wav', 'f64.wav', 't.aiff', 'ima_wrongfact.wav', 't.opus', 't.m4a', 't.wma'): got = with_sound(f); check('a sound file: ' + f, got.startswith('Built'), got)
+        got = with_sound('bad-lfs.wav'); check('a sound file that is none', 'Git LFS' in got, got)
+        p.locator('[data-file="t.wma"]').click(); check('... and WMA opens in the sound editor', until(lambda: p.evaluate('window.v32ide.studio("wave").samples().length') > 80000), p.evaluate('window.v32ide.studio("wave").samples().length'))
     new('letters', 'asm'); by('run').click(); f = frames(); check('assembly runs', until(lambda: result() == 'Built' and frames() > 30), result())
     p.evaluate('window.v32ide.editor.go(20)')
     p.reload(); check('after a reload it is there again', ready() and by('projects').input_value() == 'letters' and by('file').text_content() == 'main.asm', by('projects').input_value())
@@ -101,6 +118,20 @@ with sync_playwright() as pw:
     p.locator('[data-file="main.c"]').click(); p.evaluate('window.v32ide.editor.focus()'); p.keyboard.press('F9')
     check('... and again; the file it stopped in is shown', until(lambda: by('file').text_content() == 'src/more.c' and p.locator('.cm-here').count() == 1), [stopped(), by('file').text_content()])
     p.locator('.cm-breaks .set:not([style*=hidden])').first.click(); p.wait_for_timeout(300); p.evaluate('window.v32ide.editor.focus()'); p.keyboard.press('F9'); f = frames(); check('... and taken away does not', until(lambda: frames() > f + 60))
+    # a folder dropped on the page
+    p.evaluate('''() => { const file = (name, text) => ({ name, isFile: true, file: ok => ok(new File([text], name)) }), dir = (name, list) => ({ name, isDirectory: true, createReader() { let once = list; return { readEntries: ok => { ok(once); once = []; } }; } });
+        const e = new Event('drop', { bubbles: true, cancelable: true }); e.dataTransfer = { files: [new File([], 'x')], items: [{ webkitGetAsEntry: () => dir('mygame', [file('main.c', '#include "lib/a.h"\\nvoid main( void ) { a(); }'), file('.DS_Store', ''), dir('lib', [file('a.h', 'void a() {}')])]) }] };
+        document.querySelector('aside').dispatchEvent(e); }''')
+    check('a folder that is dropped becomes a project', until(lambda: by('projects').input_value() == 'mygame' and p.locator('#x, [data-file]').count() == 2), p.locator('[data-file]').all_text_contents())
+    by('build').click(); check('... and builds', until(lambda: result().startswith('Built')), result())
+    # a browser without showDirectoryPicker, as Firefox: the folder is copied
+    q = context.new_page(); q.add_init_script('delete window.showDirectoryPicker'); q.goto(at + 'ide.html'); q.wait_for_function('!!window.v32ide')
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        for f, text in (('main.c', '#include "src/a.h"\nvoid main( void ) { a(); }\n'), ('src/a.h', 'void a() {}\n'), ('obj/old.asm', 'x\n')): os.makedirs(os.path.dirname(t + '/copied/' + f), exist_ok=True); open(t + '/copied/' + f, 'w').write(text)
+        check('without folder access: the button says Import folder', 'Import folder' in q.locator('[data-id=folder]').text_content()); q.locator('[data-id=pickfolder]').set_input_files(t + '/copied')
+        check('... and makes a project of a copy, without obj/', until(lambda: q.locator('[data-id=projects]').input_value() == 'copied' and q.evaluate('Object.keys(window.v32ide.files()).sort().join()') == 'main.c,src/a.h'), q.evaluate('Object.keys(window.v32ide.files()).join()'))
+    q.close()
     # a folder on disk, with the browser's private file system in its place
     disk = "(async (f, t) => { const d = await navigator.storage.getDirectory(), h = await d.getFileHandle(f, { create: true }); if (t !== undefined) { const w = await h.createWritable(); await w.write(t); await w.close(); } return (await h.getFile()).text(); })"
     p.evaluate(disk + "('main.c', 'void main( void ) {}\\n')"); p.evaluate('window.showDirectoryPicker = () => navigator.storage.getDirectory()')

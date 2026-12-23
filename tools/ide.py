@@ -13,9 +13,10 @@ for d, _, files in sorted(os.walk(os.path.join(tools, 'sdk'))):
     for f in sorted(files):
         data = read(d, f); names.append([os.path.relpath(os.path.join(d, f), os.path.join(tools, 'sdk')).replace(os.sep, '/'), len(data)]); blob += data
 index = json.dumps(names).encode()
-worker = 'const V32IDE_TOOLS = %s;\n' % json.dumps({'lua': packed(read(tools, 'v32lua.wasm')), 'cc': packed(read(tools, 'v32cc.wasm')), 'as': packed(read(tools, 'v32as.wasm')), 'sdk': packed(struct.pack('<I', len(index)) + index + blob)})
-worker += text(tools, 'v32cc.js') + '\n' + text(tools, 'v32as.js') + '\n' + text(tools, 'v32lua.js') + '\n' + text(here, 'build.js') + '\n' + text(here, 'worker.js')
-js = '''/*! The IDE of v32emu. Copyright (c) 2026 Matthew Haas, BSD 3-clause license. Contains v32cc, v32as and v32lua with their headers and libraries,
+worker = 'const V32IDE_TOOLS = %s;\n' % json.dumps({'cs': packed(read(tools, 'v32cs.wasm')), 'sound': packed(read(tools, 'v32sound.wasm')), 'lua': packed(read(tools, 'v32lua.wasm')), 'cc': packed(read(tools, 'v32cc.wasm')), 'as': packed(read(tools, 'v32as.wasm')), 'sdk': packed(struct.pack('<I', len(index)) + index + blob)})
+worker += text(tools, 'v32cc.js') + '\n' + text(tools, 'v32as.js') + '\n' + text(tools, 'v32lua.js') + '\n' + text(tools, 'v32cs.js') + '\n' + text(tools, 'v32sound.js') + '\n' + text(here, 'audio.js') + '\n' + text(here, 'build.js') + '\n' + text(here, 'worker.js')
+js = '''/*! The IDE of v32emu. Copyright (c) 2026 Matthew Haas, BSD 3-clause license. Contains v32cc, v32as, v32lua and v32cs with their headers and libraries, sound decoders by David
+ * Reid (dr_libs) and Sean Barrett (stb_vorbis), both public domain,
  * and the console's headers from Vircon32's DevTools (Copyright 2021-2024 Carra, BSD 3-clause). */
 %s
 const V32IDE_CSS = %s;
@@ -23,7 +24,7 @@ const V32IDE_WORKER = %s;
 %s
 %s
 %s
-''' % (text(here, 'editor.js'), json.dumps(text(here, 'ide.css') + text(here, 'pixels.css')), json.dumps(worker), text(here, 'build.js'), text(here, 'pixels.js') + '\n' + text(here, 'templates.js'), text(here, 'ide.js'))
+''' % (text(here, 'editor.js'), json.dumps(text(here, 'ide.css') + text(here, 'pixels.css') + text(here, 'tone.css') + text(here, 'wave.css')), json.dumps(worker), text(here, 'build.js'), text(here, 'pixels.js') + '\n' + text(here, 'tone.js') + '\n' + text(here, 'wave.js') + '\n' + 'const V32IDE_SOUND = %s;\n' % json.dumps(packed(read(tools, 'v32sound.wasm'))) + text(tools, 'v32sound.js') + '\n' + text(here, 'audio.js') + '\n' + text(here, 'templates.js'), text(here, 'ide.js'))
 page = '''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -42,7 +43,11 @@ def write(name, s):
     with open(os.path.join(out, name), 'w') as f: f.write(s)
     print('%s: %d KB' % (name, len(s) // 1024))
 write('ide.js', js)
+media = ''
+if os.path.exists(os.path.join(tools, 'v32media.js')):
+    media = '/*! MEDIAtoVIRCON, with parts of FFmpeg (ffmpeg.org, LGPL 2.1 or later; tools/ffmpeg-web.sh says which) */\nwindow.V32IDE_MEDIA = %s;\n' % json.dumps({'js': text(tools, 'v32media.js'), 'wasm': packed(read(tools, 'v32media.wasm'))})
+    write('media.js', media)
 write('ide.html', page % '<script src="ide.js"></script>')
 if os.path.exists(os.path.join(out, 'embed.js')):
     safe = lambda s: s.replace('</script', '<\\/script').replace('<!--', '<\\!--')
-    write('v32ide.html', page % ('<script>window.V32EMU_EMBED = %s;</script>\n<script>%s</script>' % (safe(json.dumps(text(out, 'embed.js'))), safe(js))))
+    write('v32ide.html', page % ('<script>window.V32EMU_EMBED = %s;</script>\n<script>%s</script>' % (safe(json.dumps(text(out, 'embed.js'))), safe(media + js))))

@@ -1,5 +1,15 @@
 # Changes
 
+## 20261223-dev, sixth build
+- **IDE: C#**, with v32cs in WebAssembly: errors, breakpoints, completion from its library, a template.
+- **IDE: a music editor** for `.tone` files (V32SYNTH) with a piano roll, MML, instruments, MIDI import; **a sound editor** for recordings.
+- **IDE: sound files are read the same way in every browser**: ADPCM and 64-bit float WAV, which browsers refuse, AIFF, MP3, Ogg Vorbis, FLAC, other sample rates. A wrong length in the header of an ADPCM
+  file does not cut it short. Rarer kinds, and pictures other than PNG, go through MEDIAtoVIRCON (`media.js`, optional).
+- IDE: messages say what is wrong with a file that cannot be read (empty, Git LFS, Windows Media...).
+- IDE: **Import folder** in Firefox and Safari, which cannot work in a folder; a folder can be dropped on the page in every browser.
+- Fix: C programs with `#tone`, or with `--hosted --long-long=64`, did not build in the IDE.
+- Tests: the IDE in Firefox (`tests/ide_firefox.py`).
+
 ## 20261223-dev, fifth build
 - **No more black screen while a cartridge loads.** It loads beside the emulator, the BIOS runs meanwhile, and the page shows how much has come. RAM, pictures
   and sound are the same as with a cartridge that was in from the start (`v32emu-headless --late-cart`).

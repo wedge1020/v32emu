@@ -4,8 +4,8 @@ A Vircon32 emulator for the desktop (Linux, macOS, Windows, OpenBSD) and the web
 The console itself is `v32core`, the library in v32sim's `core/`, so it behaves as v32sim does.
 
 **State: phases 1 to 4 and 6 of the plan.** It plays cartridges natively and in a browser, with v32io's keyboard and mouse,
-v32dev's storage and serial devices, and v32sim's debugger. An **IDE** runs in the browser, for C, Lua and assembly, with a texture editor:
-[docs/IDE.md](docs/IDE.md). Missing so far: the IDE in the desktop program, a sound editor, a Windows build. See "Tested" for what was run where.
+v32dev's storage and serial devices, and v32sim's debugger. An **IDE** runs in the browser, for C, C#, Lua and assembly, with editors for textures, music and sounds:
+[docs/IDE.md](docs/IDE.md). Missing so far: the IDE in the desktop program, a Windows build. See "Tested" for what was run where.
 
 ## Build
 
@@ -29,7 +29,7 @@ web server. **Pages for one cartridge, pages with fewer controls, one emulator f
 [docs/WEB.md](docs/WEB.md)**, and `tools/v32page.py` makes them.
 
 ```
-make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua     # with the same options: ide.html, ide.js, v32ide.html (all in one file)
+make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs     # with the same options: ide.html, ide.js, v32ide.html (all in one file)
 ```
 
 Use Emscripten 4.0 or later (tried: 4.0.9). Ubuntu's 3.1.6 is too old for SDL3.
@@ -157,17 +157,21 @@ by `tests/baseline.sh V32SIM_BINARY DIR` from two games.
 - `tests/page.py`: the web page in Chromium: devices, disks, terminal, debugger (needs playwright)
 - `tests/ide.js`: a folder of projects built by the IDE's builder and by the native tools: the same cartridges
 - `tests/ide_lua.js`: v32lua's tests and demos, compiled by the IDE and natively: the same assembly and `.vbin`
-- `tests/pixels_page.py`: the texture editor in Chromium
+- `tests/ide_cs.js`: the same for v32cs
+- `tests/audio.js`, `tests/sounds.sh`: every kind of sound file the IDE reads, and `.tone` songs against `v32tone`
+- `tests/pixels_page.py`, `tests/tone_page.py`, `tests/wave_page.py`: the texture, music and sound editors in Chromium
 - `tests/ide_page.py`: the IDE in Chromium: writing, errors, breakpoints, projects, folders
 - `tests/compare.sh`: two games with scripted input: screenshots, sound, all of RAM, memory card, load per frame
 
 ### Tested (2026-12-23)
 All of the above match exactly on Linux x86-64 (gcc) and in WebAssembly under Node. The version before (same console code, other
 layout) also did on ARM64 (gcc, under qemu). The window's keyboard, mouse and debugger were tried under Xvfb. Pages were run in Chromium at 60 fps. The user has played `v32emu.html` with sound.
-Not run yet: macOS, Windows and OpenBSD builds, Firefox, Safari, phones, real controllers.
+The IDE was run in Chromium and in Firefox 162. Not run yet: macOS, Windows and OpenBSD builds, Safari, phones, real controllers.
 
 ## Known limits
 - The page has not been translated, nor has this file.
 
 BSD 3-clause license. The console library brings math functions of Arm and Sun (`v32sim/core/math/README.md`). StubBios, built into the
 pages, has the texture and sound of Vircon32's StandardBios (Copyright 2021-2024 Carra, BSD 3-clause). `embed.js` begins with these notices.
+The IDE has sound decoders by David Reid (dr_libs) and Sean Barrett (stb_vorbis), public domain. The optional `media.js` is MEDIAtoVIRCON with parts of FFmpeg, LGPL 2.1 or later:
+who passes it on also passes on where its source is (ffmpeg.org, 7.1.1, built by `tools/ffmpeg-web.sh`).

@@ -63,6 +63,12 @@ function code(list, base, language) {
     out.push('// ' + note, `#ifndef ${up}_REGIONS_H`, `#define ${up}_REGIONS_H`, '', '#include "video.h"', '', ...names.map((n, i) => `#define ${n} ${i}`), '',
       '#ifdef __V32CC__              // several source files may include this; the stock compiler has one, and no static', 'static', '#endif', `void define_regions_${id}( int texture )`, '{', '    select_texture( texture );',
       ...list.flatMap((r, i) => [`    select_region( ${names[i]} );`, `    define_region( ${r.x0},${r.y0}, ${r.x1},${r.y1}, ${r.hx},${r.hy} );`]), '}', '', '#endif');
+  } else if (language === 'cs') {
+    const type = id.split('_').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('') + 'Regions', used = new Set(['Define', type]);
+    const cs = list.map(r => { const want = identifier(r.name).split('_').filter(Boolean).map(w => (/[a-z]/.test(w) ? w[0].toUpperCase() + w.slice(1) : w[0].toUpperCase() + w.slice(1).toLowerCase())).join('').replace(/^(?=\d|$)/, '_'); let n = want, k = 2; while (used.has(n)) n = want + '_' + k++; used.add(n); return n; });
+    out.push('// ' + note, 'using Vircon32;', '', `static class ${type}`, '{', ...cs.map((n, i) => `    public const int ${n} = ${i};`), '',
+      '    public static void Define(int texture)', '    {', '        Video.SelectTexture(texture);',
+      ...list.flatMap((r, i) => [`        Video.SelectRegion(${cs[i]});`, `        Video.DefineRegion(${r.x0}, ${r.y0}, ${r.x1}, ${r.y1}, ${r.hx}, ${r.hy});`]), '    }', '}');
   } else if (language === 'lua') {
     out.push('-- ' + note, ...names.map((n, i) => `${n} = ${i}`), '', `function define_regions_${id}(texture)`, '    ioports.gpu.texture = texture');
     list.forEach((r, i) => out.push(`    ioports.gpu.region = ${names[i]}`, ...[['minX', 'x0'], ['minY', 'y0'], ['maxX', 'x1'], ['maxY', 'y1'], ['hotX', 'hx'], ['hotY', 'hy']].map(([p, f]) => `    ioports.gpu.${p} = ${r[f]}`)));
