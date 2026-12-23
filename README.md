@@ -3,8 +3,8 @@
 A Vircon32 emulator for the desktop (Linux, macOS, Windows, OpenBSD) and the web browser, on SDL3.
 The console itself is `v32core`, the library in v32sim's `core/`, so it behaves as v32sim does.
 
-**State: phases 1 to 3 of the plan.** It plays cartridges natively and in a browser. Missing so far: v32io devices
-(keyboard, mouse, storage, serial), v32sim's debugger, the IDE, a Windows build. See "Tested" for what was run where.
+**State: phases 1 to 4 of the plan.** It plays cartridges natively and in a browser, with v32io's keyboard and mouse and
+v32dev's storage and serial devices. Missing so far: v32sim's debugger, the IDE, a Windows build. See "Tested" for what was run where.
 
 ## Build
 
@@ -35,9 +35,13 @@ Use Emscripten 4.0 or later (tried: 4.0.9). Ubuntu's 3.1.6 is too old for SDL3.
 v32emu [-B BIOS.v32] [-M CARD.memc] [options] [GAME.v32]
 
   --panel               start with the debug panel open
-  --features=LIST       only these of open,restart,panel,random,trace,fullscreen; or -panel,-trace: all but these
+  --features=LIST       only these of open,restart,panel,random,trace,fullscreen,devices; or -panel,-trace: all but these
   --fixed-rng[=N]       the same random numbers (seed N, default 1) and clock in every run (F6)
   --host-math           float instructions as this computer does them, not the same everywhere
+  --v32kbd[=PORT]       a v32io keyboard on gamepad port PORT (0-3, default 0)
+  --v32mouse[=PORT]     a v32io mouse on port PORT (default 1)
+  --mouse-counts=N      how far the mouse moves for one step, 1-16 (default 2)
+  --v32dev-host=N=SPEC  channel N (0-3) of v32dev in the memory card
   --v32trace[=PREFIX]   record from the start (F7 switches it on and off, F8 sets a marker)
   --v32trace-meta=FILE  --v32trace-labels=FILE  --v32trace-norestart  --v32trace-continue
 ```
@@ -53,6 +57,34 @@ file and load it back). The browser page starts with StubBios, and remembers ano
 | L, R | Q, W | | |
 
 Controllers take gamepads 1 to 4 in the order found. F2 restarts, F6 to F8 are described below, F11 is full screen, Esc quits (not in a browser).
+
+## v32io: keyboard, mouse, storage, serial
+For programs written with the libraries of the v32io project. The devices are v32sim's (`devices/`), the options have the
+same names, and nothing needs a patched emulator or an adapter.
+
+**Keyboard and mouse.** `Ctrl+Alt+K` puts a `v32kbd` on gamepad 1, 2, 3, 4 and none in turn, `Ctrl+Alt+M` does the same with a
+`v32mouse`; or start with `--v32kbd=3 --v32mouse=2` (ports count from 0: port 3 is gamepad 4, where the v32io demos look).
+
+- With a v32kbd every key goes to the program, F2 and Esc included. v32emu's own keys then need Ctrl and Alt, the left ones,
+  held (`Ctrl+Alt+F2`, `` Ctrl+Alt+` ``, `Ctrl+Alt+P` ...), or a pause. The keyboard layout is your system's: `ñ`, `é` and dead keys arrive as
+  typed characters, by the same rules as in the DesktopEmulator patch.
+- With a v32mouse, click the picture to begin; Ctrl+Alt (or Esc in a browser) gives the pointer back.
+- Controllers keep to the ports that are left.
+
+**Storage and serial.** `--v32dev-host=N=SPEC` puts a device on channel N of the memory card's mailbox, on any card whose last
+64 KiB are empty; nothing of it is written to the card file. `V32DEV_SERVER=1` with `V32DEV_CH0` to `V32DEV_CH3` works too,
+as in the DesktopEmulator.
+
+| SPEC | what the program gets |
+|---|---|
+| `storage:FILE[,bytes][,ro][,sector=N][,create=SECTORS]` | a disk (`storage.h`): the file, 4 bytes a word, or with `bytes` one |
+| `serial:stdio` | a terminal (`serial.h`): the one v32emu was started from. Not on Windows |
+| `serial:tcp=PORT` | the same through a TCP port of this computer (127.0.0.1 only): `nc 127.0.0.1 PORT` |
+| `serial:echo[,hup=N]` | its own output back |
+| `serial:host` | a terminal below the picture; only in a browser |
+
+In a browser the **Devices** button has all of this, and the page remembers it for each cartridge. Disks are kept in the browser
+(IndexedDB) and can be saved to a file. There is no TCP there.
 
 ## Debug panel
 
@@ -85,7 +117,7 @@ F7 records from that moment. For a recording whose `V32_INPUT=` line can be repl
 
 ## Tests
 
-`make test ORACLE=DIR [V32SIM_BUILT=DIR] [BASELINE=DIR] [WEB=1]`. `ORACLE` is made by v32sim's `tools/oracle/build.sh`, `BASELINE`
+`make test ORACLE=DIR [V32SIM_BUILT=DIR] [BASELINE=DIR] [V32IO=DIR TC=DIR] [WEB=1]`. `ORACLE` is made by v32sim's `tools/oracle/build.sh`, `BASELINE`
 by `tests/baseline.sh V32SIM_BINARY DIR` from two games.
 
 - `tests/cpu.sh`: generated programs (opcodes on odd values, CPU errors, code in RAM) against v32sim and the stock ConsoleLogic

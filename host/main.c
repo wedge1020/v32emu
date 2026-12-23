@@ -12,6 +12,9 @@
 #include "version.h"
 #include "panel.h"
 #include "trace.h"
+#include "v32io.h"
+#include "devhost.h"
+#include "devices.h"
 
 #define FRAME_NS (SDL_NS_PER_SECOND / 60)
 
@@ -28,8 +31,8 @@ static Uint64 notice_until;
 static host_load host;
 
 // What the user may do; a page or --features=LIST can leave things out. The names are the page's too.
-static const char *const feature_name[] = { "open", "restart", "panel", "random", "trace", "fullscreen" };
-enum { F_OPEN = 1, F_RESTART = 2, F_PANEL = 4, F_RANDOM = 8, F_TRACE = 16, F_FULLSCREEN = 32 };
+static const char *const feature_name[] = { "open", "restart", "panel", "random", "trace", "fullscreen", "devices" };
+enum { F_OPEN = 1, F_RESTART = 2, F_PANEL = 4, F_RANDOM = 8, F_TRACE = 16, F_FULLSCREEN = 32, F_DEVICES = 64 };
 static unsigned features = ~0u;
 
 // "a,b": only these. "-a,-b": all but these.
@@ -80,25 +83,28 @@ static bool pressed(SDL_Gamepad *g, int b)
 
 static void input(void)                            // pass on what has changed since the last frame
 {
-    const bool *down = SDL_GetKeyboardState(NULL);
-    for (int p = 0; p < PADS; p++)
+    static const bool none[SDL_SCANCODE_COUNT];
+    const bool *down = devices_keyboard_port() >= 0 ? none : SDL_GetKeyboardState(NULL);    // it is a v32kbd now
+    for (int p = 0; p < PADS; p++) {
+        if (devices_on(p)) continue;
         for (int b = 0; b < V32_BUTTONS; b++) {
             bool now = (p == 0 && (down[key[b]] || touched[b])) || pressed(pad[p], b);
             if (now != held[p][b]) { held[p][b] = now; v32_button(p, b, now); }
         }
+    }
 }
 
 static void connect_pads(void)
 {
     SDL_memset(held, 0, sizeof held);
-    for (int p = 0; p < PADS; p++) v32_connect(p, p == 0 || pad[p]);      // gamepad 1 is the keyboard too
+    for (int p = 0; p < PADS; p++) if (!devices_on(p)) v32_connect(p, p == 0 || pad[p]);      // gamepad 1 is the keyboard too
 }
 
 static void plug(SDL_JoystickID id)
 {
     int p = 0;
     for (int i = 0; i < PADS; i++) if (pad[i] && SDL_GetGamepadID(pad[i]) == id) return;
-    while (p < PADS && pad[p]) p++;
+    while (p < PADS && (pad[p] || devices_on(p))) p++;
     if (p == PADS || !(pad[p] = SDL_OpenGamepad(id))) return;
     v32_connect(p, 1);
     char t[128];
@@ -115,6 +121,87 @@ static void unplug(SDL_JoystickID id)
             input();                               // let go of what it was holding
             if (p) v32_connect(p, 0);
         }
+}
+
+// ---- v32io: the keyboard and the mouse of this computer on gamepad ports ----
+
+static bool given[SDL_SCANCODE_COUNT];             // the keys the program knows to be down
+static bool mouse_held[3];                         // the same for the buttons: middle, left, right
+static int  mouse_counts = 2;                      // what the mouse reports for one step of a v32mouse, as in the DesktopEmulator
+static float mouse_x, mouse_y;
+
+SDL_COMPILE_TIME_ASSERT(modifiers, V32MOD_SHIFT == SDL_KMOD_SHIFT && V32MOD_CTRL == SDL_KMOD_CTRL && V32MOD_LALT == SDL_KMOD_LALT &&
+                        V32MOD_RALT == SDL_KMOD_RALT && V32MOD_GUI == SDL_KMOD_GUI && V32MOD_CAPS == SDL_KMOD_CAPS);
+
+static bool captured(void)
+{
+#ifdef __EMSCRIPTEN__                              // Esc takes the mouse back from a page without telling SDL
+    return SDL_GetWindowRelativeMouseMode(window) && EM_ASM_INT({ return document.pointerLockElement ? 1 : 0; });
+#else
+    return SDL_GetWindowRelativeMouseMode(window);
+#endif
+}
+
+static void let_go(void)                           // of every key and button, and of the mouse
+{
+    for (int k = 0; k < SDL_SCANCODE_COUNT; k++) if (given[k]) { given[k] = false; v32io_live_key(k, 0, 0, 0); }
+    for (int b = 0; b < 3; b++) if (mouse_held[b]) { mouse_held[b] = false; v32mouse_live_button(1 << b, 0); }
+    if (SDL_GetWindowRelativeMouseMode(window)) SDL_SetWindowRelativeMouseMode(window, false);
+}
+
+static void set_devices(int keyboard, int mouse)   // on these gamepad ports; -1: not at all
+{
+    SDL_JoystickID *ids;
+    let_go();
+    input();                                       // the buttons held
+    devices_keyboard(keyboard);
+    devices_mouse(mouse);
+    // the controllers move over
+    for (int p = 0; p < PADS; p++) if (pad[p]) { SDL_CloseGamepad(pad[p]); pad[p] = NULL; }
+    if (running) connect_pads();
+    if ((ids = SDL_GetGamepads(NULL))) for (int i = 0; ids[i]; i++) plug(ids[i]);
+    SDL_free(ids);
+    if (devices_keyboard_port() >= 0) SDL_StartTextInput(window); else SDL_StopTextInput(window);
+    char t[160] = "", *end = t;
+    if (keyboard >= 0) end += SDL_snprintf(t, sizeof t, "Keyboard (v32kbd) on gamepad %d: Ctrl+Alt with v32emu's own keys. ", keyboard + 1);
+    if (mouse >= 0) SDL_snprintf(end, sizeof t - (end - t), "Mouse (v32mouse) on gamepad %d: click to begin, Ctrl+Alt ends. ", mouse + 1);
+    if (keyboard < 0 && mouse < 0) SDL_strlcpy(t, "The keyboard is a gamepad again, and the mouse is free", sizeof t);
+    say(t);
+}
+
+static int next_port(int port, int taken)          // none, gamepad 1, 2, 3, 4, none...
+{
+    if (++port == taken) port++;
+    return port < PADS ? port : -1;
+}
+
+static void key_event(const SDL_KeyboardEvent *k)
+{
+    if (k->scancode >= SDL_SCANCODE_COUNT || (!k->down && !given[k->scancode])) return;
+    given[k->scancode] = k->down;
+    v32io_live_key(k->scancode, k->down, k->repeat, k->mod);
+}
+
+static void mouse_event(const SDL_Event *e)
+{
+    if (devices_mouse_port() < 0 || !running || paused || e->motion.which == SDL_TOUCH_MOUSEID) return;
+    if (e->type == SDL_EVENT_MOUSE_MOTION) {
+        if (!captured()) return;
+        mouse_x += e->motion.xrel; mouse_y += e->motion.yrel;
+        int x = (int)(mouse_x / mouse_counts), y = (int)(mouse_y / mouse_counts);
+        mouse_x -= x * mouse_counts; mouse_y -= y * mouse_counts;
+        v32mouse_live(x, y);
+        return;
+    }
+    int b = e->button.button == SDL_BUTTON_MIDDLE ? 0 : e->button.button == SDL_BUTTON_LEFT ? 1 : e->button.button == SDL_BUTTON_RIGHT ? 2 : -1;
+    if (b < 0) return;
+    if (e->button.down && !captured()) {           // this click only takes the mouse
+        if (b == 1) { SDL_SetWindowRelativeMouseMode(window, true); mouse_x = mouse_y = 0; }
+        return;
+    }
+    if (mouse_held[b] == e->button.down) return;
+    mouse_held[b] = e->button.down;
+    v32mouse_live_button(1 << b, e->button.down);
 }
 
 // ---- sound ----
@@ -180,6 +267,10 @@ static bool restart(void)
         running = v32_power_on() == 0;
     }
     const char *told = ok ? trace_after_power_on() : NULL;
+    SDL_memset(given, 0, sizeof given);
+    SDL_memset(mouse_held, 0, sizeof mouse_held);
+    const char *wrong = devices_power_on(running);
+    if (wrong && (cart_name[0] || !told)) told = wrong;
     if (told) say(told);
     if (running) connect_pads();
     panel_restart();
@@ -228,6 +319,14 @@ EMSCRIPTEN_KEEPALIVE int  v32web_recording(void) { return trace_recording(); }
 EMSCRIPTEN_KEEPALIVE void v32web_host_math(int yes) { v32_set_host_math(yes); }
 EMSCRIPTEN_KEEPALIVE int  v32web_frames(void) { v32_stats s; v32_get_stats(&s); return (int)s.frame; }
 
+EMSCRIPTEN_KEEPALIVE void v32web_keyboard(int port) { if (port != devices_keyboard_port()) set_devices(port, devices_mouse_port() == port ? -1 : devices_mouse_port()); }
+EMSCRIPTEN_KEEPALIVE void v32web_mouse(int port) { if (port != devices_mouse_port()) set_devices(devices_keyboard_port() == port ? -1 : devices_keyboard_port(), port); }
+EMSCRIPTEN_KEEPALIVE int  v32web_keyboard_port(void) { return devices_keyboard_port(); }
+EMSCRIPTEN_KEEPALIVE int  v32web_mouse_port(void) { return devices_mouse_port(); }
+EMSCRIPTEN_KEEPALIVE const char *v32web_channel(int n, const char *spec) { const char *wrong = devices_channel(n, spec); return wrong ? wrong : ""; }
+EMSCRIPTEN_KEEPALIVE int  v32web_serial_put(int n, const uint8_t *data, int size) { return devhost_host_put(n, data, size); }
+EMSCRIPTEN_KEEPALIVE int  v32web_serial_get(int n, uint8_t *data, int size) { return devhost_host_get(n, data, size); }
+
 // The same random numbers and clock each time, for tests: takes hold at once, and from power-on after a restart
 static bool     fixed_random;
 static uint32_t seed = 1;
@@ -249,11 +348,13 @@ EMSCRIPTEN_KEEPALIVE void v32web_fix_random(int n) { seed = (uint32_t)n; fix_ran
 EMSCRIPTEN_KEEPALIVE void v32web_command(int c)
 {
     static const char need[][2] = { { 'r', F_RESTART }, { 'p', F_PANEL }, { 'n', F_PANEL }, { 'i', F_PANEL }, { 'd', F_PANEL },
-                                    { 'e', F_RANDOM }, { 't', F_TRACE }, { 'm', F_TRACE }, { 'f', F_FULLSCREEN } };
+                                    { 'e', F_RANDOM }, { 't', F_TRACE }, { 'm', F_TRACE }, { 'f', F_FULLSCREEN }, { 'k', F_DEVICES }, { 'u', F_DEVICES } };
     for (unsigned i = 0; i < SDL_arraysize(need); i++) if (need[i][0] == c && !(features & need[i][1])) return;
     switch (c) {
     case 'r': restart(); break;
-    case 'p': paused = !paused; break;
+    case 'p': paused = !paused; if (paused) let_go(); break;
+    case 'k': set_devices(next_port(devices_keyboard_port(), devices_mouse_port()), devices_mouse_port()); break;
+    case 'u': set_devices(devices_keyboard_port(), next_port(devices_mouse_port(), devices_keyboard_port())); break;
     case 'n': if (paused) { input(); v32_run_frame(); panel_frame(0); } break;
     case 'i': if (paused) v32_step(1); break;
     case 's': smooth = !smooth; break;
@@ -286,6 +387,8 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
     for (int i = 1; i < argc; i++) {
         int used = trace_option(argc, argv, i);
         if (used) { i += used - 1; continue; }
+        used = devices_option(argv[i]);
+        if (used > 0) continue;
         if (!SDL_strcmp(argv[i], "-B") && i + 1 < argc) bios_path = argv[++i];
         else if (!SDL_strcmp(argv[i], "-M") && i + 1 < argc) card_path = argv[++i];
         else if (!SDL_strcmp(argv[i], "--panel")) panel = true;
@@ -295,17 +398,20 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
             fix_random(true);
         }
         else if (!SDL_strcmp(argv[i], "--host-math")) v32_set_host_math(1);
+        else if (!SDL_strncmp(argv[i], "--mouse-counts=", 15)) mouse_counts = SDL_clamp(SDL_atoi(argv[i] + 15), 1, 16);
         else if (argv[i][0] != '-') cart_path = argv[i];
         else {
             SDL_Log("v32emu " VERSION "\nusage: v32emu [-B BIOS.v32] [-M CARD.memc] [options] [CART.v32]\n"
                     "The BIOS is also looked for in $V32BIOS and as StandardBios.v32 beside the program.\n"
                     "  --panel               start with the debug panel open\n"
-                    "  --features=LIST       only these of open,restart,panel,random,trace,fullscreen; or -panel,-trace: all but these\n"
+                    "  --features=LIST       only these of open,restart,panel,random,trace,fullscreen,devices; or -panel,-trace: all but these\n"
                     "  --fixed-rng[=N]       the same random numbers (seed N, default 1) and clock in every run (F6)\n"
-                    "  --host-math           float instructions as this computer does them, not the same everywhere\n%s", trace_help);
+                    "  --host-math           float instructions as this computer does them, not the same everywhere\n%s"
+                    "  --mouse-counts=N      how far the mouse moves for one step, 1-16 (default 2)\n%s", devices_help, trace_help);
             return SDL_APP_FAILURE;
         }
     }
+    devices_start();
     SDL_SetAppMetadata("v32emu", VERSION, "org.v32tools.v32emu");
 #ifdef __EMSCRIPTEN__
     SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT, "#canvas");      // leave the page's own controls their keys
@@ -350,6 +456,7 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
     if (cart_path) insert_file(cart_path);
     else if (data) restart();
 #endif
+    if (devices_keyboard_port() >= 0) SDL_StartTextInput(window);
     return SDL_APP_CONTINUE;
 }
 
@@ -361,20 +468,34 @@ SDL_AppResult SDL_AppEvent(void *state, SDL_Event *e)
     case SDL_EVENT_GAMEPAD_ADDED:   plug(e->gdevice.which); break;
     case SDL_EVENT_GAMEPAD_REMOVED: unplug(e->gdevice.which); break;
     case SDL_EVENT_DROP_FILE:       if (features & F_OPEN) insert_file(e->drop.data); break;
+    case SDL_EVENT_MOUSE_MOTION: case SDL_EVENT_MOUSE_BUTTON_DOWN: case SDL_EVENT_MOUSE_BUTTON_UP: mouse_event(e); break;
+    case SDL_EVENT_WINDOW_FOCUS_LOST: let_go(); break;
+    case SDL_EVENT_KEY_UP: key_event(&e->key); break;
+    case SDL_EVENT_TEXT_INPUT:
+        if (devices_keyboard_port() >= 0 && running && !paused) v32io_live_text(e->text.text);
+        break;
     case SDL_EVENT_KEY_DOWN: {
         SDL_Keycode k = e->key.key;
-        if (panel && panel_key(k)) break;
-        if (panel && (k == SDLK_P || k == SDLK_N || k == SDLK_I)) { v32web_command(k == SDLK_P ? 'p' : k == SDLK_N ? 'n' : 'i'); break; }
-        if (e->key.repeat) break;
-        if (k == SDLK_GRAVE) v32web_command('d');
-        else if (k == SDLK_F2) v32web_command('r');
-        else if (k == SDLK_F6) v32web_command('e');
-        else if (k == SDLK_F7) v32web_command('t');
-        else if (k == SDLK_F8) v32web_command('m');
-        else if (k == SDLK_F11) v32web_command('f');
+        // With a v32kbd every key is the program's, but with Ctrl and Alt (the left ones) held those below are v32emu's.
+        // While it is paused they are v32emu's anyway
+        bool chord = (e->key.mod & SDL_KMOD_LCTRL) && (e->key.mod & SDL_KMOD_LALT);
+        bool typing = devices_keyboard_port() >= 0 && running && !paused;
+        if (chord && SDL_GetWindowRelativeMouseMode(window)) let_go();
+        if (!typing || chord) {
+            int us = v32io_live_code(e->key.scancode), c = 0;
+            if (chord && us > ' ' && us < 127) k = (SDL_Keycode)us;        // by position: Option types other characters on a Mac
+            if (panel && panel_key(k)) break;
+            if (panel) c = k == SDLK_P ? 'p' : k == SDLK_N ? 'n' : k == SDLK_I ? 'i' : 0;
+            if (c) { v32web_command(c); break; }
+            if (e->key.repeat) break;
+            c = chord && k == SDLK_K ? 'k' : chord && k == SDLK_M ? 'u' : k == SDLK_GRAVE ? 'd' : k == SDLK_F2 ? 'r' : k == SDLK_F6 ? 'e' :
+                k == SDLK_F7 ? 't' : k == SDLK_F8 ? 'm' : k == SDLK_F11 ? 'f' : 0;
+            if (c) { v32web_command(c); break; }
 #ifndef __EMSCRIPTEN__
-        else if (k == SDLK_ESCAPE) return SDL_APP_SUCCESS;
+            if (k == SDLK_ESCAPE) return SDL_APP_SUCCESS;
 #endif
+        }
+        if (typing) key_event(&e->key);
         break; }
     }
     return SDL_APP_CONTINUE;

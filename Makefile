@@ -22,10 +22,11 @@ INC     = -I$(V32SIM)/inc -I$(V32SIM)/core
 
 N = build/native
 W = build/web
-HEAD    = headless.o v32trace.o $(TOOLS:%=%.o)
-APP     = main.o panel.o trace.o v32trace.o
+HEAD    = headless.o devices.o v32trace.o $(TOOLS:%=%.o)
+APP     = main.o devices.o panel.o trace.o v32trace.o
 DEPH    = $(wildcard host/*.h $(V32SIM)/inc/*.h $(V32SIM)/core/*.h) Makefile
 CORE    = lib/libv32core.a
+DEVS    = lib/libv32devices.a
 
 ifneq ($(SDL3),)
 PCPATH   = PKG_CONFIG_PATH=$(SDL3)/lib/pkgconfig:$(SDL3)/lib64/pkgconfig:$(PKG_CONFIG_PATH)
@@ -39,20 +40,20 @@ headless: $(N)/v32emu-headless
 web: $(W)/index.html $(W)/embed.js $(W)/v32emu.html web-headless
 web-headless: $(W)/v32emu-headless.js
 
-$(N)/v32emu: $(APP:%=$(N)/%) $(N)/$(CORE)
+$(N)/v32emu: $(APP:%=$(N)/%) $(N)/$(DEVS) $(N)/$(CORE)
 	$(CC) -o $@ $^ $(SDLL) -lm
-$(N)/v32emu-headless: $(HEAD:%=$(N)/%) $(N)/$(CORE)
+$(N)/v32emu-headless: $(HEAD:%=$(N)/%) $(N)/$(DEVS) $(N)/$(CORE)
 	$(CC) -o $@ $^ -lm
 
 # WebAssembly: a float too large for an integer becomes 0x80000000, as on x86, not the nearest integer
 WEBC    = $(CFLAGS_) -mno-nontrapping-fptoint -msimd128
 WEBL    = $(OPT) -mno-nontrapping-fptoint -msimd128 -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=4GB -sINITIAL_MEMORY=64MB -sSTACK_SIZE=1MB
 
-$(W)/v32emu-headless.js: $(HEAD:%=$(W)/%) $(W)/$(CORE)
-	$(EMCC) $(WEBL) -sNODERAWFS -sENVIRONMENT=node -sEXIT_RUNTIME -o $@ $^
+$(W)/v32emu-headless.js: $(HEAD:%=$(W)/%) $(W)/$(DEVS) $(W)/$(CORE) | web/node.js
+	$(EMCC) $(WEBL) -sNODERAWFS -sENVIRONMENT=node -sEXIT_RUNTIME --pre-js web/node.js -o $@ $^
 PAGEL   = $(EMCC) $(WEBL) -sENVIRONMENT=web -lidbfs.js -sFORCE_FILESYSTEM -sEXPORTED_RUNTIME_METHODS=FS,IDBFS,ccall,HEAPU8,addRunDependency,removeRunDependency \
 	    -sEXPORTED_FUNCTIONS=_main,_malloc,_free
-PAGEO   = $(APP:%=$(W)/%) $(W)/$(CORE)
+PAGEO   = $(APP:%=$(W)/%) $(W)/$(DEVS) $(W)/$(CORE)
 $(W)/single.js: $(PAGEO)
 	$(PAGEL) -sSINGLE_FILE -o $@ $^ $(SDL3_WEB)/lib/libSDL3.a
 $(W)/embed.js: web/embed.sh web/page.js web/page.css $(W)/single.js $(V32SIM)/bios/StubBios.v32
@@ -64,6 +65,8 @@ $(W)/v32emu.html: tools/v32page.py $(W)/embed.js
 
 # the library: v32sim's own makefile knows its parts, and what has changed
 .PHONY: FORCE
+$(N)/$(DEVS): $(N)/$(CORE) ;
+$(W)/$(DEVS): $(W)/$(CORE) ;
 $(N)/$(CORE): FORCE
 	@$(MAKE) --no-print-directory -s -C $(V32SIM) core CC="$(CC)" OPT="$(OPT)" LIBDIR=$(CURDIR)/$(N)/lib
 $(W)/$(CORE): FORCE
@@ -72,7 +75,7 @@ $(W)/$(CORE): FORCE
 define rules
 $(1)/v32trace.o $(TOOLS:%=$(1)/%.o): $(1)/%.o: $(V32SIM)/src/%.c $(DEPH) | $(1)
 	$(2) $(3) -w $(INC) -c $$< -o $$@
-$(1)/headless.o: host/headless.c $(DEPH) | $(1)
+$(1)/headless.o $(1)/devices.o: $(1)/%.o: host/%.c $(DEPH) | $(1)
 	$(2) $(3) -Wall -Wno-pointer-sign $(INC) -c $$< -o $$@
 $(1):
 	mkdir -p $$@
@@ -86,14 +89,16 @@ $(W)/main.o $(W)/panel.o $(W)/trace.o: $(W)/%.o: host/%.c $(DEPH) | $(W)
 	$(EMCC) $(WEBC) -Wall -Wno-pointer-sign $(INC) -I$(SDL3_WEB)/include -c $< -o $@
 
 # the test scripts, on the native build and (WEB=1) the WebAssembly one. V32SIM_BUILT: a v32sim tree with bin/v32sim;
-# ORACLE: what v32sim's tools/oracle/build.sh made; BASELINE: what tests/baseline.sh made (its carts are not included)
+# ORACLE: what v32sim's tools/oracle/build.sh made; BASELINE: what tests/baseline.sh made (its carts are not included);
+# V32IO: the v32io project, and TC: a folder with compile, assemble, packrom and include/ to build its test cartridges
 V32SIM_BUILT ?= $(V32SIM)
 RUN     = $(if $(WEB),$(NODE) $(W)/v32emu-headless.js,./$(N)/v32emu-headless)
 test: $(if $(WEB),web-headless,headless)
-	@test -n "$(ORACLE)" || { echo "make test ORACLE=DIR [V32SIM_BUILT=DIR] [BASELINE=DIR] [WEB=1]"; exit 2; }
+	@test -n "$(ORACLE)" || { echo "make test ORACLE=DIR [V32SIM_BUILT=DIR] [BASELINE=DIR] [V32IO=DIR TC=DIR] [WEB=1]"; exit 2; }
 	bash tests/cpu.sh $(V32SIM_BUILT) $(ORACLE) -- $(RUN)
 	bash tests/gpu.sh $(V32SIM_BUILT) $(ORACLE) -- $(RUN)
 	bash tests/trace.sh $(V32SIM_BUILT) -- $(RUN)
+	$(if $(V32IO),bash tests/v32io.sh $(TC) $(V32IO) $(V32SIM) -- $(RUN))
 	$(if $(BASELINE),bash tests/compare.sh $(BASELINE) -- $(RUN) --paint)
 
 # make version: show it; make version VERSION=YYYYMMDD-dev: set it

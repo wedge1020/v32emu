@@ -57,14 +57,34 @@ Attributes of the `data-v32emu` element:
 | `data-fixed-rng[="N"]` | the same random numbers (seed N, else 1) and clock in every run |
 | `data-host-math` | float instructions as the visitor's computer does them |
 | `data-whole` | the emulator fills the page and sets its title (`data-title="..."` chooses it) |
+| `data-keyboard="N"`, `data-mouse="N"` | the keyboard is a v32kbd, the mouse a v32mouse (v32io), on gamepad N, 1 to 4 |
+| `data-dev-0="SPEC"` to `data-dev-3` | what is on that channel of v32dev: see below |
 | `data-storage="NAME"` | where cards and BIOS are kept: pages with the same name share them. Without it, each folder has its own |
 | `data-options` | the address may set all of these too: `index.html?cart=game.v32&features=-panel`. Leave it out of pages whose settings should stay as they are |
 
 Features: `open`, `reload`, `restart`, `panel` (debug panel, pause, stepping), `random`, `trace`, `fullscreen`, `sound` (the
-Mute button), `card` (save and load it as a file), `status` (frames per second), `pad` (on-screen gamepad on touch screens).
+Mute button), `card` (save and load it as a file), `status` (frames per second), `devices`
+(choosing keyboard, mouse, disks and terminal), `pad` (on-screen gamepad on touch screens).
 Leaving one out takes away its button and its key. The desktop program has the same with `--features=LIST`.
 
 This tidies a page; it is not a lock. Whoever can edit the page, or download the cartridge, can do so.
+
+## Disks and terminals (v32dev)
+```html
+<div data-v32emu data-cart="shell.v32" data-dev-0="storage:root.img" data-dev-1="serial:host"></div>
+```
+
+- `storage:FILE[,bytes][,ro][,sector=N]`: the file beside the page is what the disk holds **the first time**. From then on this
+  browser has its own copy, with what the program wrote. With `ro` it is read-only, and always the page's current file.
+  `storage:NAME,create=SECTORS` starts blank.
+- `serial:host`: a terminal below the picture. Lines are sent when Enter is pressed; colors and cursor movement are left out.
+- `serial:echo`: the program gets back what it writes.
+
+`tools/v32page.py` has `--keyboard`, `--mouse` and `--dev N=SPEC` for these.
+
+What the page sets stays set. Without these attributes, visitors choose with the **Devices** button (unless `data-features` leaves
+`devices` out), and their choice is remembered for each cartridge. A program that takes the keyboard gets every key the browser
+does not keep for itself: `Ctrl+W`, `Ctrl+T`, `Ctrl+N` still close and open tabs.
 
 ## Memory cards
 The card of each cartridge is kept in the visitor's own browser (IndexedDB), not on the server: another computer or browser

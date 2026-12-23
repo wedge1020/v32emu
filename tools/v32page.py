@@ -9,16 +9,20 @@ web server. With --server the page is small: it uses the emulator of a server, a
   --server URL      folder of the server's embed.js, e.g. https://lab46.example.edu/v32emu (or /v32emu on the same server)
   --embed FILE      the embed.js to put into the page (default: beside this program, or in ../build/web)
   --js              with --server: the cartridge goes into CART.v32.js beside the page, so that it also works from disk
-  --features LIST   only these of open,reload,restart,panel,random,trace,fullscreen,sound,card,status,pad; or --features=-panel,-trace:
+  --features LIST   only these of open,reload,restart,panel,random,trace,fullscreen,sound,card,devices,status,pad; or --features=-panel,-trace:
                     all but these. A page with a cartridge does not open others unless "open" is listed
   --bios FILE       a BIOS other than StubBios      --card FILE   the memory card to begin with
+  --keyboard N      the keyboard is a v32io keyboard on gamepad N (1 to 4)      --mouse N   the same for the mouse
+  --dev N=SPEC      v32dev channel N (0 to 3): storage:FILE[,bytes][,ro][,sector=N], serial:host (a terminal below the screen),
+                    serial:echo. FILE goes where the cartridge goes. May be given for each channel
   --title TEXT      the page's title                --fixed-rng N the same random numbers in every run
 """
-import argparse, base64, html, os, sys
+import argparse, base64, html, os, re, sys
 P = argparse.ArgumentParser(usage=__doc__, add_help=True)
 P.add_argument('cart', nargs='?')
 P.add_argument('-o', '--output')
-for o in 'server embed features bios card title fixed-rng'.split(): P.add_argument('--' + o)
+for o in 'server embed features bios card title fixed-rng keyboard mouse'.split(): P.add_argument('--' + o)
+P.add_argument('--dev', action='append', default=[])
 P.add_argument('--js', action='store_true')
 A = P.parse_args()
 here = os.path.dirname(os.path.abspath(__file__))
@@ -39,6 +43,17 @@ for kind, sign in (('cart', b'V32-CART'), ('bios', b'V32-BIOS'), ('card', b'V32-
     # beside the page: named relative to it; inside the page: by its own name
     attributes[kind] = os.path.basename(path) if not A.server or A.js else os.path.relpath(path, folder).replace(os.sep, '/')
     files[attributes[kind]] = data
+for port in ('keyboard', 'mouse'):
+    if getattr(A, port): attributes[port] = getattr(A, port)
+for dev in A.dev:
+    m = re.fullmatch(r'([0-3])=((storage):(.*?)((?:,(?:bytes|ro|sector=\w+|create=\w+))*)|serial:.*)', dev)
+    if not m: sys.exit('v32page: --dev wants N=storage:FILE[,options], N=serial:host or N=serial:echo, not ' + dev)
+    spec = m[2]
+    if m[3] and (os.path.exists(m[4]) or ',create=' not in m[5]):
+        name = os.path.basename(m[4]) if not A.server or A.js else os.path.relpath(m[4], folder).replace(os.sep, '/')
+        files[name] = read(m[4])
+        spec = 'storage:' + name + m[5]
+    attributes['dev-' + m[1]] = spec
 if A.features is not None: attributes['features'] = A.features
 if A.fixed_rng is not None: attributes['fixed-rng'] = A.fixed_rng
 if A.title: attributes['title'] = A.title
