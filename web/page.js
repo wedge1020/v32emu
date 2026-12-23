@@ -8,13 +8,14 @@
 // this browser's IndexedDB.
 (() => {
 const box = document.querySelector('[data-v32emu]') || document.body.appendChild(document.createElement('div'));
-const set = { ...box.dataset };                        // cart, bios, card, features, fixedRng, hostMath, storage, options, title
+const set = { ...box.dataset };                        // cart, bios, card, features, fixedRng, hostMath, storage, options, title,
+                                                       // keyboard, mouse, dev-0 to dev-3
 if ('options' in set)                                  // the page lets its address choose: ?cart=game.v32&features=-panel
   for (const [k, v] of new URLSearchParams(location.search)) set[k.replace(/-(.)/g, (m, c) => c.toUpperCase())] = v;
 
 // ---- features: "a,b" only these, "-a,-b" all but these. A page with a cartridge of its own does not open others
 // unless it says so ----
-const all = ['open', 'reload', 'restart', 'panel', 'random', 'trace', 'fullscreen', 'sound', 'card', 'status', 'pad'];
+const all = ['open', 'reload', 'restart', 'panel', 'random', 'trace', 'fullscreen', 'sound', 'card', 'devices', 'status', 'pad'];
 const list = (set.features || '').split(',').map(s => s.trim()).filter(Boolean);
 const only = list.filter(s => s[0] !== '-');
 const has = f => list.includes('-' + f) ? false : only.length ? only.includes(f) : f === 'open' ? !set.cart : true;
@@ -43,10 +44,21 @@ ${has('pad') ? `<div class="pad" aria-label="On-screen gamepad">
   ${button('sound', 'mute', 'Mute')}
   ${button('card', 'save', 'Save card', 'The memory card, to a file')}
   ${button('card', 'load', 'Load card', 'The memory card, from a file')}
+  ${button('devices', 'devices', 'Devices', 'Keyboard, mouse, disks and a terminal for programs that use v32io and v32dev')}
   ${button('random', 'random', 'Fix random', 'F6: the same random numbers whatever seed the program takes, for tests')}
   ${button('trace', 'trace', 'Record trace', "V32TRACE (F7); F8 sets a marker. Needs the translator's .v32trace.meta and .labels.txt")}
   <span class="status" data-id="status"></span>
 </nav>
+<div class="devices" data-id="devicelist" hidden>
+  ${['keyboard', 'mouse'].map(d => `<label>${d === 'keyboard' ? 'Keyboard (v32kbd)' : 'Mouse (v32mouse)'}
+    <select data-id="${d}"><option value="-1">${d === 'keyboard' ? 'plays gamepad 1' : 'not used'}</option>${[1, 2, 3, 4].map(n => `<option value="${n - 1}">on gamepad ${n}</option>`).join('')}</select></label>`).join('')}
+  ${[0, 1, 2, 3].map(n => `<label>v32dev channel ${n}
+    <select data-dev="${n}"><option value="">nothing</option><option value="host">terminal</option><option value="echo">echo</option>
+      <option value="disk">disk image…</option><option value="bytes">file, a byte per word…</option><option value="new">new disk (8 MB)</option></select>
+    <button data-saved="${n}" hidden>Save to a file</button></label>`).join('')}
+</div>
+<div class="terminals" data-id="terminals"></div>
+<input type="file" data-id="diskfile" hidden>
 <input type="file" data-id="file" accept=".v32,.meta,.txt" multiple hidden>
 <input type="file" data-id="tracefiles" accept=".meta,.txt" multiple hidden>
 <input type="file" data-id="cardfile" accept=".memc" hidden>`;
@@ -57,7 +69,7 @@ if (!box.querySelector('nav button') && !has('status')) box.querySelector('nav')
 // Pages of several people can share one server (and so one IndexedDB): each folder of pages has its own drawer
 const storage = 'storage' in set ? set.storage : location.pathname.replace(/[^/]*$/, '');
 const keepAt = '/keep' + (storage ? '/' + encodeURIComponent(storage) : '');
-let cardName = null, ready = false, savedAt = 0, waiting = null, haveBios = false, again = null;
+let cardName = null, ready = false, savedAt = '', waiting = null, haveBios = false, again = null;
 
 window.Module = {
   canvas, noExitRuntime: true,
@@ -72,6 +84,8 @@ window.Module = {
       if (err) console.warn('nothing can be kept in this browser:', err);
       if (!FS.analyzePath(keepAt + '/cards').exists) FS.mkdir(keepAt + '/cards');
       FS.symlink(keepAt + '/cards', '/cards');
+      if (!FS.analyzePath(keepAt + '/disks').exists) FS.mkdir(keepAt + '/disks');
+      FS.symlink(keepAt + '/disks', '/disks');
       Module.removeRunDependency('keep');
     });
   }],
@@ -129,6 +143,7 @@ async function loadCart() {                            // the page's own cartrid
     const b = await fetchBytes(set.card);
     if (b && validCard(b)) Module.FS.writeFile(card, b); else console.warn('not a memory card:', set.card);
   }
+  await pageDevices();
   await open(name, bytes);
   again = loadCart;
 }
@@ -137,7 +152,7 @@ async function open(name, bytes) {
   if (!ready) { waiting = { name, bytes }; return; }
   const kind = signature(bytes);
   if (kind !== 'V32-CART' && kind !== 'V32-BIOS') { $('start').hidden = false; return hint(name + ' is not a Vircon32 ROM.'); }
-  if (kind === 'V32-CART') placeTraceFiles(name);
+  if (kind === 'V32-CART') { placeTraceFiles(name); recallDevices(stem(name) + '.memc'); }
   if (!insert(kind === 'V32-CART' ? '/trace/' + name : name, bytes)) { $('start').hidden = false; return hint(call('v32web_error', 'string')); }
   if (kind === 'V32-BIOS') {
     Module.FS.writeFile(keepAt + '/bios.v32', bytes); keep();
@@ -225,6 +240,136 @@ for (const b of box.querySelectorAll('[data-b]')) {
   b.onpointerdown = press(1); b.onpointerup = b.onpointercancel = b.onpointerleave = press(0);
 }
 
+// ---- v32io and v32dev: the keyboard and mouse on gamepad ports, and four channels in the memory card, each a disk (a file
+// in /disks, kept in IndexedDB) or a terminal. What was chosen for a cartridge is remembered, unless the page chooses ----
+const spec = ['', '', '', ''], fixed = {}, terminals = [];
+const notes = keepAt + '/devices.json';
+const remembered = () => { try { return JSON.parse(Module.FS.readFile(notes, { encoding: 'utf8' })); } catch (e) { return {}; } };
+const diskOf = n => { const m = /^storage:(\/disks\/.*?)((,(bytes|ro|sector=\w+|create=\w+))*)$/.exec(spec[n]); return m && m[1]; };
+function remember() {
+  if (!cardName) return;
+  const all = remembered();
+  all[cardName] = { keyboard: call('v32web_keyboard_port', 'number'), mouse: call('v32web_mouse_port', 'number'), dev: [...spec] };
+  Module.FS.writeFile(notes, JSON.stringify(all)); keep();
+}
+function setChannel(n, to) {                           // what is wrong, or ''
+  const wrong = call('v32web_channel', 'string', n, to);
+  spec[n] = wrong ? '' : to;
+  if (wrong) call('v32web_channel', 'string', n, '');
+  terminal(n, /^serial:(.*,)?host\b/.test(spec[n]));
+  showDevices();
+  return wrong;
+}
+async function pageDevices() {                         // the page's own: data-keyboard, data-mouse (gamepads 1 to 4), data-dev-0="SPEC"
+  for (const d of ['keyboard', 'mouse']) if (d in set) { fixed[d] = +set[d] || (d === 'mouse' ? 2 : 1); call('v32web_' + d, null, fixed[d] - 1); }
+  for (let n = 0; n < 4; n++) {
+    let want = set['dev-' + n] || set['dev' + n];
+    if (want === undefined || spec[n]) continue;
+    fixed[n] = true;
+    const m = /^storage:(.*?)((,(bytes|ro|sector=\w+|create=\w+))*)$/.exec(want);
+    if (m) {                                           // the page's file is what the disk starts as; a read-only one is always the page's
+      const path = '/disks/' + base(m[1]);
+      if (/,ro\b/.test(m[2]) || !Module.FS.analyzePath(path).exists) {
+        const bytes = await fetchBytes(m[1]);
+        if (bytes) Module.FS.writeFile(path, bytes);
+        else if (!/,create=/.test(m[2])) { console.warn('could not load ' + m[1]); continue; }
+      }
+      want = 'storage:' + path + m[2];
+    }
+    const wrong = setChannel(n, want);
+    if (wrong) console.warn(wrong);
+  }
+}
+function recallDevices(cart) {                         // before this cartridge goes in: what was in use with it the last time
+  const last = remembered()[cart] || {};
+  for (const d of ['keyboard', 'mouse']) if (!(d in fixed)) call('v32web_' + d, null, last[d] === undefined ? -1 : last[d]);
+  for (let n = 0; n < 4; n++) {
+    const want = (last.dev || [])[n] || '';
+    if (n in fixed || want === spec[n]) continue;
+    const file = /^storage:([^,]*)/.exec(want);
+    if (!file || Module.FS.analyzePath(file[1]).exists) setChannel(n, want); else setChannel(n, '');
+  }
+  showDevices();
+}
+function showDevices() {
+  for (const d of ['keyboard', 'mouse']) $(d).value = call('v32web_' + d + '_port', 'number');
+  for (let n = 0; n < 4; n++) {
+    const choose = box.querySelector(`[data-dev="${n}"]`), disk = diskOf(n);
+    const old = choose.querySelector('[data-now]'); if (old) old.remove();
+    if (/^serial:(host|echo)$/.test(spec[n]) || !spec[n]) choose.value = spec[n].slice(7);
+    else {
+      const now = document.createElement('option');
+      now.value = 'now'; now.dataset.now = ''; now.textContent = disk ? disk.slice(7) : spec[n];
+      choose.prepend(now); choose.value = 'now';
+    }
+    box.querySelector(`[data-saved="${n}"]`).hidden = !disk;
+  }
+}
+click('devices', () => { $('devicelist').hidden = !$('devicelist').hidden; if (ready) showDevices(); });
+for (const d of ['keyboard', 'mouse']) $(d).onchange = e => { call('v32web_' + d, null, +e.target.value); showDevices(); remember(); canvas.focus(); };
+let choosing = null;
+for (const choose of box.querySelectorAll('[data-dev]')) choose.onchange = () => {
+  const n = +choose.dataset.dev, v = choose.value;
+  if (v === 'disk' || v === 'bytes') { choosing = [n, v]; showDevices(); $('diskfile').click(); return; }
+  const wrong = setChannel(n, v === 'new' ? `storage:/disks/${cardName ? stem(cardName) : 'disk'}-${n}.img,create=16384` : v && 'serial:' + v);
+  if (wrong) alert(wrong);
+  remember();
+};
+$('diskfile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f || !choosing) return;
+  const [n, kind] = choosing, path = '/disks/' + f.name;
+  setChannel(n, '');                                   // it may be this very file
+  Module.FS.writeFile(path, new Uint8Array(await f.arrayBuffer())); await keep();
+  const wrong = setChannel(n, 'storage:' + path + (kind === 'bytes' ? ',bytes' : ''));
+  if (wrong) alert(wrong);
+  remember();
+};
+for (const b of box.querySelectorAll('[data-saved]')) b.onclick = () => { const f = diskOf(+b.dataset.saved); if (f) download(f.slice(7), Module.FS.readFile(f)); };
+
+// A terminal like the one a program on the desktop gets from serial:stdio: a line is sent when it is finished. It shows
+// text, and leaves out the escape sequences that color it or move the cursor
+function terminal(n, on) {
+  const old = terminals[n];
+  if (!on) { if (old) { old.box.remove(); delete terminals[n]; } return; }
+  if (old) return;
+  const t = terminals[n] = { box: document.createElement('div'), text: '', decode: new TextDecoder(), put: [] };
+  t.box.className = 'terminal';
+  t.box.innerHTML = `<pre role="log" aria-label="Terminal on channel ${n}"></pre><input aria-label="Type a line for channel ${n}" placeholder="terminal, channel ${n}" autocomplete="off" autocapitalize="off" spellcheck="false">`;
+  $('terminals').append(t.box);
+  t.pre = t.box.querySelector('pre');
+  const line = t.box.querySelector('input');
+  t.show = more => {
+    const near = t.pre.scrollHeight - t.pre.scrollTop - t.pre.clientHeight < 40;
+    let all = (t.text + more).replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]|\x1b[()][A-Z0-9]|\x1b[=>78]|\r|\x07/g, '');
+    for (let was; was !== all;) { was = all; all = all.replace(/[^\n\b]\x08/g, ''); }
+    t.text = all.slice(-100000); t.pre.textContent = t.text;
+    if (near) t.pre.scrollTop = t.pre.scrollHeight;
+  };
+  line.onkeydown = e => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    t.show(line.value + '\n');
+    t.put.push(...new TextEncoder().encode(line.value + '\n'));
+    line.value = '';
+  };
+  t.pre.onclick = () => { if (!String(getSelection())) line.focus(); };
+}
+let buffer = 0;
+setInterval(() => {
+  if (!ready) return;
+  terminals.forEach((t, n) => {
+    buffer = buffer || Module._malloc(4096);
+    if (t.put.length) {
+      const some = t.put.slice(0, 4096);
+      Module.HEAPU8.set(some, buffer);
+      t.put.splice(0, call('v32web_serial_put', 'number', n, buffer, some.length));
+    }
+    let got, more = '';
+    while ((got = call('v32web_serial_get', 'number', n, buffer, 4096)) > 0) more += t.decode.decode(Module.HEAPU8.slice(buffer, buffer + got), { stream: true });
+    if (more) t.show(more);
+  });
+}, 50);
+
 // ---- the memory card: to and from a file, and into IndexedDB when the game has written it ----
 const validCard = b => signature(b) === 'V32-MEMC' && b.length === 8 + 0x40000 * 4;
 click('save', () => cardName && download(cardName, Module.FS.readFile('/cards/' + cardName)));
@@ -240,7 +385,7 @@ $('cardfile').onchange = async e => {
 function keepCard() {
   if (!cardName) return;
   try {
-    const t = +Module.FS.stat('/cards/' + cardName).mtime;
+    const t = ['/cards/' + cardName, ...[0, 1, 2, 3].map(diskOf).filter(Boolean)].map(f => +Module.FS.stat(f).mtime).join();
     if (t !== savedAt) { savedAt = t; keep(); }
   } catch (e) {}
 }
@@ -249,6 +394,7 @@ addEventListener('visibilitychange', () => { if (document.hidden) keepCard(); })
 setInterval(() => {
   if (!ready || !cardName) return;
   if (has('trace')) traceChanged();
+  if (['keyboard', 'mouse'].some(d => +$(d).value !== call('v32web_' + d + '_port', 'number'))) { showDevices(); remember(); }     // Ctrl+Alt+K, M
   if (has('status')) $('status').textContent = call('v32web_fps', 'number').toFixed(0) + ' fps, ' + call('v32web_ms', 'number').toFixed(1) + ' ms per frame';
 }, 1000);
 })();

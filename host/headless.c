@@ -4,6 +4,7 @@
 #include <getopt.h>
 #include <stdarg.h>
 #include "v32core.h"
+#include "devices.h"
 
 static FILE *stats;
 
@@ -37,6 +38,31 @@ static void *read_file(const char *path, size_t *size)
 static void power_on(void)
 {
     if (v32_power_on()) { fprintf(stderr, "v32emu-headless: %s\n", v32_error()); exit(1); }
+    const char *wrong = devices_power_on(true);
+    if (wrong) fprintf(stderr, "v32emu-headless: %s\n", wrong);
+}
+
+// --v32io=FILE: what is typed and what the mouse does, one per line, as v32sim's commands of the same names:
+//   frame N (what follows waits for that frame) | kbd type TEXT | kbd key KEY [down|up] | mouse move X Y | mouse click|down|up left|right|middle | mouse wait FRAMES
+static FILE *script;
+static uint32_t script_frame;
+static void play(void)
+{
+    static char line[8192];
+    char word[2][64];
+    while (frames_run >= script_frame && fgets(line, sizeof line, script)) {
+        int x, y, n = 0;
+        line[strcspn(line, "\n")] = 0;
+        word[1][0] = 0;
+        if (!line[0] || line[0] == '#') continue;
+        if (sscanf(line, "frame %u", &script_frame) == 1) n = 1;
+        else if (!strncmp(line, "kbd type ", 9)) n = !v32io_kbd_type(line + 9);
+        else if (sscanf(line, "kbd key %63s %63s", word[0], word[1]) >= 1) n = !v32io_kbd_key(word[0], word[1]);
+        else if (sscanf(line, "mouse move %d %d", &x, &y) == 2) n = !v32mouse_move(x, y);
+        else if (sscanf(line, "mouse wait %d", &x) == 1) n = !v32mouse_wait(x);
+        else if (sscanf(line, "mouse %63s %63s", word[0], word[1]) == 2) n = !v32mouse_button(word[1], word[0]);
+        if (!n) { fprintf(stderr, "--v32io: cannot do: %s\n", line); exit(1); }
+    }
 }
 
 static double seconds(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
@@ -44,18 +70,20 @@ static double seconds(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, 
 int main(int argc, char **argv)
 {
     enum { MAX = 256, SHOTS, PATTERN, INPUT, INPUT2, AUDIO, STATS, CLOCK, SEED, DUMP, TIME, RELOAD, PAINT, HOSTMATH, PORT,
-           TRACE, META, LABELS, NORESTART, CONTINUE, FIXEDRNG };
+           TRACE, META, LABELS, NORESTART, CONTINUE, FIXEDRNG, DEVICE, V32IO, FRAMEUS, HALTSTATUS };
     static const struct option options[] = {
         { "max-frames", 1, 0, MAX }, { "screenshot-at", 1, 0, SHOTS }, { "screenshot-file", 1, 0, PATTERN },
         { "input", 1, 0, INPUT }, { "input2", 1, 0, INPUT2 }, { "audio", 1, 0, AUDIO }, { "frame-stats", 1, 0, STATS },
         { "fixed-clock", 2, 0, CLOCK }, { "seed", 1, 0, SEED }, { "dump", 1, 0, DUMP }, { "time", 0, 0, TIME },
         { "reload", 1, 0, RELOAD }, { "paint", 0, 0, PAINT }, { "host-math", 0, 0, HOSTMATH }, { "input-port", 1, 0, PORT },
         { "v32trace", 1, 0, TRACE }, { "v32trace-meta", 1, 0, META }, { "v32trace-labels", 1, 0, LABELS },
-        { "v32trace-norestart", 0, 0, NORESTART }, { "v32trace-continue", 0, 0, CONTINUE }, { "fixed-rng", 2, 0, FIXEDRNG }, { 0 } };
+        { "v32trace-norestart", 0, 0, NORESTART }, { "v32trace-continue", 0, 0, CONTINUE }, { "fixed-rng", 2, 0, FIXEDRNG },
+        { "v32kbd", 2, 0, DEVICE }, { "v32mouse", 2, 0, DEVICE }, { "v32dev-host", 1, 0, DEVICE }, { "v32io", 1, 0, V32IO },
+        { "frame-us", 1, 0, FRAMEUS }, { "exit-status", 0, 0, HALTSTATUS }, { 0 } };
     const char *bios = NULL, *cart = NULL, *dump = NULL, *stats_file = NULL, *shots = NULL, *trace = NULL, *audio = NULL;
-    int time_it = 0, reload = 0, paint = 0, c;
+    int time_it = 0, reload = 0, paint = 0, frame_us = 0, status = 0, c, which = 0;
     uint32_t limit = 0;
-    while ((c = getopt_long(argc, argv, "B:M:", options, NULL)) != -1) switch (c) {
+    while ((c = getopt_long(argc, argv, "B:M:", options, &which)) != -1) switch (c) {
         case 'B': bios = optarg; break;
         case 'M': if (v32_set_card(optarg)) { fprintf(stderr, "%s\n", v32_error()); return 1; } break;
         case MAX: limit = (uint32_t)strtoul(optarg, NULL, 0); break;
@@ -79,6 +107,14 @@ int main(int argc, char **argv)
         case NORESTART: v32trace_norestart = TRUE; break;
         case CONTINUE: v32trace_continue = TRUE; break;
         case FIXEDRNG: v32_fix_random(1, optarg ? (uint32_t)strtoul(optarg, NULL, 0) : 1); break;
+        case DEVICE: {
+            char arg[1200];
+            snprintf(arg, sizeof arg, "--%s%s%s", options[which].name, optarg ? "=" : "", optarg ? optarg : "");
+            if (devices_option(arg) < 0) { fprintf(stderr, "bad option: %s\n", arg); return 1; }
+            break; }
+        case V32IO: if (!(script = fopen(optarg, "r"))) { perror(optarg); return 1; } break;
+        case FRAMEUS: frame_us = atoi(optarg); break;   // give another program time to answer
+        case HALTSTATUS: status = 1; break;
         default: return 1;
     }
     if (optind < argc) cart = argv[optind];
@@ -86,9 +122,12 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: v32emu-headless -B BIOS [-M CARD] [--max-frames=N] [--screenshot-at=FRAMES --screenshot-file=PATTERN]\n"
                         "       [--input=SCRIPT] [--input2=SCRIPT] [--audio=FILE.wav] [--frame-stats=FILE.csv] [--dump=FILE] [--time] [--paint]\n"
                         "       [--v32trace=PREFIX [--v32trace-meta=FILE] [--v32trace-labels=FILE] [--v32trace-norestart] [--v32trace-continue]]\n"
-                        "       [--host-math] [--fixed-clock[=YEAR,DAY,SECONDS]] [--seed=N] [--fixed-rng[=N]] [--reload=N] [CART.v32]\n");
+                        "       [--host-math] [--fixed-clock[=YEAR,DAY,SECONDS]] [--seed=N] [--fixed-rng[=N]] [--reload=N]\n"
+                        "       [--v32kbd[=PORT]] [--v32mouse[=PORT]] [--v32io=SCRIPT] [--v32dev-host=N=SPEC] [--frame-us=N]\n"
+                        "       [--exit-status: 0 HLT, 2 frame limit, 3 hardware error] [CART.v32]\n");
         return 1;
     }
+    devices_start();
     size_t n = 0;
     void *p = read_file(bios, &n);
     v32_load_bios(bios, p, n); free(p);
@@ -112,10 +151,15 @@ int main(int argc, char **argv)
     padscript_init();
     max_frames = limit;                                // v32sim's: on until the last screenshot
     uint32_t sum = 0;
-    while (!haltflag && v32_run_frame() == V32_RAN) {
+    int ran = V32_RAN;
+    if (script) play();
+    while (!haltflag && (ran = v32_run_frame()) == V32_RAN) {
+        if (script) play();
         write_stats();
+        if (frame_us) nanosleep(&(struct timespec){ frame_us / 1000000, frame_us % 1000000 * 1000 }, NULL);
         if (paint) sum += v32_framebuffer()[0];
     }
+    int ended = ran == V32_HALTED, failed = sys_error != ERROR_NONE;
     v32trace_write();
     double t2 = seconds();
     if (time_it) fprintf(stderr, "time: frames=%u seconds=%.3f load=%.3f%s\n", (unsigned)frames_run, t2 - t1, t1 - t0, sum == 1 ? " " : "");
@@ -132,5 +176,6 @@ int main(int argc, char **argv)
         }
         fclose(f);
     }
-    return 0;
+    v32_power_off();
+    return !status ? 0 : failed ? 3 : ended ? 0 : 2;
 }

@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""page.py WEB_BUILD ROMS V32IO_PROJECT [PICTURES_DIR]: the web page's devices, in Chromium (needs playwright).
+ROMS is what the v32io project's tests/v32dev/rom/build-roms.sh made."""
+import functools, http.server, os, shutil, sys, tempfile, threading, time
+from playwright.sync_api import sync_playwright
+web, roms, io = sys.argv[1:4]
+pictures = sys.argv[4] if len(sys.argv) > 4 else None
+W = tempfile.mkdtemp()
+for f in ('embed.js', 'index.html'): shutil.copy(os.path.join(web, f), W)
+for f in ('carts/console_test.v32', 'carts/serial_test.v32', 'demos/storage.v32'): shutil.copy(os.path.join(roms, f), W)
+for f in ('v32kbd.v32', 'v32mouse.v32'): shutil.copy(os.path.join(io, 'lib/v32io/demos/bin', f), W)
+card = bytearray(b'V32-MEMC' + bytes(4 * 0x40000)); card[8 + 64 * 4] = 2          # the word that starts console_test
+open(W + '/start.memc', 'wb').write(card)
+open(W + '/notes.txt', 'wb').write(b'Hello from the page!\n' * 200)
+def page_file(name, attributes): open(W + '/' + name, 'w').write('<!DOCTYPE html><meta charset="utf-8"><div data-v32emu %s></div><script src="embed.js"></script>' % attributes)
+page_file('console.html', 'data-cart="console_test.v32" data-card="start.memc" data-dev-2="serial:host" data-features="status"')
+page_file('disk.html', 'data-cart="storage.v32" data-dev-0="storage:notes.txt,bytes" data-storage="disk"')
+page_file('kbd.html', 'data-cart="v32kbd.v32" data-keyboard="4" data-features="panel"')
+page_file('mouse.html', 'data-cart="v32mouse.v32" data-mouse="4"')
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=W))
+threading.Thread(target=server.serve_forever, daemon=True).start()
+at = 'http://127.0.0.1:%d/' % server.server_port
+failures = 0
+def check(what, ok, detail=''):
+    global failures
+    failures += not ok
+    print('%-6s%s%s' % ('ok' if ok else 'FAIL', what, '' if ok else ': %r' % (detail,)))
+def until(f, seconds=20):
+    end = time.time() + seconds
+    while time.time() < end:
+        if f(): return True
+        time.sleep(.1)
+    return False
+def picture(p, name):
+    if pictures: p.screenshot(path=os.path.join(pictures, name + '.png'))
+FILE = '(f) => { try { return new TextDecoder().decode(Module.FS.readFile(f)); } catch (e) { return ""; } }'
+PORT = '(d) => Module.ccall("v32web_" + d + "_port", "number", [], [])'
+running = lambda p: until(lambda: p.evaluate('!!(window.Module && Module.ccall && Module.HEAPU8) && document.querySelector("[data-id=start]").hidden'))
+
+with sync_playwright() as pw:
+    chromium = pw.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
+    context = chromium.new_context(viewport={'width': 1100, 'height': 900})
+    p = context.new_page()
+    p.on('console', lambda m: m.type in ('error',) and print('  page says:', m.text[:300]))
+
+    p.goto(at + 'console.html'); running(p)
+    text = lambda: p.locator('.terminal pre').text_content()
+    check('terminal: the program\'s prompt', until(lambda: 'READY' in text()), text())
+    p.locator('.terminal input').fill('ping'); p.locator('.terminal input').press('Enter')
+    check('terminal: the program answers', until(lambda: 'echo:ping' in text()), text())
+    check('terminal: no Devices button when the page leaves it out', p.locator('[data-id=devices]').count() == 0)
+    picture(p, 'terminal')
+
+    p.goto(at + 'disk.html'); running(p)
+    check('disk: the page\'s file', until(lambda: p.evaluate(FILE, '/disks/notes.txt').startswith('Hello from the page!')))
+    p.wait_for_timeout(5000); p.locator('canvas').click()
+    p.keyboard.down('x'); p.wait_for_timeout(200); p.keyboard.up('x')
+    check('disk: the program wrote to it', until(lambda: not p.evaluate(FILE, '/disks/notes.txt').startswith('Hello from the page!')))
+    picture(p, 'disk')
+    now = p.evaluate(FILE, '/disks/notes.txt')
+    p.wait_for_timeout(3500); p.reload(); running(p)
+    check('disk: kept after a reload', p.evaluate(FILE, '/disks/notes.txt') == now)
+    p.locator('[data-id=devices]').click(); picture(p, 'devices')
+    with p.expect_download() as d: p.locator('[data-saved="0"]').click()
+    check('disk: saved to a file', open(d.value.path(), 'rb').read().decode('latin-1') == now)
+
+    p.goto(at + 'kbd.html'); running(p); p.wait_for_timeout(5000); p.locator('canvas').click()
+    p.keyboard.type('Hello, World! `~ x/2', delay=60)
+    p.keyboard.press('Enter'); p.keyboard.press('Tab')
+    check('keyboard: on gamepad 4', p.evaluate(PORT, 'keyboard') == 3)
+    check('keyboard: typing did not leave the screen', p.evaluate('document.activeElement.id') == 'canvas')
+    p.keyboard.press('Control+Alt+k')
+    check('keyboard: Ctrl+Alt+K does nothing where the page leaves devices out', p.evaluate(PORT, 'keyboard') == 3)
+    p.wait_for_timeout(500); picture(p, 'keyboard')
+
+    p.goto(at + 'mouse.html'); running(p); p.wait_for_timeout(5000)
+    b = p.locator('canvas').bounding_box(); x, y = b['x'] + 300, b['y'] + 200
+    p.mouse.move(x, y); p.mouse.click(x, y)
+    check('mouse: a click takes it', until(lambda: p.evaluate('document.pointerLockElement === document.querySelector("canvas")'), 5))
+    p.mouse.down()
+    for i in range(40): p.mouse.move(x + 5 * i, y + 3 * i); p.wait_for_timeout(20)
+    p.mouse.up(); p.wait_for_timeout(300); picture(p, 'mouse')
+    p.keyboard.press('Control+Alt+Shift')
+    check('mouse: Ctrl+Alt gives it back', until(lambda: p.evaluate('!document.pointerLockElement'), 5))
+
+    p.goto(at + 'index.html?cart=v32kbd.v32'); running(p)
+    p.locator('[data-id=devices]').click(); p.locator('[data-id=keyboard]').select_option('3')
+    p.locator('[data-dev="1"]').select_option('host')
+    check('choice: a terminal appears', p.locator('.terminal').count() == 1)
+    p.locator('[data-dev="2"]').select_option('new')
+    check('choice: a new disk', p.evaluate('Module.FS.stat("/disks/v32kbd-2.img").size') == 16384 * 512)
+    p.locator('canvas').click(); p.keyboard.press('Control+Alt+m'); p.wait_for_timeout(4000)
+    p.reload(); running(p); p.wait_for_timeout(500)
+    got = [p.evaluate(PORT, 'keyboard'), p.evaluate(PORT, 'mouse'), p.locator('.terminal').count(), p.locator('[data-dev="2"]').evaluate('e => e.selectedOptions[0].textContent')]
+    check('choice: remembered for the cartridge', got == [3, 0, 1, 'v32kbd-2.img'], got)
+    p.goto(at + 'index.html?cart=v32mouse.v32'); running(p); p.wait_for_timeout(500)
+    got = [p.evaluate(PORT, 'keyboard'), p.locator('.terminal').count()]
+    check('choice: another cartridge has its own', got == [-1, 0], got)
+    chromium.close()
+shutil.rmtree(W)
+sys.exit(failures != 0)

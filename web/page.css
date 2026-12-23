@@ -18,3 +18,10 @@
 @media (pointer: coarse) { .v32emu .pad { display: flex; } }
 .v32emu .pad div { display: grid; grid-template-columns: repeat(3, 56px); grid-auto-rows: 48px; gap: 6px; }
 .v32emu .pad button { padding: 0; }
+.v32emu .devices { display: flex; flex-wrap: wrap; gap: 10px 20px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.v32emu .devices label { display: flex; flex-direction: column; gap: 2px; color: var(--dim); font-size: 13px; }
+.v32emu select { font: inherit; font-size: 15px; color: var(--text); background: #1d2731; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; max-width: 15em; }
+.v32emu select:focus-visible, .v32emu .terminal input:focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
+.v32emu .terminal { border-top: 1px solid var(--line); background: #06090c; font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+.v32emu .terminal pre { font: inherit; margin: 0; padding: 8px 12px; height: 13em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.v32emu .terminal input { font: inherit; width: 100%; color: var(--text); background: none; border: 0; border-top: 1px solid var(--line); padding: 8px 12px; }
