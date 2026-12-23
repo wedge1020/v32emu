@@ -1,0 +1,12 @@
+// the IDE's tools in Node, for the tests: load(FOLDER) as build.js wants them. FOLDER has v32cc.js, v32as.js and sdk/ (make ide)
+const fs = require('fs'), path = require('path');
+exports.load = dir => {
+  dir = path.resolve(dir);
+  const sdk = {}, walk = (d, to) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) e.isDirectory() ? walk(path.join(d, e.name), to + e.name + '/') : sdk[to + e.name] = new Uint8Array(fs.readFileSync(path.join(d, e.name))); };
+  walk(path.join(dir, 'sdk'), '');
+  const tool = n => {
+    const make = require(path.join(dir, n + '.js')), module = new WebAssembly.Module(fs.readFileSync(path.join(dir, n + '.wasm')));
+    return o => make({ ...o, instantiateWasm: (imports, ready) => { const x = new WebAssembly.Instance(module, imports); ready(x, module); return x.exports; } });
+  };
+  return { cc: tool('v32cc'), as: tool('v32as'), sdk };
+};

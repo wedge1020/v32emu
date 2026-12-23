@@ -7,6 +7,7 @@
 | `embed.js` | everything: emulator, page controls, StubBios. Any page can load it, from any server |
 | `index.html` | the plain emulator page: put it beside `embed.js` |
 | `v32emu.html` | the same page with `embed.js` inside: one file, also works from disk |
+| `ide.html`, `ide.js`, `v32ide.html` | the IDE, if `make ide` was run: see [IDE.md](IDE.md) |
 
 A web server only has to hand out files. Nothing runs on it, and it needs no special headers.
 

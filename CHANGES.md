@@ -1,5 +1,13 @@
 # Changes
 
+## 20261223-dev, fourth build
+- **The IDE**, first version, in the browser: `make ide`, `docs/IDE.md`. An editor for C and assembly, v32cc and v32as compiled to WebAssembly,
+  textures, sounds and maps, breakpoints in the editor, projects in the browser or in a folder on disk, pages for assignments.
+- `window.v32emu`: what a page needs to load cartridges and drive the debugger.
+- A picture shown smaller than 640 x 360 is scaled smoothly; whole lines of pixels were left out.
+- The frame rate no longer starts with a wrong figure.
+- The default gamepads of v32kbd and v32mouse come from v32sim (needs its fourth build of this date).
+
 ## 20261223-dev, third build
 - **v32io**: `--v32kbd`, `--v32mouse` (Ctrl+Alt+K, Ctrl+Alt+M): this computer's keyboard and mouse for programs that use `keyboard.h`
   and `mouse.h`, with the DesktopEmulator patch's rules for keyboard layouts and pointer steps.

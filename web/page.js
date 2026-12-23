@@ -237,6 +237,33 @@ if (has('open')) {
 }
 
 // ---- the other controls ----
+// ---- for a page with more in it, such as the IDE: window.v32emu ----
+window.v32emu = {
+  box, bioses: () => haveBios,
+  ready: () => new Promise(done => { const t = setInterval(() => { if (ready) { clearInterval(t); done(); } }, 30); }),
+  // a cartridge made in the page, with what the debugger reads: { name: bytes }
+  async load(name, bytes, extra = {}) {
+    for (const f of Module.FS.readdir('/trace')) if (f !== 'out' && f[0] !== '.') Module.FS.unlink('/trace/' + f);
+    for (const f in extra) Module.FS.writeFile('/trace/' + f.replace(/.*\//, ''), extra[f]);
+    again = null;
+    return open(name, bytes);
+  },
+  debug: {
+    changed: null,                                      // called with the state when it changes: 0 off, 1 running, 2 stopped
+    state: () => ready ? call('v32web_debug_state', 'number') : 0,
+    where: () => call('v32web_debug_where', 'string'),  // 'main.c:12 in main', or ''
+    open() { if (this.state() === 0) debugKey('b'); },  // it begins stopped
+    stop() { if (this.state() === 1) call('v32web_command', null, 98); },
+    say: debugLine,                                     // as if typed
+    ask(line) {                                         // a command and its answer, out of the user's sight. Only while stopped
+      debugChanged();
+      call('v32web_debug_line', null, line);
+      return call('v32web_debug_text', 'string');
+    },
+    key: debugKey
+  }
+};
+
 for (const [id, c] of [['restart', 'r'], ['panel', 'd'], ['random', 'e']]) click(id, () => command(c));
 click('full', () => { box.querySelector('.screen').requestFullscreen(); canvas.focus(); });
 let muted = false;
@@ -264,9 +291,9 @@ function debugChanged() {
   pane.hidden = !now;
   $('go').textContent = now === 2 ? 'Continue' : 'Stop';
   line.disabled = now !== 2;
-  if (now === 2) line.focus(); else if (was === 2) canvas.focus();
+  if (window.v32emu.debug.changed) window.v32emu.debug.changed(now); else if (now === 2) line.focus(); else if (was === 2) canvas.focus();
 }
-const debugKey = c => { call('v32web_command', null, c.charCodeAt(0)); debugChanged(); };
+function debugKey(c) { call('v32web_command', null, c.charCodeAt(0)); debugChanged(); }
 click('debugger', () => { if (cardName) debugKey('b'); });
 for (const b of pane.querySelectorAll('[data-do]')) b.onclick = () => { if (debugState === 2 && b.dataset.do !== 'b') tell('v32sim> ' + b.textContent.toLowerCase() + '\n'); debugKey(b.dataset.do); };
 function debugLine(text) { tell('v32sim> ' + text + '\n'); call('v32web_debug_line', null, text); debugChanged(); }
@@ -440,6 +467,7 @@ setInterval(() => {
   if (!ready || !cardName) return;
   if (has('trace')) traceChanged();
   if (['keyboard', 'mouse'].some(d => +$(d).value !== call('v32web_' + d + '_port', 'number'))) { showDevices(); remember(); }     // Ctrl+Alt+K, M
-  if (has('status')) $('status').textContent = call('v32web_fps', 'number').toFixed(0) + ' fps, ' + call('v32web_ms', 'number').toFixed(1) + ' ms per frame';
+  const fps = call('v32web_fps', 'number');
+  if (has('status') && fps) $('status').textContent = fps.toFixed(0) + ' fps, ' + call('v32web_ms', 'number').toFixed(1) + ' ms per frame';
 }, 1000);
 })();

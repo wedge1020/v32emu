@@ -62,6 +62,28 @@ $(W)/index.html: web/index.html | $(W)
 $(W)/v32emu.html: tools/v32page.py $(W)/embed.js
 	python3 -I tools/v32page.py --embed $(W)/embed.js -o $@
 
+# The IDE: v32cc and v32as in WebAssembly, an editor, and the emulator. ide.js goes beside embed.js; v32ide.html is all in one file.
+#   make ide V32CC=../v32cc V32AS=../v32as      both projects' trees, built (make in each), 20261220 or later
+V32CC  ?= ../v32cc
+V32AS  ?= ../v32as
+I       = build/ide
+TOOLF   = -O2 -w -sMODULARIZE -sINVOKE_RUN=0 -sEXIT_RUNTIME -sEXPORTED_RUNTIME_METHODS=FS,callMain -sALLOW_MEMORY_GROWTH -sENVIRONMENT=worker,node -sSTACK_SIZE=4MB -sINITIAL_MEMORY=32MB
+ide: $(W)/ide.js
+$(W)/ide.js: $(I)/v32cc.js $(I)/v32as.js $(I)/sdk.made $(W)/embed.js tools/ide.py $(wildcard ide/*)
+	python3 -I tools/ide.py $(I) $(W)
+$(I)/v32cc.js: $(wildcard $(V32CC)/src/*.c $(V32CC)/inc/v32cc.h) | $(I)
+	@test -f $(V32CC)/src/link.c || { echo "make ide: no v32cc at V32CC=$(V32CC)"; exit 2; }
+	$(EMCC) -std=c99 -Wno-implicit-function-declaration -iquote $(V32CC)/inc -DV32CC_INCDIR='"/sdk/include"' -DV32CC_LIBDIR='"/sdk/lib"' $(TOOLF) -sEXPORT_NAME=V32CC -o $@ $(V32CC)/src/*.c -lm
+$(I)/v32as.js: $(wildcard $(V32AS)/src/*.[cly] $(V32AS)/inc/*.h) | $(I)
+	@test -f $(V32AS)/build/parser.tab.c || { echo "make ide: no v32as, built, at V32AS=$(V32AS)"; exit 2; }
+	$(EMCC) -std=gnu11 -I$(V32AS)/inc -I$(V32AS)/build -DV32AS_LIBDIR='"/sdk/aslib"' $(TOOLF) -sEXPORT_NAME=V32AS -o $@ $(V32AS)/build/parser.tab.c $(V32AS)/build/lexer.c \
+	    $(filter-out $(V32AS)/src/ld.c,$(wildcard $(V32AS)/src/*.c)) -lm
+$(I)/sdk.made: $(V32CC)/bin/lib/libc.v32a $(wildcard $(V32CC)/inc/* $(V32CC)/inc/*/* $(V32AS)/lib/*) | $(I)
+	rm -rf $(I)/sdk && mkdir -p $(I)/sdk/lib
+	cp -R $(V32CC)/inc $(I)/sdk/include && cp -R $(V32AS)/lib $(I)/sdk/aslib && cp $< $(I)/sdk/lib && touch $@
+$(I):
+	mkdir -p $@
+
 # the library: v32sim's own makefile knows its parts, and what has changed
 .PHONY: FORCE
 $(DEVS:%=$(N)/%): $(N)/$(CORE) ;
@@ -113,4 +135,4 @@ archive: clean
 clean:
 	rm -rf build tests/build
 
-.PHONY: all headless web web-headless test version archive clean
+.PHONY: ide all headless web web-headless test version archive clean

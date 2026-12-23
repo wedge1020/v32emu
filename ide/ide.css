@@ -1,0 +1,48 @@
+.v32ide { --ground: #12181f; --line: #2c3844; --text: #d6dee6; --dim: #8b98a5; --mark: #ffd060; --red: #ff7a6e;
+  color-scheme: dark; height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: var(--ground); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+.v32ide * { box-sizing: border-box; }
+.v32ide [hidden] { display: none !important; }
+.v32ide .dim { color: var(--dim); }
+.v32ide .gap { flex: 1; }
+.v32ide header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.v32ide button, .v32ide select, .v32ide dialog input:not([type=radio], [type=checkbox]) { font: inherit; color: var(--text); background: #1d2731; border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; }
+.v32ide button { cursor: pointer; }
+.v32ide button:hover:not(:disabled) { border-color: var(--dim); }
+.v32ide button:disabled { opacity: .45; cursor: default; }
+.v32ide :is(button, select, input, pre):focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
+.v32ide button.main { background: var(--mark); color: #1a1400; border-color: var(--mark); font-weight: 600; }
+.v32ide button.danger { background: #8f2f27; border-color: #b8453a; }
+.v32ide header select { min-width: 9em; max-width: 16em; font-weight: 600; }
+.v32ide main { flex: 1; min-height: 0; display: grid; grid-template: "files edit machine" minmax(0, 1fr) "files output machine" minmax(90px, 26%) / 170px minmax(320px, 1fr) minmax(360px, max(44%, min(641px, 50%))); }
+.v32ide aside { grid-area: files; border-right: 1px solid var(--line); overflow: auto; }
+.v32ide .title, .v32ide .name { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 4px 12px; color: var(--dim); font-size: 13px; }
+.v32ide .name { color: var(--text); border-bottom: 1px solid var(--line); }
+.v32ide .title button, .v32ide .name button { padding: 1px 9px; font-size: 13px; }
+.v32ide ul, .v32ide ol { list-style: none; margin: 0; padding: 0; }
+.v32ide aside li button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 0; padding: 4px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v32ide aside li button:hover { background: #1d2731; }
+.v32ide aside li button[aria-current=true] { background: #24313d; box-shadow: inset 3px 0 var(--mark); }
+.v32ide aside li button.error::after { content: ' ●'; color: var(--red); } .v32ide aside li button.warning::after { content: ' ●'; color: var(--mark); }
+.v32ide .edit { grid-area: edit; min-width: 0; display: flex; flex-direction: column; }
+.v32ide .editor { flex: 1; min-height: 0; }
+.v32ide .view { flex: 1; overflow: auto; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; background: #0c1116; }
+.v32ide .view img { image-rendering: pixelated; background: repeating-conic-gradient(#1c232b 0 25%, #28313b 0 50%) 0 0 / 16px 16px; }
+.v32ide .output { grid-area: output; min-width: 0; border-top: 1px solid var(--line); overflow: auto; }
+.v32ide .output pre { margin: 0; padding: 4px 12px 12px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--dim); font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+.v32ide .output li button { display: block; width: 100%; text-align: left; background: none; border: 0; border-left: 3px solid var(--mark); border-radius: 0; padding: 3px 12px; }
+.v32ide .output li.error button { border-color: var(--red); } .v32ide .output li.note button { border-color: var(--dim); }
+.v32ide .output li button:disabled { opacity: 1; } .v32ide .output li button:hover:not(:disabled) { background: #1d2731; }
+.v32ide .machine { grid-area: machine; border-left: 1px solid var(--line); overflow: auto; min-width: 0; }
+.v32ide .machine .v32emu button { padding: 4px 10px; font-size: 14px; }
+.v32ide dialog { color: var(--text); background: #18212a; border: 1px solid var(--line); border-radius: 10px; padding: 20px; width: min(30em, calc(100vw - 32px)); }
+.v32ide dialog::backdrop { background: #000a; }
+.v32ide dialog form { display: grid; gap: 14px; }
+.v32ide dialog h2 { margin: 0; font-size: 18px; } .v32ide dialog p { margin: 0; }
+.v32ide dialog label { display: grid; gap: 4px; } .v32ide dialog label.row { display: flex; gap: 8px; align-items: baseline; }
+.v32ide dialog fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; } .v32ide dialog legend { padding: 0 0 6px; color: var(--dim); }
+.v32ide dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 1000px) {
+  .v32ide { height: auto; min-height: 100vh; }
+  .v32ide main { grid-template: "files" auto "edit" 60vh "output" auto "machine" auto / minmax(0, 1fr); }
+  .v32ide aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 30vh; } .v32ide .machine { border-left: 0; border-top: 1px solid var(--line); }
+}
