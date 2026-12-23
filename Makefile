@@ -14,19 +14,18 @@ NODE    ?= node
 SDL3    ?=
 SDL3_WEB ?=
 
-# The console is v32sim's core/, built there as a library. The rest of v32sim used here: the V32TRACE recorder and,
-# for v32emu-headless, its scripted input, screenshots and WAV writer.
-TOOLS   = shots audio padscript
+# From v32sim, built there as libraries: the console (core/), the v32io and v32dev devices (devices/), and the debugger, with
+# the V32TRACE recorder and, for v32emu-headless, scripted input, screenshots and the WAV writer (src/).
 CFLAGS_ = --std=gnu18 $(OPT) -funsigned-char -ffp-contract=off -fwrapv -fno-strict-aliasing
 INC     = -I$(V32SIM)/inc -I$(V32SIM)/core
 
 N = build/native
 W = build/web
-HEAD    = headless.o devices.o v32trace.o $(TOOLS:%=%.o)
-APP     = main.o devices.o panel.o trace.o v32trace.o
+HEAD    = headless.o devices.o
+APP     = main.o devices.o panel.o console.o trace.o
 DEPH    = $(wildcard host/*.h $(V32SIM)/inc/*.h $(V32SIM)/core/*.h) Makefile
 CORE    = lib/libv32core.a
-DEVS    = lib/libv32devices.a
+DEVS    = lib/libv32debug.a lib/libv32devices.a
 
 ifneq ($(SDL3),)
 PCPATH   = PKG_CONFIG_PATH=$(SDL3)/lib/pkgconfig:$(SDL3)/lib64/pkgconfig:$(PKG_CONFIG_PATH)
@@ -40,41 +39,39 @@ headless: $(N)/v32emu-headless
 web: $(W)/index.html $(W)/embed.js $(W)/v32emu.html web-headless
 web-headless: $(W)/v32emu-headless.js
 
-$(N)/v32emu: $(APP:%=$(N)/%) $(N)/$(DEVS) $(N)/$(CORE)
+$(N)/v32emu: $(APP:%=$(N)/%) $(DEVS:%=$(N)/%) $(N)/$(CORE)
 	$(CC) -o $@ $^ $(SDLL) -lm
-$(N)/v32emu-headless: $(HEAD:%=$(N)/%) $(N)/$(DEVS) $(N)/$(CORE)
+$(N)/v32emu-headless: $(HEAD:%=$(N)/%) $(DEVS:%=$(N)/%) $(N)/$(CORE)
 	$(CC) -o $@ $^ -lm
 
 # WebAssembly: a float too large for an integer becomes 0x80000000, as on x86, not the nearest integer
 WEBC    = $(CFLAGS_) -mno-nontrapping-fptoint -msimd128
 WEBL    = $(OPT) -mno-nontrapping-fptoint -msimd128 -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=4GB -sINITIAL_MEMORY=64MB -sSTACK_SIZE=1MB
 
-$(W)/v32emu-headless.js: $(HEAD:%=$(W)/%) $(W)/$(DEVS) $(W)/$(CORE) | web/node.js
+$(W)/v32emu-headless.js: $(HEAD:%=$(W)/%) $(DEVS:%=$(W)/%) $(W)/$(CORE) | web/node.js
 	$(EMCC) $(WEBL) -sNODERAWFS -sENVIRONMENT=node -sEXIT_RUNTIME --pre-js web/node.js -o $@ $^
 PAGEL   = $(EMCC) $(WEBL) -sENVIRONMENT=web -lidbfs.js -sFORCE_FILESYSTEM -sEXPORTED_RUNTIME_METHODS=FS,IDBFS,ccall,HEAPU8,addRunDependency,removeRunDependency \
 	    -sEXPORTED_FUNCTIONS=_main,_malloc,_free
-PAGEO   = $(APP:%=$(W)/%) $(W)/$(DEVS) $(W)/$(CORE)
+PAGEO   = $(APP:%=$(W)/%) $(DEVS:%=$(W)/%) $(W)/$(CORE)
 $(W)/single.js: $(PAGEO)
 	$(PAGEL) -sSINGLE_FILE -o $@ $^ $(SDL3_WEB)/lib/libSDL3.a
 $(W)/embed.js: web/embed.sh web/page.js web/page.css $(W)/single.js $(V32SIM)/bios/StubBios.v32
 	sh web/embed.sh $(W)/single.js $(V32SIM)/bios/StubBios.v32 > $@
-$(W)/index.html: web/index.html
+$(W)/index.html: web/index.html | $(W)
 	cp $< $@
 $(W)/v32emu.html: tools/v32page.py $(W)/embed.js
 	python3 -I tools/v32page.py --embed $(W)/embed.js -o $@
 
 # the library: v32sim's own makefile knows its parts, and what has changed
 .PHONY: FORCE
-$(N)/$(DEVS): $(N)/$(CORE) ;
-$(W)/$(DEVS): $(W)/$(CORE) ;
+$(DEVS:%=$(N)/%): $(N)/$(CORE) ;
+$(DEVS:%=$(W)/%): $(W)/$(CORE) ;
 $(N)/$(CORE): FORCE
 	@$(MAKE) --no-print-directory -s -C $(V32SIM) core CC="$(CC)" OPT="$(OPT)" LIBDIR=$(CURDIR)/$(N)/lib
 $(W)/$(CORE): FORCE
 	@$(MAKE) --no-print-directory -s -C $(V32SIM) core CC="$(EMCC)" AR="$(EMAR)" OPT="$(OPT)" CORE_CFLAGS="-mno-nontrapping-fptoint -msimd128" LIBDIR=$(CURDIR)/$(W)/lib
 
 define rules
-$(1)/v32trace.o $(TOOLS:%=$(1)/%.o): $(1)/%.o: $(V32SIM)/src/%.c $(DEPH) | $(1)
-	$(2) $(3) -w $(INC) -c $$< -o $$@
 $(1)/headless.o $(1)/devices.o: $(1)/%.o: host/%.c $(DEPH) | $(1)
 	$(2) $(3) -Wall -Wno-pointer-sign $(INC) -c $$< -o $$@
 $(1):
@@ -83,9 +80,9 @@ endef
 $(eval $(call rules,$(N),$$(CC),$(CFLAGS_)))
 $(eval $(call rules,$(W),$$(EMCC),$(WEBC)))
 
-$(N)/main.o $(N)/panel.o $(N)/trace.o: $(N)/%.o: host/%.c $(DEPH) | $(N)
+$(N)/main.o $(N)/panel.o $(N)/console.o $(N)/trace.o: $(N)/%.o: host/%.c $(DEPH) | $(N)
 	$(CC) $(CFLAGS_) -Wall -Wno-pointer-sign $(INC) $(SDLC) -c $< -o $@
-$(W)/main.o $(W)/panel.o $(W)/trace.o: $(W)/%.o: host/%.c $(DEPH) | $(W)
+$(W)/main.o $(W)/panel.o $(W)/console.o $(W)/trace.o: $(W)/%.o: host/%.c $(DEPH) | $(W)
 	$(EMCC) $(WEBC) -Wall -Wno-pointer-sign $(INC) -I$(SDL3_WEB)/include -c $< -o $@
 
 # the test scripts, on the native build and (WEB=1) the WebAssembly one. V32SIM_BUILT: a v32sim tree with bin/v32sim;
@@ -98,6 +95,7 @@ test: $(if $(WEB),web-headless,headless)
 	bash tests/cpu.sh $(V32SIM_BUILT) $(ORACLE) -- $(RUN)
 	bash tests/gpu.sh $(V32SIM_BUILT) $(ORACLE) -- $(RUN)
 	bash tests/trace.sh $(V32SIM_BUILT) -- $(RUN)
+	$(if $(TC),$(if $(BASELINE),bash tests/debug.sh $(V32SIM) $(TC) $(BASELINE) -- $(RUN)))
 	$(if $(V32IO),bash tests/v32io.sh $(TC) $(V32IO) $(V32SIM) -- $(RUN))
 	$(if $(BASELINE),bash tests/compare.sh $(BASELINE) -- $(RUN) --paint)
 
@@ -109,7 +107,7 @@ version:
 ARCHIVE = ../v32emu-project-$(shell echo $(VERSION_NOW) | cut -c1-8).zip
 archive: clean
 	@rm -f $(ARCHIVE)
-	@zip -qr $(ARCHIVE) * .gitignore -x '*.zip' '*.patch' '*~' 'v32sim/*'
+	@zip -qr $(ARCHIVE) * .gitignore -x 'v32sim/*' '*.zip' '*.patch' '*~'
 	@echo "wrote $(ARCHIVE)"
 
 clean:

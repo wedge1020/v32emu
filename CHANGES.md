@@ -4,11 +4,14 @@
 - **v32io**: `--v32kbd`, `--v32mouse` (Ctrl+Alt+K, Ctrl+Alt+M): this computer's keyboard and mouse for programs that use `keyboard.h`
   and `mouse.h`, with the DesktopEmulator patch's rules for keyboard layouts and pointer steps.
 - **v32dev**: `--v32dev-host=N=SPEC` and `V32DEV_SERVER`/`V32DEV_CHn`: storage and serial devices on any memory card.
+- **The debugger**: v32sim's own (F9, F10; the **Debugger** button; `data-debug`, `v32page.py --debug`), with breakpoints, watchpoints,
+  source-level steps, save states and the rest. `v32emu-headless --debug=COMMANDS`.
+- v32kbd goes to gamepad 3 and v32mouse to gamepad 4 unless told otherwise.
 - Web: a **Devices** button; disks kept in the browser, a terminal below the picture; `data-keyboard`, `data-mouse`, `data-dev-N`;
   `v32page.py --keyboard --mouse --dev`.
 - `v32emu-headless`: the same options, `--v32io=SCRIPT`, `--frame-us=N`, `--exit-status`.
-- Tests: `tests/v32io.sh` (the v32io project's own cartridges and vectors), `tests/page.py` (the web page, in Chromium).
-- Needs the v32sim of this date's second build (`devices/`).
+- Tests: `tests/v32io.sh` (the v32io project's own cartridges and vectors), `tests/debug.sh`, `tests/page.py` (the web page, in Chromium).
+- Needs the v32sim of this date's third build (`devices/`, `libv32debug.a`).
 
 ## 20261223-dev, second build
 - The console is v32sim's `core/` now (`libv32core.a`); the copies here are gone. Textures take 4 bytes a pixel instead of 16 or 24.
