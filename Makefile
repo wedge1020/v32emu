@@ -109,7 +109,7 @@ version:
 ARCHIVE = ../v32emu-project-$(shell echo $(VERSION_NOW) | cut -c1-8).zip
 archive: clean
 	@rm -f $(ARCHIVE)
-	@zip -qr $(ARCHIVE) * .gitignore -x '*.zip' '*.patch' '*~'
+	@zip -qr $(ARCHIVE) * .gitignore -x '*.zip' '*.patch' '*~' 'v32sim/*'
 	@echo "wrote $(ARCHIVE)"
 
 clean:
