@@ -9,6 +9,7 @@ import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { setDiagnostics, lintKeymap } from '@codemirror/lint';
 import { cpp } from '@codemirror/lang-cpp';
 import { lua } from '@codemirror/legacy-modes/mode/lua';
+import { csharp } from '@codemirror/legacy-modes/mode/clike';
 import { tags as t } from '@lezer/highlight';
 
 const opcodes = 'hlt wait jmp call ret jt jf ieq ine igt ige ilt ile feq fne fgt fge flt fle mov lea push pop in out movs sets cmps cif cfi cib cfb not and or xor bnot shl iadd isub imul idiv imod isgn imin imax iabs fadd fsub fmul fdiv fmod fsgn fmin fmax fabs flr ceil round sin acos atan2 log pow'.split(' ');
@@ -40,6 +41,7 @@ const assembly = StreamLanguage.define({
   languageData: { commentTokens: { line: ';' } }
 });
 
+const csCode = StreamLanguage.define({ ...csharp, languageData: { ...csharp.languageData, commentTokens: { line: '//', block: { open: '/*', close: '*/' } } } });
 const luaCode = StreamLanguage.define({ ...lua, languageData: { ...lua.languageData, commentTokens: { line: '--', block: { open: '--[[', close: ']]' } } } });
 
 const look = EditorView.theme({
@@ -90,16 +92,16 @@ const breakLines = state => { const out = [], i = state.field(breaks).iter(); fo
 export function make(parent, on) {
   const states = new Map(), readOnly = new Compartment();
   let current = null, quiet = false;
-  const source = ctx => { const w = ctx.matchBefore(/\.(lua|p8)$/i.test(current) ? /[\w$]+(\.\w*)*/ : /[\w$]+/); return w && (ctx.explicit || w.text.length > 1) ? { from: w.from, options: on.words(current), validFor: /^[\w$.]*$/ } : null; };
+  const source = ctx => { const w = ctx.matchBefore(/\.(lua|p8|cs)$/i.test(current) ? /[\w$]+(\.\w*)*/ : /[\w$]+/); return w && (ctx.explicit || w.text.length > 1) ? { from: w.from, options: on.words(current), validFor: /^[\w$.]*$/ } : null; };
   const extensions = file => {
-    const c = /\.(c|h)$/i.test(file), asm = /\.(asm|inc)$/i.test(file), script = /\.(lua|p8)$/i.test(file);
+    const c = /\.(c|h)$/i.test(file), asm = /\.(asm|inc)$/i.test(file), script = /\.(lua|p8)$/i.test(file), cs = /\.cs$/i.test(file);
     return [
-      c || asm || script ? [breaks, gutter({ class: 'cm-breaks', markers: v => v.state.field(breaks), initialSpacer: () => dot, domEventHandlers: { mousedown(v, l) {
+      c || asm || script || cs ? [breaks, gutter({ class: 'cm-breaks', markers: v => v.state.field(breaks), initialSpacer: () => dot, domEventHandlers: { mousedown(v, l) {
         const n = v.state.doc.lineAt(l.from).number, set = breakLines(v.state);
         v.dispatch({ effects: setBreaks.of(set.includes(n) ? set.filter(x => x !== n) : [...set, n]) }); on.breaksChanged(breakLines(v.state)); return true; } } })] : [breaks],
       here, lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), foldGutter(), drawSelection(), indentOnInput(), bracketMatching(), closeBrackets(),
-      autocompletion({ override: c || asm || script ? [source, completeAnyWord] : [completeAnyWord] }), highlightActiveLine(), highlightSelectionMatches(), syntaxHighlighting(colors), look, indentUnit.of('    '), EditorState.tabSize.of(4),
-      c ? cpp() : asm ? assembly : script ? luaCode : [],
+      autocompletion({ override: c || asm || script || cs ? [source, completeAnyWord] : [completeAnyWord] }), highlightActiveLine(), highlightSelectionMatches(), syntaxHighlighting(colors), look, indentUnit.of('    '), EditorState.tabSize.of(4),
+      c ? cpp() : asm ? assembly : script ? luaCode : cs ? csCode : [],
       Prec.highest(keymap.of(Object.entries(on.keys).map(([key, run]) => ({ key, run: () => { run(); return true; }, preventDefault: true })))),
       keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, ...lintKeymap, indentWithTab]),
       readOnly.of([]),

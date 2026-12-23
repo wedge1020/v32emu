@@ -1,18 +1,20 @@
 # The IDE
 
-An editor, `v32cc`, `v32lua` and `v32as`, a texture editor, a cartridge packer, the emulator and its debugger in one web page. Everything runs in the browser: no
+An editor, `v32cc`, `v32cs`, `v32lua` and `v32as`, editors for textures, music and sounds, a cartridge packer, the emulator and its debugger in one web page. Everything runs in the browser: no
 server program, nothing to install.
 
 | file | what |
 |---|---|
-| `ide.html`, `ide.js` | for a web server, beside `embed.js` |
+| `ide.html`, `ide.js`, `media.js` | for a web server, beside `embed.js`. `media.js` is optional: see "What is built" |
 | `v32ide.html` | all in one file, also works from disk |
 
 ```
-make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua     # with the options of `make web`; v32cc and v32as built before (make in each)
+make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs     # with the options of `make web`; v32cc and v32as built before (make in each)
 ```
 
-`v32cc`, `v32lua` and `v32as` are those projects' own sources, compiled to WebAssembly, so what they accept and produce is what the
+For `media.js`, once `tools/ffmpeg-web.sh FFMPEG_SOURCE PREFIX`, then `FFMPEG_WEB=PREFIX MEDIACONV=../MEDIAtoVIRCON` as well.
+
+`v32cc`, `v32cs`, `v32lua` and `v32as` are those projects' own sources, compiled to WebAssembly, so what they accept and produce is what the
 command line does.
 
 ## Working in it
@@ -29,21 +31,28 @@ and taken away while the program runs; it is stopped for a moment.
 **Projects** are kept in the browser as you type. **Export** gives a `.zip`, **Import** (or dropping files on the page) takes one, or single
 files. A browser's storage is lost with "clear site data", and is another one on each computer: export what matters, or use a folder.
 
-**Open folder** (Chrome and Edge) works on a folder of your computer instead: files are read from it and saved to it, and what another
+**Open folder** (Chrome, Edge) works on a folder of your computer instead: files are read from it and saved to it, and what another
 editor has changed meanwhile is read before each build. Names beginning with a dot, and folders named `obj`, `bin`, `build` and
 `node_modules`, are left out. The browser asks again for each visit.
+Firefox and Safari do not let a page do that. There the button is **Import folder**: it makes a project from a copy of the folder, as dropping a folder on the page does in
+every browser. Changes stay in the browser until you **Export**.
 
 ## What is built
 
 - **C**: all the `.c` files of the project, together (`v32cc -g -Wall`). With *Compile C as the stock compiler does* (Options) it is
   `main.c`, or the only `.c` file, and what it includes, in the stock dialect. *Use the C library* is `v32cc`'s hosted mode.
-- **Lua**: a project with `.lua` files and no `.c` files goes through `v32lua -g`. The program is `main.lua`, or the only file that no other one
+- **C#**: a project with `.cs` files goes through `v32cs -g`, all of them together, then `v32cc` and `v32as`. `--exceptions`, `--alloc=gc` and the like
+  go into Options. There is no `v32opt` in the IDE, so `-O2` and the like are left out.
+- **Lua**: a project with `.lua` files and no `.c` or `.cs` files goes through `v32lua -g`. The program is `main.lua`, or the only file that no other one
   names in `--#include`. `--#texture`, `--#sound`, `--#tilemap` and `--#tone` work as on the command line; more options (`--int`, `--gc arena`...)
   go into Options. PICO-8 (`.p8`) and TIC-80 (`.tic`, or Lua) cartridges are compiled as well.
-- **Assembly**: a project without `.c` and `.lua` files is assembled from `main.asm`, or the only `.asm`.
+- **Assembly**: a project without any of these is assembled from `main.asm`, or the only `.asm`.
 - **Textures and sounds**: `#title`, `#texture` and `#sound` lines in the source, or a `<rom-definition>` XML file in the project, which is then
-  used as `packrom` would. `.png` and `.wav` are converted as `png2vircon` and `wav2vircon` do. Sounds that are not 44100 Hz WAV
-  (other rates, `.ogg`, `.mp3`) go through the browser's own decoder: handy, but their samples may differ between browsers.
+  used as `packrom` would. `.png` and `.wav` are converted as `png2vircon` and `wav2vircon` do. The IDE reads WAV
+  of every usual kind (8 to 64 bits, float, A-law, u-law, ADPCM, any sample rate, more than two channels), AIFF, MP3, Ogg Vorbis and FLAC by itself, so
+  the samples are the same in every browser. Opus, M4A, Windows Media, AU and VOC, and pictures other than PNG (JPEG,
+  GIF, BMP, WebP, TGA, TIFF, PCX...) go through **MEDIAtoVIRCON**, in `media.js` (1.4 MB), which a page loads when a project first needs it. Without that file the browser
+  is asked, and not every browser knows them all.
 - **Tiled maps**: each layer of a `.tmx` file becomes `obj/LAYER.vmap`, for `embed`-style includes.
 - Makefiles and build scripts are not run.
 
@@ -66,7 +75,7 @@ emulator away for more room, until the next Run. Pictures are saved exactly, the
 **Find sprites** makes one for each separate drawing, **Cut into tiles** one for each tile. The list's order gives the numbers, and the small picture
 plays an animation from the selected region on.
 
-They are kept in `NAME.regions`, a text file with one region a line. From it comes `NAME_regions.h` (`.lua` in a Lua project, `.inc` in an assembly one),
+They are kept in `NAME.regions`, a text file with one region a line. From it comes `NAME_regions.h` (`.cs` in a C# project, `.lua` in a Lua one, `.inc` in an assembly one),
 written anew with each change:
 
 ```c
@@ -77,6 +86,23 @@ select_region( SHIP_WALK_1 );           // the names from the editor
 ```
 
 These are ordinary files of the project, so the command line builds it just the same.
+
+## Music and effects: `.tone` files
+
+A click on a `.tone` file opens the music editor; **+** with a name that ends in `.tone` makes a small song to begin with. These are V32SYNTH files, for `#tone`, `--#tone`
+and `%tone`, and what is heard is what the console plays, sample for sample.
+
+- Songs, effects and instruments are listed at the left. An instrument has its wave, envelope, vibrato, slide and arpeggio, and a keyboard to try it (also Z S X D C... and Q 2 W 3 E...).
+- A song is a **piano roll** or the **MML** text of its channels. In the roll, click to add a note, drag to move it, drag its end for its length. A channel with repeats or
+  other things that have no place in a roll is written out first, after asking.
+- Only the lines that change are written; comments and spacing stay. **Text** opens the file as text, a click in the list brings the editor back.
+- **Import MIDI** makes songs of a `.mid` file, **Save as WAV** renders one.
+
+## Recorded sounds
+
+`.wav` and other sound files open in the sound editor: select by dragging, then trim, cut and paste, fade, change volume or speed, reverse, make mono. **Record** takes the microphone
+(pages from a server need https). **Loop here** gives the code for loop points at the selection. An edited `.wav` is saved as 16-bit stereo at 44100 Hz; an edited `.mp3` or other
+kind stays as it is, and the result is a new `.wav`.
 
 ## A page for an assignment
 
@@ -106,5 +132,6 @@ share that address, so a script in one page could read the projects made in anot
 ## Inside
 
 `ide/build.js` makes a cartridge of a set of files and knows no page (`tests/ide.js` runs it in Node); `ide/worker.js` runs it off the page's thread;
-`ide/pixels.js` is the texture editor, with no dependencies; `ide/editor.mjs` is CodeMirror 6, bundled by `tools/editor.sh` into the checked-in `editor.js`; `ide/ide.js` is the page. It drives the emulator through
+`ide/pixels.js`, `ide/tone.js` and `ide/wave.js` are the texture, music and sound editors, with no dependencies; `ide/audio.js` and
+`ide/audio/` decode sounds and run V32SYNTH in WebAssembly; `ide/editor.mjs` is CodeMirror 6, bundled by `tools/editor.sh` into the checked-in `editor.js`; `ide/ide.js` is the page. It drives the emulator through
 `window.v32emu` (end of `web/page.js`), which other pages can use as well.

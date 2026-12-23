@@ -166,6 +166,53 @@ function main()
     end
 end
 `, 'ball.png': await ball(), 'bounce.wav': bounce(), 'ball.regions': 'WHOLE 0 0 31 31 0 0\n', 'ball_regions.lua': V32PIXELS.code(V32PIXELS.parse('WHOLE 0 0 31 31 0 0\n'), 'ball', 'lua') }) },
+cs: { what: 'C#: a sprite, a sound and music', files: async () => ({ 'main.cs': `#title "Bounce"
+#texture BallTexture "ball.png"
+#sound   BounceSound "bounce.wav"
+#tone    Tunes       "tunes.tone"
+using Vircon32;
+
+class Ball
+{
+    public const int Size = 32;
+    public int X = 100, Y = 80;
+    int dx = 3, dy = 2;
+
+    // moves the ball; true if it has hit an edge of the screen
+    public bool Move()
+    {
+        bool hit = false;
+        X += dx;
+        Y += dy;
+        if (X < 0 || X > Video.ScreenWidth - Size) { dx = -dx; hit = true; }
+        if (Y < 0 || Y > Video.ScreenHeight - Size) { dy = -dy; hit = true; }
+        return hit;
+    }
+}
+
+static class Program
+{
+    static void Main()
+    {
+        var ball = new Ball();
+        BallRegions.Define(BallTexture);    // ball_regions.cs, from the texture editor
+        Synth.Play(Tunes.theme);
+
+        while (true)
+        {
+            // A stops the ball while it is held
+            if (!Gamepad.IsHeld(Button.A) && ball.Move())
+                Audio.PlaySound(BounceSound);
+
+            Video.ClearScreen(Color.Black);
+            Video.SelectTexture(BallTexture);
+            Video.SelectRegion(BallRegions.Whole);
+            Video.DrawRegionAt(ball.X, ball.Y);
+            Time.EndFrame();
+        }
+    }
+}
+`, 'ball.png': await ball(), 'bounce.wav': bounce(), 'tunes.tone': V32TONE.blank(), 'ball.regions': 'WHOLE 0 0 31 31 0 0\n', 'ball_regions.cs': V32PIXELS.code(V32PIXELS.parse('WHOLE 0 0 31 31 0 0\n'), 'ball', 'cs') }) },
 asm: { what: 'Assembly: text and a gamepad', files: async () => ({ 'main.asm': `; Moves a letter of the BIOS font with the gamepad
 
 %title "Hello, assembly"

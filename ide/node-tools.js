@@ -1,4 +1,4 @@
-// the IDE's tools in Node, for the tests: load(FOLDER) as build.js wants them. FOLDER has v32cc.js, v32as.js, v32lua.js and sdk/ (make ide)
+// the IDE's tools in Node, for the tests: load(FOLDER) as build.js wants them. FOLDER has v32cc.js, v32as.js, v32lua.js, v32cs.js, v32sound.js and sdk/ (make ide)
 const fs = require('fs'), path = require('path');
 exports.load = dir => {
   dir = path.resolve(dir);
@@ -8,5 +8,5 @@ exports.load = dir => {
     const make = require(path.join(dir, n + '.js')), module = new WebAssembly.Module(fs.readFileSync(path.join(dir, n + '.wasm')));
     return o => make({ ...o, instantiateWasm: (imports, ready) => { const x = new WebAssembly.Instance(module, imports); ready(x, module); return x.exports; } });
   };
-  return { cc: tool('v32cc'), as: tool('v32as'), lua: tool('v32lua'), sdk };
+  return { cc: tool('v32cc'), as: tool('v32as'), lua: tool('v32lua'), cs: tool('v32cs'), sdk, media: fs.existsSync(path.join(dir, 'v32media.js')) ? async () => tool('v32media') : null, audio: () => require('./audio.js').make(tool('v32sound')) };
 };
