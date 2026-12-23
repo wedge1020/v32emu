@@ -1,0 +1,216 @@
+// The debug panel: registers and code, memory, IOPorts, CPU and GPU load. It only looks; v32sim is
+// the debugger. SDL's built-in 8 x 8 font: 41 columns by 35 rows.
+#include "panel.h"
+#include "v32core.h"
+
+enum { REGISTERS, MEMORY, PORTS, LOAD, PAGES };
+static int      page;
+static uint32_t address;                 // MEMORY: the first word shown
+static int      ports_top;
+static SDL_Renderer *ren;
+static int      row;
+#define ROW  10                          // pixels from line to line
+#define ROWS 35
+
+#define HISTORY 160
+static uint8_t  cpu_past[HISTORY], gpu_past[HISTORY];
+static int      past;
+
+// Averages, 95th percentiles and peaks since the cartridge started (or R)
+enum { CYCLES, PIXELS, DRAWS, SOUNDS, COST, FIGURES };
+#define BINS 1000
+typedef struct { double sum, peak, full; uint32_t peak_frame, bin[BINS + 1]; } figure;     // full: what the last bin stands for
+static figure   fig[FIGURES];
+static uint32_t measured, late, dropping;
+
+void panel_restart(void)
+{
+    static const double full[FIGURES] = { V32_MAXCYC, V32_MAXPIX, 10000, 16, 50 };
+    SDL_memset(fig, 0, sizeof fig);
+    for (int i = 0; i < FIGURES; i++) fig[i].full = full[i];
+    measured = late = dropping = 0;
+}
+
+void panel_frame(double ms)
+{
+    v32_stats s;
+    v32_get_stats(&s);
+    cpu_past[past] = (uint8_t)(100LL * s.cycles / V32_MAXCYC);
+    gpu_past[past] = (uint8_t)(100LL * s.pixels / V32_MAXPIX);
+    past = (past + 1) % HISTORY;
+    v32_regs r;
+    v32_get_regs(&r);
+    if (!measured && r.pc >> 28 != 2) return;          // not the BIOS's logo
+    double now[FIGURES] = { s.cycles, s.pixels, s.draws, s.sounds, ms };
+    measured++;
+    late += !s.waited;
+    dropping += s.dropped > 0;
+    for (int i = 0; i < FIGURES; i++) {
+        figure *f = &fig[i];
+        f->sum += now[i];
+        if (now[i] > f->peak) { f->peak = now[i]; f->peak_frame = s.frame; }
+        f->bin[SDL_clamp((int)(now[i] / f->full * BINS), 0, BINS)]++;
+    }
+}
+
+static double percentile95(const figure *f)
+{
+    uint32_t left = measured - measured * 95ull / 100;     // the frames above it
+    for (int b = BINS; b >= 0; b--) {
+        if (f->bin[b] >= left) return SDL_min((b + 1) * f->full / BINS, f->peak);
+        left -= f->bin[b];
+    }
+    return 0;
+}
+
+static void color(uint32_t rgb) { SDL_SetRenderDrawColor(ren, rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255); }
+static void at(int x, int y, uint32_t rgb, const char *text) { color(rgb); SDL_RenderDebugText(ren, V32_WIDTH + 4 + x * 8, 5 + y * ROW, text); }
+#define SAY(rgb, ...) do { char t_[64]; SDL_snprintf(t_, sizeof t_, __VA_ARGS__); t_[41] = 0; at(0, row++, rgb, t_); } while (0)
+
+#define TEXT 0xD0D8E0
+#define DIM  0x7A8794
+#define HOT  0xFFD060
+#define CPU  0x58B0FF
+#define GPU  0xFF8A50
+
+static float as_float(uint32_t w) { float f; SDL_memcpy(&f, &w, 4); return f; }
+
+static void registers(void)
+{
+    static const char *name[16] = { "R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "CR", "SR", "DR", "BP", "SP" };
+    static int32_t before[16];
+    static uint32_t before_pc;
+    static uint8_t changed[16];
+    v32_regs r;
+    v32_get_regs(&r);
+    if (r.pc != before_pc) for (int i = 0; i < 16; i++) changed[i] = r.r[i] != before[i];
+    SDL_memcpy(before, r.r, sizeof before);
+    before_pc = r.pc;
+    for (int i = 0; i < 16; i++) {
+        float f = as_float((uint32_t)r.r[i]);          // shown when it could be meant as one
+        char t[24] = "";
+        if (SDL_fabsf(f) > 1e-9f && SDL_fabsf(f) < 1e12f) SDL_snprintf(t, sizeof t, "%.6g", f);
+        SAY(changed[i] ? HOT : TEXT, "%-3s %08X %11d  %s", name[i], (unsigned)r.r[i], (int)r.r[i], t);
+    }
+    row++;
+    SAY(TEXT, "IP  %08X   cycle %d", (unsigned)r.pc, r.cycle);
+    row++;
+    uint32_t pc = r.pc;
+    for (int i = 0; row < ROWS; i++) {
+        int n;
+        const char *text = v32_disassemble(pc, &n);
+        SAY(i ? TEXT : HOT, "%08X %s", (unsigned)pc, text);
+        pc += (uint32_t)n;
+    }
+}
+
+#define LINES 31                         // of memory, 3 words each
+static void memory(void)
+{
+    SAY(DIM, "PgUp PgDn scroll  Home next region");
+    row++;
+    for (int i = 0; i < LINES; i++) {
+        uint32_t a = address + (uint32_t)i * 3, w;
+        char t[48];
+        int n = SDL_snprintf(t, sizeof t, "%08X", (unsigned)a);
+        for (int k = 0; k < 3; k++)
+            n += v32_peek(a + (uint32_t)k, &w) ? SDL_snprintf(t + n, sizeof t - (size_t)n, " %08X", (unsigned)w) : SDL_snprintf(t + n, sizeof t - (size_t)n, " --------");
+        SAY(TEXT, "%s", t);
+    }
+}
+
+static void ports(void)
+{
+    SAY(DIM, "PgUp PgDn scroll");
+    row++;
+    int line = 0;
+    for (int c = 0; c < 7; c++) {
+        const char *name; uint32_t w; int f;
+        for (int i = 0; v32_port(c, i, &name, &w, &f); i++, line++) {
+            if (line < ports_top || row >= ROWS) continue;
+            if (f) SAY(TEXT, "%03X %-24s %g", c << 8 | i, name, as_float(w));
+            else if (c == 2 && i == 3) SAY(TEXT, "%03X %-24s %08X", c << 8 | i, name, (unsigned)w);      // the multiply colour
+            else   SAY(TEXT, "%03X %-24s %d", c << 8 | i, name, (int)w);
+        }
+    }
+}
+
+static void meter(const char *name, double percent, uint32_t rgb, const uint8_t *history)
+{
+    SAY(rgb, "%s %5.1f%%", name, percent);
+    SDL_FRect box = { V32_WIDTH + 4, 5 + row * ROW, HISTORY * 2, 50 };
+    color(0x1C242C); SDL_RenderFillRect(ren, &box);
+    color(rgb);
+    for (int i = 0; i < HISTORY; i++) {
+        float h = history[(past + i) % HISTORY] / 2.0f;
+        SDL_FRect bar = { box.x + i * 2, box.y + 50 - h, 2, h };
+        SDL_RenderFillRect(ren, &bar);
+    }
+    row += 6;
+}
+
+static void line(const char *name, double now, const figure *f, double unit, int digits, uint32_t rgb)
+{
+    SAY(rgb, "%-9s%8.*f%8.*f%8.*f%8.*f", name, digits, now / unit, digits, measured ? f->sum / measured / unit : 0,
+        digits, percentile95(f) / unit, digits, f->peak / unit);
+}
+
+static void load(host_load host)
+{
+    v32_stats s;
+    v32_get_stats(&s);
+    double cpu = V32_MAXCYC / 100.0, gpu = V32_MAXPIX / 100.0;
+    meter("CPU", s.cycles / cpu, CPU, cpu_past);
+    meter("GPU", s.pixels / gpu, GPU, gpu_past);
+    SAY(DIM, "              now     avg     p95    peak");
+    line("CPU %", s.cycles, &fig[CYCLES], cpu, 1, CPU);
+    line("cycles", s.cycles, &fig[CYCLES], 1, 0, TEXT);
+    line("GPU %", s.pixels, &fig[PIXELS], gpu, 1, GPU);
+    line("pixels", s.pixels, &fig[PIXELS], 1, 0, TEXT);
+    line("draws", s.draws, &fig[DRAWS], 1, 0, TEXT);
+    line("sounds", s.sounds, &fig[SOUNDS], 1, 0, TEXT);
+    line("host ms", host.ms, &fig[COST], 1, 2, fig[COST].peak > 16.6 ? HOT : TEXT);
+    row++;
+    SAY(TEXT, "frames measured %10u  (R: anew)", (unsigned)measured);
+    SAY(late ? HOT : TEXT, "missed WAIT     %10u  %5.1f%%", (unsigned)late, measured ? 100.0 * late / measured : 0);
+    SAY(dropping ? HOT : TEXT, "dropped draws   %10u  %5.1f%%", (unsigned)dropping, measured ? 100.0 * dropping / measured : 0);
+    SAY(TEXT, "CPU peak in frame %8u", (unsigned)fig[CYCLES].peak_frame);
+    SAY(TEXT, "GPU peak in frame %8u", (unsigned)fig[PIXELS].peak_frame);
+    SAY(TEXT, "frame %u at %.1f fps", (unsigned)s.frame, host.fps);
+    SAY(DIM, "clears %d  texture changes %d", s.clears, s.textures);
+}
+
+void panel_draw(SDL_Renderer *renderer, bool paused, host_load host)
+{
+    ren = renderer;
+    row = 0;
+    SDL_FRect box = { V32_WIDTH, 0, PANEL_W, V32_HEIGHT };
+    color(0x10161C); SDL_RenderFillRect(ren, &box);
+    static const char *title[PAGES] = { "1 CPU", "2 Memory", "3 Ports", "4 Load" };
+    static const int column[PAGES] = { 0, 7, 17, 26 };
+    for (int i = 0; i < PAGES; i++) at(column[i], 0, i == page ? HOT : DIM, title[i]);
+    row = 1;
+    SAY(paused ? HOT : DIM, paused ? "paused: P go on, N frame, I instruction" : "P pause");
+    row++;
+    switch (page) {
+    case REGISTERS: registers(); break;
+    case MEMORY:    memory(); break;
+    case PORTS:     ports(); break;
+    case LOAD:      load(host); break;
+    }
+}
+
+bool panel_key(SDL_Keycode k)
+{
+    int step = k == SDLK_PAGEDOWN ? 1 : k == SDLK_PAGEUP ? -1 : 0;
+    if (k >= SDLK_1 && k < SDLK_1 + PAGES) { page = (int)(k - SDLK_1); return true; }
+    if (page == MEMORY && step) { address += (uint32_t)(step * LINES * 3); return true; }
+    if (page == MEMORY && k == SDLK_HOME) {
+        static const uint32_t base[4] = { 0, 0x10000000, 0x20000000, 0x30000000 };
+        address = base[((address >> 28) + 1) & 3];
+        return true;
+    }
+    if (page == LOAD && k == SDLK_R) { panel_restart(); return true; }
+    if (page == PORTS && step) { ports_top = SDL_clamp(ports_top + step * 10, 0, 30); return true; }
+    return false;
+}
