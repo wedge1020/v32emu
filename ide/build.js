@@ -1,9 +1,9 @@
 // The IDE's builder: a project (files by path) to a cartridge, with v32cc and v32as compiled to WebAssembly. No page in here:
 // it runs in the IDE's worker (worker.js) and, for the tests, in Node (tests/ide.js).
 //
-//   build({ name, files: { 'main.c': Uint8Array, ... }, options: { cc: '', as: '', stock: false, hosted: false } }, tools, decodeAudio)
+//   build({ name, files: { 'main.c': Uint8Array, ... }, options: { cc: '', as: '', lua: '', stock: false, hosted: false } }, tools, decodeAudio)
 //     -> { ok, log, messages: [{ file, line, col, kind, text }], rom, debug: { name: Uint8Array }, words, title }
-//   tools: { cc: () => instance, as: () => instance, sdk: { path: Uint8Array } }, the instances fresh ones each time
+//   tools: { cc: () => instance, as: () => instance, lua: () => instance, sdk: { path: Uint8Array } }, the instances fresh ones each time
 const V32BUILD = (() => {
 const text = b => new TextDecoder().decode(b), bytes = s => new TextEncoder().encode(s);
 const nameOf = p => p.replace(/^.*\//, ''), stem = p => p.replace(/\.[^./]*$/, ''), extension = p => (/\.([^./]*)$/.exec(p) || ['', ''])[1].toLowerCase();
@@ -28,9 +28,11 @@ function run(tool, args, files, sdk) {
 }
 
 // "main.c:12:5: error: ..." , "error: ..." and the lines around them that belong to no place
-function understand(lines) {
+function understand(lines, main) {
   const list = [];
   for (const l of lines) {
+    const u = /^\[(?:Lexical|Syntax|Semantic|Internal Compiler|Unknown) (Error|Warning)\](?: in (.+?))?(?: on line (\d+))?: (.*)$/.exec(l);     // v32lua's
+    if (u) { list.push({ file: (u[2] || main || '').replace(/^\.\//, ''), line: +(u[3] || 0), col: 0, kind: u[1].toLowerCase(), text: u[4] }); continue; }
     const m = /^(.+?):(\d+)(?::(\d+))?:\s*(fatal error|error|warning|note)?:?\s*(.*)$/i.exec(l);
     if (m) list.push({ file: m[1].replace(/^\.\//, ''), line: +m[2], col: +(m[3] || 0), kind: /warn/i.test(m[4] || l) ? 'warning' : /note/i.test(m[4] || '') ? 'note' : 'error', text: m[5] });
   }
@@ -172,8 +174,8 @@ function find(files, path, folder, kinds) {
   const clean = p => { const out = []; for (const s of p.split(/[\\/]+/)) if (s === '..') out.pop(); else if (s && s !== '.') out.push(s); return out.join('/'); };
   const all = Object.keys(files), is = p => all.find(f => f.toLowerCase() === p.toLowerCase());
   for (const p of [clean(folder + '/' + path), clean(path)]) for (const e of ['', ...kinds]) { const f = is(e ? stem(p) + '.' + e : p); if (f) return f; }
-  const want = stem(nameOf(path)).toLowerCase();
-  return all.find(f => stem(nameOf(f)).toLowerCase() === want && kinds.includes(extension(f)));
+  const want = stem(clean(path)).toLowerCase().split('/'), same = f => { const p = stem(f).toLowerCase().split('/'); let n = 0; while (n < p.length && p[p.length - 1 - n] === want[want.length - 1 - n]) n++; return n; };
+  return all.filter(f => kinds.includes(extension(f)) && same(f)).sort((a, b) => same(b) - same(a))[0];     // of several, the one whose folders fit best
 }
 
 async function build({ name, files, options = {} }, tools, decodeAudio) {
@@ -198,6 +200,7 @@ async function build({ name, files, options = {} }, tools, decodeAudio) {
     for (const m in layers) if (!files[m]) input[m] = layers[m].data;
     const bios = own && definition(own.x).bios ? ['-b'] : [];
     let made = input, xml = null, assembly;
+    const lua = [...kind('lua'), ...kind('p8'), ...kind('tic')];
     if (c.length) {
       if (kind('asm').length) log.push('(C project: the .asm files are not built by themselves)');
       const units = options.stock ? c.slice(0, 1) : c.filter(f => !c.some(g => g !== f && new RegExp('^[ \\t]*#[ \\t]*include[ \\t]*"[^"]*' + nameOf(f).replace(/[.+]/g, '\\$&') + '"', 'm').test(text(files[g]))));    // one that another includes is part of it; and the stock compiler takes one file
@@ -208,26 +211,40 @@ async function build({ name, files, options = {} }, tools, decodeAudio) {
       log.push(...r.said); messages.push(...understand(r.said));
       if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(`v32cc failed (${r.status})`); return result; }
       made = r.files; assembly = `obj/${base}.asm`;
+    } else if (lua.length) {
+      const included = f => lua.some(g => g !== f && extension(g) === 'lua' && new RegExp('^[ \\t]*--#include[ \\t]+"[^"]*' + nameOf(f).replace(/[.+]/g, '\\$&') + '"', 'm').test(text(files[g])));
+      const top = lua.filter(f => !included(f)).sort((a, b) => main(a) - main(b) || (a < b ? -1 : 1));
+      if (top.length > 1 && main(top[0]) === 3) throw new Wrong(`which file is the program? Call it main.lua, or --#include the others (${top.join(', ')})`);
+      const args = [...bios, '-g', '--no-build-scripts', '--xml-preserve-paths', ...words(options.lua), top[0], '-o', `obj/${base}.asm`];
+      log.push('v32lua ' + args.join(' '));
+      const r = await run(tools.lua, args, input, tools.sdk);
+      log.push(...r.said.filter(l => l)); messages.push(...understand(r.said, top[0]));
+      if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(`v32lua failed (${r.status})`); return result; }
+      made = r.files; assembly = `obj/${base}.asm`;
     } else {
       const a = kind('asm');
-      if (!a.length) throw new Wrong('nothing to build: the project has no .c and no .asm file');
+      if (!a.length) throw new Wrong('nothing to build: the project has no .c, .lua or .asm file');
       assembly = a.length === 1 ? a[0] : a.find(f => /^main\.asm$/i.test(nameOf(f))) || a.find(f => stem(nameOf(f)) === base);
       if (!assembly) throw new Wrong('several .asm files: call the one to build main.asm');
     }
-    const args = ['-g', ...bios, ...words(options.as), assembly, '-o', `obj/${base}.vbin`, ...(c.length ? [] : [`--rom-xml=obj/${base}.xml`]), '--no-build-scripts'];
+    const args = ['-g', ...bios, ...words(options.as), assembly, '-o', `obj/${base}.vbin`, ...(c.length || lua.length ? [] : [`--rom-xml=obj/${base}.xml`]), '--no-build-scripts'];
     log.push('v32as ' + args.join(' '));
     const r = await run(tools.as, args, made, tools.sdk);
     log.push(...r.said); messages.push(...understand(r.said));
     if (r.status !== 0 || !r.files[`obj/${base}.vbin`]) { if (!messages.some(m => m.kind === 'error')) fail(`v32as failed (${r.status})`); return result; }
-    made = r.files; xml = own ? own.x : made[`obj/${base}.xml`] && text(made[`obj/${base}.xml`]);
+    // v32lua names the definition after the source and puts it in the project's folder, with the paths as they were written
+    const at = own ? own.f : lua.length ? Object.keys(made).find(f => extension(f) === 'xml' && !files[f] && !/Opt\.xml$/.test(f) && /<rom-definition/.test(text(made[f]))) : `obj/${base}.xml`;
+    made = r.files; xml = own ? own.x : at && made[at] && text(made[at]);
+    const there = lua.length ? { ...made, ...files } : files;                    // with what it drew itself (PICO-8, TIC-80 carts)
 
-    const def = xml ? definition(xml) : { title: name, version: '1.0', textures: [], sounds: [] }, folder = own ? own.f.replace(/[^/]*$/, '') : '';
+    result.assembly = c.length || lua.length ? made[assembly] : null;
+    const def = xml ? definition(xml) : { title: name, version: '1.0', textures: [], sounds: [] }, folder = own || lua.length ? (at || '').replace(/[^/]*$/, '') : '';
     const resources = async (list, kinds, ready, convert, what) => {
       const out = [];
       for (const path of list) {
-        const f = find(files, path, folder, kinds);
+        const f = find(there, path, folder, kinds);
         if (!f) throw new Wrong(`${what} ${path} is not in the project`);
-        try { out.push(extension(f) === ready ? files[f] : await convert(files[f], decodeAudio)); } catch (e) { throw new Wrong(`${f}: ${e.message || e}`, f); }
+        try { out.push(extension(f) === ready ? there[f] : await convert(there[f], decodeAudio)); } catch (e) { throw new Wrong(`${f}: ${e.message || e}`, f); }
       }
       return out;
     };
@@ -235,7 +252,6 @@ async function build({ name, files, options = {} }, tools, decodeAudio) {
     result.rom = pack(def, made[`obj/${base}.vbin`], textures, sounds);
     result.title = def.title; result.base = base; result.words = made[`obj/${base}.vbin`].length / 4 - 3;
     for (const f in made) if (/^obj\/.*\.(debug|vars|sym)$/.test(f)) result.debug[nameOf(f)] = made[f];
-    result.assembly = c.length ? made[assembly] : null;
     result.ok = true;
     log.push(`${base}.v32: ${result.words} words of program, ${textures.length} texture${textures.length === 1 ? '' : 's'}, ${sounds.length} sound${sounds.length === 1 ? '' : 's'}, ${Math.ceil(result.rom.length / 1024)} KB, in ${((Date.now() - started) / 1000).toFixed(1)} s`);
   } catch (e) { fail(e.message || String(e), e.file); if (!(e instanceof Wrong)) console.error(e); }

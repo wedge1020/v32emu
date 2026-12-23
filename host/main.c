@@ -261,8 +261,11 @@ static char *own_card(const char *cart)
 
 static bool is_bios(const void *data, size_t size) { return size > 8 && !SDL_memcmp(data, "V32-BIOS", 8); }
 
+static bool expected, on_hold;                         // a cartridge is still on its way to the page; the BIOS waits for it
+
 static bool restart(void)
 {
+    on_hold = false;
     trace_before_power_on(cart_name);
     bool ok = running = v32_power_on() == 0;
     if (!ok) {                                     // a ROM that cannot be used is taken out again
@@ -284,6 +287,17 @@ static bool restart(void)
     return ok;
 }
 
+static void name_cart(const char *name)              // before it is switched on: its card, and the window's title
+{
+    SDL_strlcpy(cart_name, name, sizeof cart_name);
+    char *own = card_path ? NULL : own_card(name);
+    v32_set_card(card_path ? card_path : own);
+    SDL_free(own);
+    char title[256];
+    SDL_snprintf(title, sizeof title, "%s - v32emu", name_of(name));
+    SDL_SetWindowTitle(window, title);
+}
+
 // a BIOS or a cartridge, from a file or from the page
 static bool insert(const char *name, const void *data, size_t size)
 {
@@ -292,13 +306,13 @@ static bool insert(const char *name, const void *data, size_t size)
         if (v32_load_bios(name_of(name), data, size)) { say(v32_error()); return false; }
     } else {
         if (v32_load_cart(name, data, size)) { say(v32_error()); return false; }
-        SDL_strlcpy(cart_name, name, sizeof cart_name);
-        char *own = card_path ? NULL : own_card(name);
-        v32_set_card(card_path ? card_path : own);
-        SDL_free(own);
-        char title[256];
-        SDL_snprintf(title, sizeof title, "%s - v32emu", name_of(name));
-        SDL_SetWindowTitle(window, title);
+        if (expected) {                                // the BIOS is at work already
+            expected = on_hold = false;
+            if (running && !v32_cart_arrived()) return true;
+            if (running) say(v32_error());
+            v32_expect_cart(0);
+        }
+        name_cart(name);
     }
     return restart();
 }
@@ -316,6 +330,17 @@ static bool insert_file(const char *path)
 // ---- what the web page calls ----
 
 EMSCRIPTEN_KEEPALIVE int  v32web_insert(const char *name, const void *data, int size) { return insert(name, data, (size_t)size); }
+// The page is still fetching this cartridge: the BIOS starts, and goes on until it looks for it. "": it will not come
+EMSCRIPTEN_KEEPALIVE void v32web_expect(const char *name)
+{
+    notice_until = 0;
+    v32_load_cart(NULL, NULL, 0);
+    expected = name[0] != 0;
+    v32_expect_cart(expected);
+    if (expected) name_cart(name); else cart_name[0] = 0;
+    restart();
+}
+EMSCRIPTEN_KEEPALIVE int  v32web_held(void) { return on_hold; }
 EMSCRIPTEN_KEEPALIVE void v32web_button(int b, int down) { if (b >= 0 && b < V32_BUTTONS) touched[b] = down; }
 EMSCRIPTEN_KEEPALIVE const char *v32web_error(void) { return notice; }
 EMSCRIPTEN_KEEPALIVE void v32web_mute(int on) { muted = on; if (audio) SDL_ClearAudioStream(audio); }
@@ -456,6 +481,7 @@ EMSCRIPTEN_KEEPALIVE void v32web_command(int c)
                                     { 'e', F_RANDOM }, { 't', F_TRACE }, { 'm', F_TRACE }, { 'f', F_FULLSCREEN }, { 'k', F_DEVICES }, { 'u', F_DEVICES },
                                     { 'b', F_DEBUGGER }, { 'x', F_DEBUGGER }, { 'z', F_DEBUGGER }, { 'g', F_DEBUGGER } };
     for (unsigned i = 0; i < SDL_arraysize(need); i++) if (need[i][0] == c && !(features & need[i][1])) return;
+    if (expected && (c == 'b' || c == 'x' || c == 'z' || c == 'g' || c == 't' || c == 'm')) { say("The cartridge is still loading"); return; }
     if (v32dbg_active()) {                         // the panel's keys, in its words
         if (c == 'p') { v32dbg_stop(); return; }
         if (c == 'n' || c == 'i') { debug_line(c == 'n' ? "run 1" : "step"); return; }
@@ -642,7 +668,7 @@ static bool emulate(void)
             int how = v32dbg_run_frame();
             debug_changed();
             if (how == V32DBG_STOPPED) { due = 0; break; }
-        } else v32_run_frame();
+        } else if ((on_hold = v32_run_frame() == V32_NEEDS_CART)) { due = 0; break; }
         if (n == 0) v32_framebuffer();                         // the painting is part of the cost
         double ms = (double)(SDL_GetTicksNS() - t) / SDL_NS_PER_MS;
         host.ms += (ms - host.ms) / 16;

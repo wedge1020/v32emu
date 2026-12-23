@@ -62,14 +62,15 @@ $(W)/index.html: web/index.html | $(W)
 $(W)/v32emu.html: tools/v32page.py $(W)/embed.js
 	python3 -I tools/v32page.py --embed $(W)/embed.js -o $@
 
-# The IDE: v32cc and v32as in WebAssembly, an editor, and the emulator. ide.js goes beside embed.js; v32ide.html is all in one file.
-#   make ide V32CC=../v32cc V32AS=../v32as      both projects' trees, built (make in each), 20261220 or later
+# The IDE: v32cc, v32as and v32lua in WebAssembly, an editor, and the emulator. ide.js goes beside embed.js; v32ide.html is all in one file.
+#   make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua      the projects' trees, 20261220 or later; v32cc and v32as built (make in each)
 V32CC  ?= ../v32cc
 V32AS  ?= ../v32as
 I       = build/ide
 TOOLF   = -O2 -w -sMODULARIZE -sINVOKE_RUN=0 -sEXIT_RUNTIME -sEXPORTED_RUNTIME_METHODS=FS,callMain -sALLOW_MEMORY_GROWTH -sENVIRONMENT=worker,node -sSTACK_SIZE=4MB -sINITIAL_MEMORY=32MB
+V32LUA ?= ../v32lua
 ide: $(W)/ide.js
-$(W)/ide.js: $(I)/v32cc.js $(I)/v32as.js $(I)/sdk.made $(W)/embed.js tools/ide.py $(wildcard ide/*)
+$(W)/ide.js: $(I)/v32cc.js $(I)/v32as.js $(I)/v32lua.js $(I)/sdk.made $(W)/embed.js tools/ide.py $(wildcard ide/*)
 	python3 -I tools/ide.py $(I) $(W)
 $(I)/v32cc.js: $(wildcard $(V32CC)/src/*.c $(V32CC)/inc/v32cc.h) | $(I)
 	@test -f $(V32CC)/src/link.c || { echo "make ide: no v32cc at V32CC=$(V32CC)"; exit 2; }
@@ -78,9 +79,15 @@ $(I)/v32as.js: $(wildcard $(V32AS)/src/*.[cly] $(V32AS)/inc/*.h) | $(I)
 	@test -f $(V32AS)/build/parser.tab.c || { echo "make ide: no v32as, built, at V32AS=$(V32AS)"; exit 2; }
 	$(EMCC) -std=gnu11 -I$(V32AS)/inc -I$(V32AS)/build -DV32AS_LIBDIR='"/sdk/aslib"' $(TOOLF) -sEXPORT_NAME=V32AS -o $@ $(V32AS)/build/parser.tab.c $(V32AS)/build/lexer.c \
 	    $(filter-out $(V32AS)/src/ld.c,$(wildcard $(V32AS)/src/*.c)) -lm
-$(I)/sdk.made: $(V32CC)/bin/lib/libc.v32a $(wildcard $(V32CC)/inc/* $(V32CC)/inc/*/* $(V32AS)/lib/*) | $(I)
+$(I)/v32lua.js: $(wildcard $(V32LUA)/src/*.[cS] $(V32LUA)/src/*/*.[cs] $(V32LUA)/inc/*.h) tools/luaruntime.py | $(I)
+	@test -f $(V32LUA)/src/runtime_embed.S || { echo "make ide: no v32lua at V32LUA=$(V32LUA)"; exit 2; }
+	python3 -I tools/luaruntime.py $(V32LUA)/src/runtime_embed.S > $(I)/runtime_embed.c
+	$(EMCC) -std=gnu17 -I$(V32LUA)/inc -I$(V32LUA)/src --embed-dir=$(V32LUA)/src -DV32LUA_INCLUDE_PATH='"/sdk/lua"' $(TOOLF) -sEXPORT_NAME=V32LUA -o $@ \
+	    $(filter-out %/v32tone.c,$(wildcard $(V32LUA)/src/*.c)) $(V32LUA)/src/node/*.c $(V32LUA)/src/intrinsics/*.c $(I)/runtime_embed.c -lm
+$(I)/sdk.made: $(V32CC)/bin/lib/libc.v32a $(wildcard $(V32CC)/inc/* $(V32CC)/inc/*/* $(V32AS)/lib/* $(V32LUA)/lib/*) $(V32LUA)/doc/API.md tools/luawords.py | $(I)
 	rm -rf $(I)/sdk && mkdir -p $(I)/sdk/lib
-	cp -R $(V32CC)/inc $(I)/sdk/include && cp -R $(V32AS)/lib $(I)/sdk/aslib && cp $< $(I)/sdk/lib && touch $@
+	cp -R $(V32CC)/inc $(I)/sdk/include && cp -R $(V32AS)/lib $(I)/sdk/aslib && cp $< $(I)/sdk/lib
+	cp -R $(V32LUA)/lib $(I)/sdk/lua && python3 -I tools/luawords.py $(V32LUA)/doc/API.md > $(I)/sdk/lua/words.json && touch $@
 $(I):
 	mkdir -p $@
 
@@ -120,6 +127,7 @@ test: $(if $(WEB),web-headless,headless)
 	$(if $(TC),$(if $(BASELINE),bash tests/debug.sh $(V32SIM) $(TC) $(BASELINE) -- $(RUN)))
 	$(if $(V32IO),bash tests/v32io.sh $(TC) $(V32IO) $(V32SIM) -- $(RUN))
 	$(if $(BASELINE),bash tests/compare.sh $(BASELINE) -- $(RUN) --paint)
+	$(if $(BASELINE),bash tests/compare.sh $(BASELINE) -- $(RUN) --paint --late-cart=@100)
 
 # make version: show it; make version VERSION=YYYYMMDD-dev: set it
 VERSION_NOW = $(shell sed -n 's/.*VERSION "\(.*\)".*/\1/p' host/version.h)

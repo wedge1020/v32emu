@@ -93,7 +93,7 @@ static double seconds(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, 
 int main(int argc, char **argv)
 {
     enum { MAX = 256, SHOTS, PATTERN, INPUT, INPUT2, AUDIO, STATS, CLOCK, SEED, DUMP, TIME, RELOAD, PAINT, HOSTMATH, PORT,
-           TRACE, META, LABELS, NORESTART, CONTINUE, FIXEDRNG, DEVICE, V32IO, FRAMEUS, HALTSTATUS, DEBUG, DEBUGFROM };
+           TRACE, META, LABELS, NORESTART, CONTINUE, FIXEDRNG, DEVICE, V32IO, FRAMEUS, HALTSTATUS, DEBUG, DEBUGFROM, LATECART };
     static const struct option options[] = {
         { "max-frames", 1, 0, MAX }, { "screenshot-at", 1, 0, SHOTS }, { "screenshot-file", 1, 0, PATTERN },
         { "input", 1, 0, INPUT }, { "input2", 1, 0, INPUT2 }, { "audio", 1, 0, AUDIO }, { "frame-stats", 1, 0, STATS },
@@ -102,9 +102,9 @@ int main(int argc, char **argv)
         { "v32trace", 1, 0, TRACE }, { "v32trace-meta", 1, 0, META }, { "v32trace-labels", 1, 0, LABELS },
         { "v32trace-norestart", 0, 0, NORESTART }, { "v32trace-continue", 0, 0, CONTINUE }, { "fixed-rng", 2, 0, FIXEDRNG },
         { "v32kbd", 2, 0, DEVICE }, { "v32mouse", 2, 0, DEVICE }, { "v32dev-host", 1, 0, DEVICE }, { "v32io", 1, 0, V32IO },
-        { "frame-us", 1, 0, FRAMEUS }, { "exit-status", 0, 0, HALTSTATUS }, { "debug", 1, 0, DEBUG }, { "debug-from", 1, 0, DEBUGFROM }, { 0 } };
+        { "frame-us", 1, 0, FRAMEUS }, { "exit-status", 0, 0, HALTSTATUS }, { "debug", 1, 0, DEBUG }, { "debug-from", 1, 0, DEBUGFROM }, { "late-cart", 1, 0, LATECART }, { 0 } };
     const char *bios = NULL, *cart = NULL, *dump = NULL, *stats_file = NULL, *shots = NULL, *trace = NULL, *audio = NULL;
-    int time_it = 0, reload = 0, paint = 0, frame_us = 0, status = 0, c, which = 0;
+    int time_it = 0, reload = 0, paint = 0, frame_us = 0, status = 0, late = 0, arrive = 0, expected = 0, c, which = 0;
     uint32_t limit = 0;
     while ((c = getopt_long(argc, argv, "B:M:", options, &which)) != -1) switch (c) {
         case 'B': bios = optarg; break;
@@ -139,6 +139,7 @@ int main(int argc, char **argv)
         case FRAMEUS: frame_us = atoi(optarg); break;   // give another program time to answer
         case HALTSTATUS: status = 1; break;
         case DEBUGFROM: debug_from = (uint32_t)atoi(optarg); break;
+        case LATECART: expected = 1; if (*optarg == '@') arrive = atoi(optarg + 1); else late = atoi(optarg); break;   // after the BIOS has asked N times; @N: in frame N
         case DEBUG: if (!(debug_script = fopen(optarg, "r"))) { perror(optarg); return 1; } break;
         default: return 1;
     }
@@ -149,7 +150,7 @@ int main(int argc, char **argv)
                         "       [--v32trace=PREFIX [--v32trace-meta=FILE] [--v32trace-labels=FILE] [--v32trace-norestart] [--v32trace-continue]]\n"
                         "       [--host-math] [--fixed-clock[=YEAR,DAY,SECONDS]] [--seed=N] [--fixed-rng[=N]] [--reload=N]\n"
                         "       [--v32kbd[=PORT]] [--v32mouse[=PORT]] [--v32io=SCRIPT] [--v32dev-host=N=SPEC] [--frame-us=N]\n"
-                        "       [--debug=COMMANDS [--debug-from=FRAMES]]\n"
+                        "       [--debug=COMMANDS [--debug-from=FRAMES]] [--late-cart=N|@FRAME]\n"
                         "       [--exit-status: 0 HLT, 2 frame limit, 3 hardware error] [CART.v32]\n");
         return 1;
     }
@@ -173,6 +174,7 @@ int main(int argc, char **argv)
     audio_out = (int8_t *)audio;
     v32trace_out = (int8_t *)trace;
     double t0 = seconds();
+    v32_expect_cart(expected);
     power_on();
     double t1 = seconds();
     padscript_init();
@@ -181,8 +183,14 @@ int main(int argc, char **argv)
     int ran = V32_RAN, debugging = 0;
     if (script) play();
     while (!haltflag) {
+        if (arrive && frames_run >= (uint32_t)arrive) { arrive = 0; if (v32_cart_arrived()) { fprintf(stderr, "v32emu-headless: %s\n", v32_error()); return 1; } }
         if (debug_script && !debugging && frames_run >= debug_from) { debugging = 1; v32dbg_enter(); }
-        if ((ran = v32dbg_active() ? debug_frame() : v32_run_frame()) != V32_RAN) break;
+        if ((ran = v32dbg_active() ? debug_frame() : v32_run_frame()) == V32_NEEDS_CART) {
+            if (late-- > 0) continue;
+            if (v32_cart_arrived()) { fprintf(stderr, "v32emu-headless: %s\n", v32_error()); return 1; }
+            continue;
+        }
+        if (ran != V32_RAN) break;
         if (script) play();
         write_stats();
         if (frame_us) nanosleep(&(struct timespec){ frame_us / 1000000, frame_us % 1000000 * 1000 }, NULL);

@@ -4,8 +4,8 @@ A Vircon32 emulator for the desktop (Linux, macOS, Windows, OpenBSD) and the web
 The console itself is `v32core`, the library in v32sim's `core/`, so it behaves as v32sim does.
 
 **State: phases 1 to 4 and 6 of the plan.** It plays cartridges natively and in a browser, with v32io's keyboard and mouse,
-v32dev's storage and serial devices, and v32sim's debugger. A first **IDE** runs in the browser, for C and assembly:
-[docs/IDE.md](docs/IDE.md). Missing so far: the IDE in the desktop program, sprite and sound editors, a Windows build. See "Tested" for what was run where.
+v32dev's storage and serial devices, and v32sim's debugger. An **IDE** runs in the browser, for C, Lua and assembly, with a texture editor:
+[docs/IDE.md](docs/IDE.md). Missing so far: the IDE in the desktop program, a sound editor, a Windows build. See "Tested" for what was run where.
 
 ## Build
 
@@ -29,7 +29,7 @@ web server. **Pages for one cartridge, pages with fewer controls, one emulator f
 [docs/WEB.md](docs/WEB.md)**, and `tools/v32page.py` makes them.
 
 ```
-make ide V32CC=../v32cc V32AS=../v32as               # with the same options: ide.html, ide.js, v32ide.html (all in one file)
+make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua     # with the same options: ide.html, ide.js, v32ide.html (all in one file)
 ```
 
 Use Emscripten 4.0 or later (tried: 4.0.9). Ubuntu's 3.1.6 is too old for SDL3.
@@ -156,6 +156,8 @@ by `tests/baseline.sh V32SIM_BINARY DIR` from two games.
 - `tests/debug.sh`: the debugger's answers against v32sim's; games that change between the two CPUs while they run
 - `tests/page.py`: the web page in Chromium: devices, disks, terminal, debugger (needs playwright)
 - `tests/ide.js`: a folder of projects built by the IDE's builder and by the native tools: the same cartridges
+- `tests/ide_lua.js`: v32lua's tests and demos, compiled by the IDE and natively: the same assembly and `.vbin`
+- `tests/pixels_page.py`: the texture editor in Chromium
 - `tests/ide_page.py`: the IDE in Chromium: writing, errors, breakpoints, projects, folders
 - `tests/compare.sh`: two games with scripted input: screenshots, sound, all of RAM, memory card, load per frame
 

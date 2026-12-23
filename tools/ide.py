@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ide.py TOOLS OUT: put the IDE together. TOOLS: v32cc.js/.wasm, v32as.js/.wasm and sdk/ (make ide). OUT gets ide.js, ide.html and,
+"""ide.py TOOLS OUT: put the IDE together. TOOLS: v32cc.js/.wasm, v32as.js/.wasm, v32lua.js/.wasm and sdk/ (make ide). OUT gets ide.js, ide.html and,
 if embed.js is in OUT, v32ide.html, the whole IDE in one file."""
 import base64, gzip, json, os, struct, sys
 tools, out = sys.argv[1:3]
@@ -13,9 +13,9 @@ for d, _, files in sorted(os.walk(os.path.join(tools, 'sdk'))):
     for f in sorted(files):
         data = read(d, f); names.append([os.path.relpath(os.path.join(d, f), os.path.join(tools, 'sdk')).replace(os.sep, '/'), len(data)]); blob += data
 index = json.dumps(names).encode()
-worker = 'const V32IDE_TOOLS = %s;\n' % json.dumps({'cc': packed(read(tools, 'v32cc.wasm')), 'as': packed(read(tools, 'v32as.wasm')), 'sdk': packed(struct.pack('<I', len(index)) + index + blob)})
-worker += text(tools, 'v32cc.js') + '\n' + text(tools, 'v32as.js') + '\n' + text(here, 'build.js') + '\n' + text(here, 'worker.js')
-js = '''/*! The IDE of v32emu. Copyright (c) 2026 Matthew Haas, BSD 3-clause license. Contains v32cc and v32as with their headers and library,
+worker = 'const V32IDE_TOOLS = %s;\n' % json.dumps({'lua': packed(read(tools, 'v32lua.wasm')), 'cc': packed(read(tools, 'v32cc.wasm')), 'as': packed(read(tools, 'v32as.wasm')), 'sdk': packed(struct.pack('<I', len(index)) + index + blob)})
+worker += text(tools, 'v32cc.js') + '\n' + text(tools, 'v32as.js') + '\n' + text(tools, 'v32lua.js') + '\n' + text(here, 'build.js') + '\n' + text(here, 'worker.js')
+js = '''/*! The IDE of v32emu. Copyright (c) 2026 Matthew Haas, BSD 3-clause license. Contains v32cc, v32as and v32lua with their headers and libraries,
  * and the console's headers from Vircon32's DevTools (Copyright 2021-2024 Carra, BSD 3-clause). */
 %s
 const V32IDE_CSS = %s;
@@ -23,7 +23,7 @@ const V32IDE_WORKER = %s;
 %s
 %s
 %s
-''' % (text(here, 'editor.js'), json.dumps(text(here, 'ide.css')), json.dumps(worker), text(here, 'build.js'), text(here, 'templates.js'), text(here, 'ide.js'))
+''' % (text(here, 'editor.js'), json.dumps(text(here, 'ide.css') + text(here, 'pixels.css')), json.dumps(worker), text(here, 'build.js'), text(here, 'pixels.js') + '\n' + text(here, 'templates.js'), text(here, 'ide.js'))
 page = '''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -33,7 +33,7 @@ page = '''<!DOCTYPE html>
 <style>body { margin: 0; background: #12181f; }</style>
 </head>
 <body>
-<div data-v32ide></div>
+<div data-v32ide><p style="margin:0;padding:35vh 16px 0;text-align:center;color:#8b98a5;font:15px/1.5 system-ui,sans-serif">Loading the IDE…</p></div>
 %s
 </body>
 </html>

@@ -47,7 +47,13 @@ with sync_playwright() as pw:
     picture(p, 'ide-error'); write(good)
 
     new('ball', 'sprite'); check('a project from a template', p.locator('[data-file="ball.png"]').count() == 1)
-    p.locator('[data-file="ball.png"]').click(); check('pictures are shown', until(lambda: '32 x 32' in by('view').text_content()), by('view').text_content())
+    p.locator('[data-file="ball.png"]').click(); check('pictures open in the texture editor', until(lambda: p.evaluate('(window.v32ide.pixels.size() || {}).width') == 32))
+    p.wait_for_timeout(400); picture(p, 'ide-picture')
+    c = p.locator('.art canvas').first.bounding_box(); before = p.evaluate("[...window.v32ide.files()['ball.png']].join()"); p.keyboard.press('b')
+    p.mouse.move(c['x'] + c['width'] / 2, c['y'] + c['height'] / 2); p.mouse.down(); p.mouse.move(c['x'] + c['width'] / 2 + 60, c['y'] + c['height'] / 2 + 20, steps=5); p.mouse.up()
+    check('... and what is drawn is saved', until(lambda: p.evaluate("[...window.v32ide.files()['ball.png']].join()") != before and by('saved').text_content() == 'saved'))
+    p.locator('.art canvas').first.press('g'); p.wait_for_timeout(200); picture(p, 'ide-regions')
+    by('wide').click(); p.wait_for_timeout(300); picture(p, 'ide-wide'); check('Wide puts the emulator away', p.locator('.machine').is_hidden()); by('wide').click()
     p.locator('[data-file="main.c"]').click()
     n = p.evaluate('window.v32ide.editor.text()').split('\n').index('        b->dy = -b->dy;') + 1
     p.evaluate('n => window.v32ide.editor.go(n)', n); p.wait_for_timeout(200)
@@ -61,12 +67,19 @@ with sync_playwright() as pw:
     p.evaluate('window.v32ide.editor.focus()'); p.keyboard.press('F9'); f = frames(); check('F9: on it goes', until(lambda: frames() > f + 100), frames() - f)
     check('... with no line marked', until(lambda: p.locator('.cm-here').count() == 0))
 
+    new('lua', 'luasprite'); by('run').click(); f = 0; check('Lua runs, with a sprite', until(lambda: result() == 'Built' and frames() > 30), result() + by('log').text_content())
+    p.wait_for_timeout(1200); picture(p, 'ide-lua'); good = p.evaluate('window.v32ide.editor.text()')
+    write(good.replace('sfx.play(bounce_sound)', 'nothing(bounce_sound)')); by('build').click()
+    n = good.split('\n').index('            sfx.play(bounce_sound)') + 1
+    check('... its errors are at their lines', until(lambda: 'Not built' in result()) and 'main.lua:%d' % n in by('messages').text_content(), by('messages').text_content()); write(good)
+    p.evaluate('n => window.v32ide.editor.go(n)', n - 1); p.wait_for_timeout(200); b = p.locator('.cm-lineNumbers .cm-gutterElement', has_text=str(n - 1)).first.bounding_box(); p.mouse.click(b['x'] - 9, b['y'] + 8)
+    by('run').click(); check('... and breakpoints stop it', until(lambda: stopped() and stopped()['file'].endswith('main.lua') and stopped()['line'] == n - 1) and ' in main)' in p.locator('.debugger pre').text_content()[-400:], stopped()); p.wait_for_timeout(300); picture(p, 'ide-lua-stopped')
     new('letters', 'asm'); by('run').click(); f = frames(); check('assembly runs', until(lambda: result() == 'Built' and frames() > 30), result())
     p.evaluate('window.v32ide.editor.go(20)')
     p.reload(); check('after a reload it is there again', ready() and by('projects').input_value() == 'letters' and by('file').text_content() == 'main.asm', by('projects').input_value())
     by('projects').select_option('ball'); until(lambda: p.locator('[data-file="ball.png"]').count() == 1)
     with p.expect_download() as d: by('zip').click()
-    z = zipfile.ZipFile(d.value.path()); check('Export: a good .zip', z.testzip() is None and sorted(z.namelist()) == ['ball.png', 'bounce.wav', 'main.c'], z.namelist())
+    z = zipfile.ZipFile(d.value.path()); check('Export: a good .zip', z.testzip() is None and sorted(z.namelist()) == ['ball.png', 'ball.regions', 'ball_regions.h', 'bounce.wav', 'main.c'], z.namelist())
     packed = '/tmp/ide-test.zip'
     with zipfile.ZipFile(packed, 'w', zipfile.ZIP_DEFLATED) as o:
         for name in z.namelist(): o.writestr('some-folder/' + name.replace('ball.png', 'gfx/ball.png'), z.read(name))
