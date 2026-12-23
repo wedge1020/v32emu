@@ -25,6 +25,7 @@
 .v32ide aside li button.error::after { content: ' ●'; color: var(--red); } .v32ide aside li button.warning::after { content: ' ●'; color: var(--mark); }
 .v32ide .edit { grid-area: edit; min-width: 0; display: flex; flex-direction: column; }
 .v32ide .editor { flex: 1; min-height: 0; }
+.v32ide .art { flex: 1; min-height: 0; }
 .v32ide .view { flex: 1; overflow: auto; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; background: #0c1116; }
 .v32ide .view img { image-rendering: pixelated; background: repeating-conic-gradient(#1c232b 0 25%, #28313b 0 50%) 0 0 / 16px 16px; }
 .v32ide .output { grid-area: output; min-width: 0; border-top: 1px solid var(--line); overflow: auto; }
@@ -41,7 +42,11 @@
 .v32ide dialog label { display: grid; gap: 4px; } .v32ide dialog label.row { display: flex; gap: 8px; align-items: baseline; }
 .v32ide dialog fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; } .v32ide dialog legend { padding: 0 0 6px; color: var(--dim); }
 .v32ide dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.v32ide.wide main { grid-template: "files edit" minmax(0, 1fr) "files output" minmax(70px, 16%) / 170px minmax(0, 1fr); }
+.v32ide.wide .machine { display: none; }
+.v32ide button[aria-pressed=true] { border-color: var(--mark); color: var(--mark); }
 @media (max-width: 1000px) {
+  .v32ide [data-id=wide] { display: none; }
   .v32ide { height: auto; min-height: 100vh; }
   .v32ide main { grid-template: "files" auto "edit" 60vh "output" auto "machine" auto / minmax(0, 1fr); }
   .v32ide aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 30vh; } .v32ide .machine { border-left: 0; border-top: 1px solid var(--line); }

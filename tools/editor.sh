@@ -4,7 +4,7 @@ set -e
 D=$(cd "$(dirname "$0")/../ide" && pwd); W=$(mktemp -d)
 cat > "$W/package.json" <<'J'
 { "private": true, "dependencies": { "@codemirror/view": "6", "@codemirror/state": "6", "@codemirror/commands": "6", "@codemirror/autocomplete": "6",
-  "@codemirror/language": "6", "@codemirror/search": "6", "@codemirror/lint": "6", "@codemirror/lang-cpp": "6", "@lezer/highlight": "1", "esbuild": "*" } }
+  "@codemirror/language": "6", "@codemirror/search": "6", "@codemirror/lint": "6", "@codemirror/lang-cpp": "6", "@codemirror/legacy-modes": "6", "@lezer/highlight": "1", "esbuild": "*" } }
 J
 cp "$D/editor.mjs" "$W"
 ( cd "$W" && npm install --silent && npx esbuild editor.mjs --bundle --minify --format=iife --global-name=V32EDITOR --legal-comments=none --outfile=editor.js )

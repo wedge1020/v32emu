@@ -16,6 +16,7 @@ web server. With --server the page is small: it uses the emulator of a server, a
   --dev N=SPEC      v32dev channel N (0 to 3): storage:FILE[,bytes][,ro][,sector=N], serial:host (a terminal below the screen),
                     serial:echo. FILE goes where the cartridge goes. May be given for each channel
   --debug           the debugger's files (CART.vbin.debug, .asm.debug, .vbin.vars, .vbin.sym...) and sources beside the cartridge go with it
+  --play            a Play button first, so that there is sound from the start: browsers allow it only after a click
   --title TEXT      the page's title                --fixed-rng N the same random numbers in every run
 """
 import argparse, base64, html, os, re, sys
@@ -24,6 +25,7 @@ P.add_argument('cart', nargs='?')
 P.add_argument('-o', '--output')
 for o in 'server embed features bios card title fixed-rng keyboard mouse'.split(): P.add_argument('--' + o)
 P.add_argument('--dev', action='append', default=[])
+P.add_argument('--play', action='store_true')
 P.add_argument('--js', action='store_true')
 P.add_argument('--debug', action='store_true')
 A = P.parse_args()
@@ -68,6 +70,7 @@ if A.debug and A.cart:
     attributes['debug'] = ','.join(names)
 if A.features is not None: attributes['features'] = A.features
 if A.fixed_rng is not None: attributes['fixed-rng'] = A.fixed_rng
+if A.play: attributes['play'] = ''
 if A.title: attributes['title'] = A.title
 if not A.cart: attributes.update({'options': '', 'storage': ''})
 
@@ -96,7 +99,7 @@ page = '''<!DOCTYPE html>
 <style>body { margin: 0; background: #12181f; } .v32emu { min-height: 100vh; }</style>
 </head>
 <body>
-<div data-v32emu%s></div>
+<div data-v32emu%s><p style="margin:0;padding:35vh 16px 0;text-align:center;color:#8b98a5;font:15px/1.5 system-ui,sans-serif">Loading the emulator…</p></div>
 %s</body>
 </html>
 ''' % (html.escape(title), ''.join(' data-%s' % k + ('="%s"' % html.escape(v) if v or k == 'storage' else '') for k, v in attributes.items()), scripts)

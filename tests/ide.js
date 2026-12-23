@@ -2,7 +2,7 @@
 // IDE's builder and by the native tools, and the two cartridges compared. TOOLS: build/ide, made by `make ide`;
 // V32CC, V32AS: the projects' trees, built. Needs python3 with Pillow, for the native side's textures. (Maps are converted by the same code on both sides.)
 const fs = require('fs'), path = require('path'), os = require('os'), { spawnSync } = require('child_process');
-const B = require('../ide/build.js'), [, , toolsDir, ccDir, asDir, corpus, packrom] = process.argv;
+const B = require('../ide/build.js'), [toolsDir, ccDir, asDir, corpus, packrom] = process.argv.slice(2).map(p => path.resolve(p));
 const { load } = require('../ide/node-tools.js');
 const files = (d, to = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(path.join(d, e.name), to + e.name + '/') : [[to + e.name, new Uint8Array(fs.readFileSync(path.join(d, e.name)))]]);
 const convert = `

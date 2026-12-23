@@ -11,7 +11,7 @@ const drawer = 'storage' in set ? set.storage : location.pathname.replace(/[^/]*
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const { extension, nameOf, stem } = V32BUILD, bytes = s => new TextEncoder().encode(s), text = b => new TextDecoder().decode(b);
-const isText = f => /^(c|h|asm|inc|xml|txt|md|tone|csv|tmx|tsx|json|lua|py|sh|bat|mk|meta)$/.test(extension(f)) || /^(makefile|readme|license)$/i.test(nameOf(f));
+const isText = f => /^(c|h|asm|inc|p8|regions|xml|txt|md|tone|csv|tmx|tsx|json|lua|py|sh|bat|mk|meta)$/.test(extension(f)) || /^(makefile|readme|license)$/i.test(nameOf(f));
 const usable = p => p.replace(/\\/g, '/').split('/').filter(s => s && s !== '.' && s !== '..').join('/').replace(/[\0-\x1f:*?"<>|]/g, '_');
 
 const style = document.createElement('style'); style.textContent = V32IDE_CSS; document.head.append(style);
@@ -36,9 +36,10 @@ box.innerHTML = `
     <ul data-id="files"></ul>
   </aside>
   <section class="edit">
-    <div class="name"><span data-id="file"></span><span class="gap"></span><button data-id="rename" title="Rename or move this file">Rename</button><button data-id="remove" title="Delete this file">Delete</button></div>
+    <div class="name"><span data-id="file"></span><span class="gap"></span><button data-id="wide" aria-pressed="false" title="More room here: the emulator is put away until Run">Wide</button><button data-id="rename" title="Rename or move this file">Rename</button><button data-id="remove" title="Delete this file">Delete</button></div>
     <div class="editor" data-id="editor"></div>
     <div class="view" data-id="view" hidden></div>
+    <div class="art" data-id="art" hidden></div>
   </section>
   <section class="machine" data-id="machine"></section>
   <section class="output"><div class="title"><span data-id="result">Output</span></div><ol data-id="messages"></ol><pre data-id="log" tabindex="0" aria-label="Build output"></pre></section>
@@ -100,7 +101,7 @@ async function readFolder(dir, to = '', out = {}) {
   for await (const h of dir.values()) {
     if (skip.test(h.name)) continue;
     if (h.kind === 'directory') { await readFolder(h, to + h.name + '/', out); continue; }
-    if (!isText(h.name) && !/^(png|wav|ogg|mp3|flac|vtex|vsnd|vmap|bin|dat)$/.test(extension(h.name))) continue;
+    if (!isText(h.name) && !/^(png|wav|ogg|mp3|flac|vtex|vsnd|vmap|tic|bin|dat)$/.test(extension(h.name))) continue;
     const f = await h.getFile(), p = to + h.name;
     if (files[p] && times[p] === f.lastModified) { out[p] = files[p]; continue; }
     if (f.size > TOO_MUCH) continue;
@@ -118,19 +119,33 @@ async function toDisk(p) {
   await w.write(files[p]); await w.close();
   times[p] = (await h.getFile()).lastModified;
 }
+// A picture is in the texture editor, which hands its changes over a moment later. One thing after the other, so that they reach the right file
+let pixels, pictureOf = null, art = Promise.resolve();
+const picture = f => art = art.then(async () => { if (pictureOf) await pixels.flush(); pictureOf = f; if (!f) return pixels.hide(); await pixels.show(f, files[f], files[stem(f) + '.regions'] && text(files[stem(f) + '.regions'])); }).catch(e => tell('The picture', e.message));
+const settled = async () => { await art; if (pictureOf) await pixels.flush(); };
+function pictureChanged(f, data) { files[f] = data; dirty.add(f); $('saved').textContent = 'saving…'; clearTimeout(timer); timer = setTimeout(save, 200); }
+function regionsChanged(t, name) {                           // NAME.regions is what the editor reads; NAME_regions.h, .lua or .inc is for the program
+  const all = Object.keys(files), language = all.some(f => /\.(lua|p8)$/i.test(f) && !/_regions\.lua$/.test(f)) ? 'lua' : all.some(f => /\.c$/i.test(f)) || !all.some(f => /\.asm$/i.test(f)) ? 'c' : 'asm';
+  const s = stem(name), code = `${s}_regions.${{ c: 'h', lua: 'lua', asm: 'inc' }[language]}`, fresh = !files[s + '.regions'] || !files[code];
+  pictureChanged(s + '.regions', bytes(t)); pictureChanged(code, bytes(V32PIXELS.code(V32PIXELS.parse(t), nameOf(s).replace(/\W/g, '_'), language)));
+  for (const f of [s + '.regions', code]) editor.forget(f);
+  if (fresh) listFiles();
+}
+
 async function fromDisk() {                            // what another editor has changed in the meantime
   if (!folder) return;
-  await save();
+  await settled(); await save();
   const now = await readFolder(folder), before = files;
   files = now;
   if (file && !now[file]) { editor.forget(file); file = null; }
   if (Object.keys(now).join('\n') !== Object.keys(before).join('\n')) listFiles();
+  if (file && pictureOf === file && now[file] !== before[file]) picture(file);
   if (!file) showFile(first()); else if (isText(file) && text(now[file]) !== editor.text()) showFile(file);
 }
 
 // ---- opening ----
 async function openProject(n) {
-  await save();
+  await settled(); pictureOf = null; await save();
   about = await kept.project(n) || {}; name = n; folder = null; times = {}; files = {}; file = null; editor.forget(); last = null; $('rom').disabled = true;
   report(null);
   if (about.folder) {
@@ -144,7 +159,7 @@ async function openProject(n) {
   try { localStorage.setItem('v32ide:' + drawer, n); } catch (e) {}
   await listProjects(); listFiles(); showFile(files[about.file] ? about.file : first());
 }
-const first = () => { const l = Object.keys(files).sort(); return l.find(f => /^main\.(c|asm)$/i.test(nameOf(f))) || l.find(f => /\.(c|asm)$/i.test(f)) || l.find(isText) || l[0] || null; };
+const first = () => { const l = Object.keys(files).sort(); return l.find(f => /^main\.(c|lua|asm)$/i.test(nameOf(f))) || l.find(f => /\.(c|lua|p8|asm)$/i.test(f)) || l.find(isText) || l[0] || null; };
 async function listProjects() {
   const l = await kept.projects(); $('projects').innerHTML = l.map(n => `<option>${esc(n)}</option>`).join(''); $('projects').value = name;
 }
@@ -166,16 +181,18 @@ function showFile(f) {
   if (file && isText(file) && dirty.has(file)) save();
   file = f; $('file').textContent = f || ''; $('rename').hidden = $('remove').hidden = !f;
   const readable = f && isText(f);
-  $('editor').hidden = !readable; $('view').hidden = !!readable; $('view').innerHTML = '';
+  const drawn = f && extension(f) === 'png';
+  $('editor').hidden = !readable; $('art').hidden = !drawn; $('view').hidden = !!(readable || drawn);
+  if (drawn) picture(f); else if (pictureOf) picture(null);
+  $('view').innerHTML = '';
   if (shown) { URL.revokeObjectURL(shown); shown = null; }
   if (readable) { editor.show(f, text(files[f]), breaks()[f]); paint(); }
-  else if (f) {
+  else if (f && !drawn) {
     const e = extension(f), url = shown = URL.createObjectURL(new Blob([files[f]], { type: { png: 'image/png', wav: 'audio/wav', ogg: 'audio/ogg', mp3: 'audio/mpeg', flac: 'audio/flac' }[e] || '' }));
     const size = `${(files[f].length / 1024).toFixed(1)} KB`;
-    if (e === 'png') { const i = new Image(); i.src = url; i.alt = f; i.onload = () => { $('view').querySelector('p').textContent = `${i.naturalWidth} x ${i.naturalHeight} pixels, ${size}`; i.style.width = Math.max(1, Math.floor(Math.min(480 / i.naturalWidth, 400 / i.naturalHeight))) * i.naturalWidth + 'px'; }; $('view').append(i, el('<p class="dim"></p>')); }
-    else if (/^(wav|ogg|mp3|flac)$/.test(e)) $('view').append(el(`<audio controls src="${url}"></audio>`), el(`<p class="dim">${size}</p>`));
+    if (/^(wav|ogg|mp3|flac)$/.test(e)) $('view').append(el(`<audio controls src="${url}"></audio>`), el(`<p class="dim">${size}</p>`));
     else $('view').append(el(`<p class="dim">${size}. There is nothing to show for this kind of file.</p>`));
-  } else $('view').append(el('<p class="dim">This project has no files yet. + makes one, and files can be dropped here.</p>'));
+  } else if (!f) $('view').append(el('<p class="dim">This project has no files yet. + makes one, and files can be dropped here.</p>'));
   if (f && about.file !== f) { about.file = f; remember(); }
   mark();
 }
@@ -199,7 +216,7 @@ on('new', async () => {
   if (v) create(v.name, v.kind ? await V32TEMPLATES[v.kind].files() : {});
 });
 $('projects').onchange = e => openProject(e.target.value);
-on('add', async () => { const v = await ask('New file', '<label>Name <input name="name" value="" placeholder="enemy.c" required></label>', 'Create'); if (v && usable(v.name)) addFile(usable(v.name), new Uint8Array(0)); });
+on('add', async () => { const v = await ask('New file', '<label>Name <input name="name" value="" placeholder="enemy.c, ship.png…" required></label><p class="dim">A name ending in .png makes a picture, 64 x 64 to begin with.</p>', 'Create'); const p = v && usable(v.name); if (!p) return; if (/\.png$/i.test(p) && !files[p]) addFile(p, await V32PIXELS.encode({ width: 64, height: 64, data: new Uint8Array(64 * 64 * 4) })); else addFile(p, new Uint8Array(0)); });
 async function addFile(p, data) {
   if (files[p] && !data.length) return showFile(p);
   files[p] = data; dirty.add(p); editor.forget(p); await save(); listFiles(); showFile(p);
@@ -209,10 +226,10 @@ on('rename', async () => {
   const was = file, v = await ask('Rename', `<label>Name <input name="name" value="${esc(was)}" required></label>`, 'Rename'), to = v && usable(v.name);
   if (!to || to === was) return;
   if (files[to]) return tell('Not renamed', to + ' is there already.');
-  await save(); const data = files[was]; if (breaks()[was]) { breaks()[to] = breaks()[was]; delete breaks()[was]; remember(); }
+  await settled(); pictureOf = null; await save(); const data = files[was]; if (breaks()[was]) { breaks()[to] = breaks()[was]; delete breaks()[was]; remember(); }
   file = null; await dropFile(was); editor.forget(was); await addFile(to, data);
 });
-on('remove', async () => { const f = file; if (await ask(`Delete ${f}?`, `<p>${folder ? 'It is deleted from the folder on your disk.' : 'There is no way back, except from an export.'}</p>`, 'Delete', true)) { await dropFile(f); editor.forget(f); file = null; listFiles(); showFile(first()); } });
+on('remove', async () => { const f = file; if (await ask(`Delete ${f}?`, `<p>${folder ? 'It is deleted from the folder on your disk.' : 'There is no way back, except from an export.'}</p>`, 'Delete', true)) { await settled(); pictureOf = null; await dropFile(f); editor.forget(f); file = null; listFiles(); showFile(first()); } });
 on('import', () => $('pick').click());
 $('pick').onchange = e => { take([...e.target.files]); e.target.value = ''; };
 async function take(list) {                            // zips become projects, other files join this one
@@ -234,7 +251,7 @@ if (window.showDirectoryPicker) {
   });
 }
 const download = (n, data) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
-on('zip', async () => { await save(); download(name + '.zip', zip(files)); });
+on('zip', async () => { await settled(); await save(); download(name + '.zip', zip(files)); });
 on('rom', () => last && last.rom && download(last.base + '.v32', last.rom));
 on('options', async () => {
   const o = about.options || {};
@@ -242,6 +259,7 @@ on('options', async () => {
     <label class="row"><input type="checkbox" name="stock" ${o.stock ? 'checked' : ''}> Compile C as the stock compiler does: its dialect, one source file and what it includes</label>
     <label class="row"><input type="checkbox" name="hosted" ${o.hosted ? 'checked' : ''}> Use the C library (stdio.h, stdlib.h and the rest)</label>
     <label>More options for v32cc <input name="cc" value="${esc(o.cc || '')}" spellcheck="false"></label>
+    <label>More options for v32lua <input name="lua" value="${esc(o.lua || '')}" spellcheck="false"></label>
     <label>More options for v32as <input name="as" value="${esc(o.as || '')}" spellcheck="false"></label>
     <label class="row"><input type="checkbox" name="gone"> Delete this project${folder ? ' from the list (the folder on your disk stays)' : ' and its files'}</label>`, 'Save');
   if (!v) return;
@@ -250,7 +268,7 @@ on('options', async () => {
     dirty.clear(); await kept.drop(name); await kept.forget(name);
     const rest = await kept.projects(); name = ''; return rest.length ? openProject(rest[0]) : create('hello', await V32TEMPLATES.c.files());
   }
-  about.options = { stock: !!v.stock, hosted: !!v.hosted, cc: v.cc.trim(), as: v.as.trim() };
+  about.options = { stock: !!v.stock, hosted: !!v.hosted, cc: v.cc.trim(), lua: v.lua.trim(), as: v.as.trim() };
   const to = usable(v.name).replace(/\//g, '-');
   if (to && to !== name) {
     if ((await kept.projects()).includes(to)) return tell('Not renamed', `There is a project ${to} already.`);
@@ -298,7 +316,7 @@ async function unzip(b) {
 
 // ---- building ----
 let worker, number = 0, last = null, busy = false; const answers = {};
-let known = V32EDITOR.opcodes.map(o => ({ label: o.toUpperCase(), type: 'keyword' })), headers = [];
+let known = V32EDITOR.opcodes.map(o => ({ label: o.toUpperCase(), type: 'keyword' })), headers = [], luaWords = [];
 function startWorker() {
   worker = new Worker(URL.createObjectURL(new Blob([V32IDE_WORKER], { type: 'text/javascript' })));
   worker.onmessage = async e => {
@@ -320,7 +338,7 @@ async function build() {
   if (busy) return null;
   busy = true; $('build').disabled = $('run').disabled = true; $('result').textContent = 'Building…';
   try {
-    await fromDisk(); await save();
+    await fromDisk(); await settled(); await save();
     const r = await request({ build: { name: name.replace(/\s+/g, '_'), files, options: about.options || {} } });
     last = r;
     const errors = r.messages.filter(m => m.kind === 'error').length, warnings = r.messages.filter(m => m.kind === 'warning').length, n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
@@ -332,6 +350,8 @@ async function build() {
   finally { busy = false; $('build').disabled = $('run').disabled = false; }
 }
 on('build', build);
+const wide = yes => { box.classList.toggle('wide', yes); $('wide').setAttribute('aria-pressed', yes); };
+on('wide', () => wide(!box.classList.contains('wide')));
 
 // ---- running, and the debugger ----
 const emulator = () => window.v32emu;
@@ -339,7 +359,7 @@ let stoppedAt = null, starting;
 async function run() {
   const r = await build();
   if (!r || !r.ok) return;
-  await starting;
+  wide(false); await starting;
   if (!emulator()) return tell('No emulator', 'embed.js did not load; it belongs beside ide.js.');
   stoppedAt = null;
   const d = emulator().debug, extra = { ...r.debug };
@@ -402,14 +422,15 @@ function startEmulator() {
 }
 
 (async () => {
-  const names = () => { const mine = new Set(); for (const f in files) if (/\.(c|h|asm|inc)$/i.test(f)) for (const m of text(files[f]).matchAll(/^[ \t]*(?:#\s*define\s+(\w+)|(?:[\w*]+\s+)+\*?(\w+)\s*\(|(\w+):)/gm)) mine.add(m[1] || m[2] || m[3]); return [...mine].map(label => ({ label, type: 'variable' })); };
+  const names = shown => { const mine = new Set(), lua = /\.(lua|p8)$/i.test(shown); for (const f in files) if (lua && /\.(lua|p8)$/i.test(f)) for (const m of text(files[f]).matchAll(/\bfunction\s+([\w.:]+)|^[ \t]*(?:local\s+)?(\w+)\s*=[^=]|^--#(?:texture|sound|tilemap|tone)\s+(\w+)/gm)) mine.add(m[1] || m[2] || m[3]); else if (!lua && /\.(c|h|asm|inc)$/i.test(f)) for (const m of text(files[f]).matchAll(/^[ \t]*(?:#\s*define\s+(\w+)|(?:[\w*]+\s+)+\*?(\w+)\s*\(|(\w+):)/gm)) mine.add(m[1] || m[2] || m[3]); return [...mine].map(label => ({ label, type: 'variable' })); };
   editor = V32EDITOR.make($('editor'), {
     changed, breaksChanged(lines) { if (lines.length) breaks()[file] = lines; else delete breaks()[file]; remember(); if (emulator() && last && last.ok) sync(false); },
-    words: f => [...(/\.(asm|inc)$/i.test(f) ? known : headers), ...names()],
+    words: f => [...(/\.(asm|inc)$/i.test(f) ? known : /\.(lua|p8)$/i.test(f) ? luaWords : headers), ...names(f)],
     keys: { 'Mod-Enter': run, 'Mod-b': build, 'Mod-s': () => { save(); }, F9: debugKey('b'), F10: debugKey('x'), 'Shift-F10': debugKey('z'), 'Ctrl-F10': debugKey('g') }
   });
+  pixels = V32PIXELS.make($('art'), { changed: (b, name) => pictureChanged(name, b), regions: regionsChanged, error: t => tell('The picture', t) });
   addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.defaultPrevented && (e.key === 'Enter' || e.key === 'b') && !e.target.closest('.machine, dialog')) { e.preventDefault(); e.key === 'b' ? build() : run(); } });
-  startWorker(); request({ headers: true }).then(h => { if (Array.isArray(h)) headers = h; });
+  startWorker(); request({ headers: true }).then(h => { if (h.c) { headers = h.c; luaWords = h.lua; } });
   try { db = await open(); } catch (e) { return tell('Nothing can be kept here', 'This browser does not let the page store files (' + (e && e.message) + '). A private window may be the reason.'); }
   // a page for an assignment: data-project="NAME" data-files="main.c,ball.png", beside the page; copied into the browser the first time
   if (set.project && set.files && !(await kept.projects()).includes(set.project)) {
@@ -427,6 +448,6 @@ function startEmulator() {
     if (l.length) await openProject(set.project && l.includes(set.project) ? set.project : l.includes(recent) ? recent : l[0]); else await create('hello', await V32TEMPLATES.c.files());
   }
   starting = startEmulator().catch(e => { $('machine').append(el(`<p class="dim">${esc(e.message)}</p>`)); });
-  window.v32ide = { build, run, files: () => files, result: () => last, stoppedAt: () => stoppedAt, editor };
+  window.v32ide = { build, run, files: () => files, result: () => last, pixels, settled, stoppedAt: () => stoppedAt, editor };
 })();
 })();

@@ -7,6 +7,10 @@
 .v32emu canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; outline: none; image-rendering: pixelated; }
 .v32emu .start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; text-align: center; background: #06090c; }
 .v32emu .start p { margin: 0; max-width: 34em; color: var(--dim); }
+.v32emu .loading { position: absolute; z-index: 1; left: 50%; bottom: 7%; transform: translateX(-50%); display: grid; gap: 8px; width: min(22em, 80%); padding: 8px 14px; text-align: center; background: #06090ccc; border-radius: 8px; font-variant-numeric: tabular-nums; }
+.v32emu .loading.held { bottom: 50%; transform: translate(-50%, 50%); }
+.v32emu progress { width: 100%; height: 6px; accent-color: var(--mark); }
+.v32emu .quiet { position: absolute; right: 10px; top: 10px; padding: 3px 10px; font-size: 13px; background: #06090ccc; }
 .v32emu.drag .screen { outline: 3px solid var(--mark); outline-offset: -3px; }
 .v32emu nav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); }
 .v32emu button { font: inherit; color: var(--text); background: #1d2731; border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }

@@ -1,5 +1,14 @@
 # Changes
 
+## 20261223-dev, fifth build
+- **No more black screen while a cartridge loads.** It loads beside the emulator, the BIOS runs meanwhile, and the page shows how much has come. RAM, pictures
+  and sound are the same as with a cartridge that was in from the start (`v32emu-headless --late-cart`).
+- **Sound**: a click or key anywhere in the page starts it, a note says when the browser is holding it back, and `data-play` (`v32page.py --play`) puts a Play button first.
+- **IDE: Lua**, with v32lua in WebAssembly: errors at their lines, breakpoints, completion from v32lua's own reference, PICO-8 and TIC-80 cartridges.
+- **IDE: a texture editor**, with regions, hotspots, tiles and an animation preview; it writes the code that defines the regions, in C, Lua or assembly.
+- IDE: **Wide**, for more room.
+- Needs v32sim's fifth build of this date, and v32lua 20261223-dev for right line numbers with `--#include`.
+
 ## 20261223-dev, fourth build
 - **The IDE**, first version, in the browser: `make ide`, `docs/IDE.md`. An editor for C and assembly, v32cc and v32as compiled to WebAssembly,
   textures, sounds and maps, breakpoints in the editor, projects in the browser or in a folder on disk, pages for assignments.

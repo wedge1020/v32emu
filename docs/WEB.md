@@ -60,6 +60,7 @@ Attributes of the `data-v32emu` element:
 | `data-whole` | the emulator fills the page and sets its title (`data-title="..."` chooses it) |
 | `data-keyboard="N"`, `data-mouse="N"` | the keyboard is a v32kbd, the mouse a v32mouse (v32io), on gamepad N, 1 to 4 (without a number: 3 and 4) |
 | `data-dev-0="SPEC"` to `data-dev-3` | what is on that channel of v32dev: see below |
+| `data-play[="TEXT"]` | a Play button first (or with another text). Browsers keep a page silent until the visitor has clicked, so this is how the BIOS is heard |
 | `data-debug="FILES"` | what the debugger reads, beside the page, separated by commas: `game.vbin.debug,game.asm.debug,game.c` |
 | `data-storage="NAME"` | where cards and BIOS are kept: pages with the same name share them. Without it, each folder has its own |
 | `data-options` | the address may set all of these too: `index.html?cart=game.v32&features=-panel`. Leave it out of pages whose settings should stay as they are |
@@ -70,6 +71,14 @@ Mute button), `card` (save and load it as a file), `status` (frames per second),
 Leaving one out takes away its button and its key. The desktop program has the same with `--features=LIST`.
 
 This tidies a page; it is not a lock. Whoever can edit the page, or download the cartridge, can do so.
+
+## While it loads
+The cartridge starts to load with the page, beside the emulator. The BIOS does not wait for it: its logo runs meanwhile, and only when it looks for the
+cartridge does the console stand still until it is there. The picture shows how much has come. The program cannot tell the difference: its frames,
+clock and random numbers are the same as with a cartridge that was in from the start. StubBios, which is what a page has
+unless it names another BIOS, shows no logo, so there the wait is at once; `data-bios="StandardBios.v32"` hides about four seconds of it.
+
+**Sound** begins with the visitor's first click or key press in the page (browsers insist, and a controller does not count). Until then a small note says so.
 
 ## Disks and terminals (v32dev)
 ```html

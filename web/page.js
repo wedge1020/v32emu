@@ -9,7 +9,7 @@
 (() => {
 const box = document.querySelector('[data-v32emu]') || document.body.appendChild(document.createElement('div'));
 const set = { ...box.dataset };                        // cart, bios, card, features, fixedRng, hostMath, storage, options, title,
-                                                       // keyboard, mouse, dev-0 to dev-3, debug
+                                                       // keyboard, mouse, dev-0 to dev-3, debug, play
 if ('options' in set)                                  // the page lets its address choose: ?cart=game.v32&features=-panel
   for (const [k, v] of new URLSearchParams(location.search)) set[k.replace(/-(.)/g, (m, c) => c.toUpperCase())] = v;
 
@@ -29,6 +29,8 @@ const button = (f, id, text, title) => has(f) ? `<button data-id="${id}" title="
 box.innerHTML = `
 <div class="screen">
   <canvas id="canvas" tabindex="0" aria-label="Vircon32 screen"></canvas>
+  <div class="loading" data-id="loading" role="status" hidden><span></span><progress></progress></div>
+  <button class="quiet" data-id="quiet" hidden>Click for sound</button>
   <div class="start" data-id="start">${button('open', 'open', 'Open a cartridge (.v32)').replace('<button', '<button class="main"')}<p data-id="hint">Loading the emulator…</p></div>
 </div>
 ${has('pad') ? `<div class="pad" aria-label="On-screen gamepad">
@@ -115,19 +117,44 @@ function insert(name, bytes) {
 
 // A file named by the page. Pages opened from disk may not read their neighbours, so a file can also come as a
 // script, made by tools/v32page.py: it puts the bytes into window.v32files.
-async function fetchBytes(url) {
+async function fetchBytes(url, progress) {
   const built = (window.v32files || {})[url];
   if (built) return Uint8Array.from(atob(built), c => c.charCodeAt(0));
-  try { const r = await fetch(url, { cache: 'no-cache' }); if (r.ok) return new Uint8Array(await r.arrayBuffer()); } catch (e) {}
+  try { const r = await fetch(url, { cache: 'no-cache' }); if (r.ok) return progress ? await follow(r, progress) : new Uint8Array(await r.arrayBuffer()); } catch (e) {}
   return null;
+}
+async function follow(r, progress) {                   // the bytes, telling how many have come
+  const total = r.headers.get('Content-Encoding') ? 0 : +r.headers.get('Content-Length') || 0, parts = [];
+  let n = 0;
+  for (const from = r.body.getReader(); ;) {
+    const { done, value } = await from.read();
+    if (done) break;
+    parts.push(value); n += value.length; progress(n, n <= total ? total : 0);
+  }
+  const all = new Uint8Array(n); n = 0;
+  for (const p of parts) { all.set(p, n); n += p.length; }
+  return all;
+}
+const mb = n => (n / 1048576).toFixed(1);
+function loading(name, n = 0, total = 0) {             // '': no longer
+  const l = $('loading'), bar = l.querySelector('progress');
+  l.hidden = !name;
+  if (!name) return;
+  l.querySelector('span').textContent = `Loading ${name}…` + (total ? ` ${mb(n)} of ${mb(total)} MB` : n ? ` ${mb(n)} MB` : '');
+  if (total) { bar.max = total; bar.value = n; } else bar.removeAttribute('value');
 }
 
 async function started() {
   if (list.length || set.cart) call('v32web_features', null, all.filter(has).join(',') || 'none');
   if (set.fixedRng !== undefined) call('v32web_fix_random', null, +set.fixedRng || 1);
   if ('hostMath' in set) call('v32web_host_math', null, 1);
+  if ('play' in set && set.cart) await new Promise(go => {      // a click first: only then do browsers let a page make a sound
+    const b = document.createElement('button'); b.className = 'main'; b.textContent = set.play || 'Play';
+    b.onclick = () => { b.remove(); go(); };
+    hint(''); $('start').prepend(b); b.focus();
+  });
   // the BIOS: the page's, else the one this browser was given, else StubBios
-  let bios = set.bios ? await fetchBytes(set.bios) : null;
+  let bios = await first.bios;
   if (!bios) try { bios = Module.FS.readFile(keepAt + '/bios.v32'); } catch (e) {}
   if (!bios) bios = Uint8Array.from(atob(V32EMU_BIOS), c => c.charCodeAt(0));
   haveBios = !!insert('bios.v32', bios);
@@ -137,19 +164,33 @@ async function started() {
   if (set.cart) loadCart();
 }
 
-async function loadCart() {                            // the page's own cartridge, and its card the first time
-  const bytes = await fetchBytes(set.cart), name = base(set.cart);
-  if (!bytes) {
-    $('start').hidden = false;
-    return hint('Could not load ' + set.cart + (location.protocol === 'file:' ? '. A page opened from disk cannot read files beside it: put both on a web server, or let tools/v32page.py make the page.' : '.'));
-  }
+// The page's own cartridge begins to load with the page, beside the emulator. If it is not there yet when the emulator is,
+// the BIOS starts all the same, as if it were, and waits for it only when it gets to it
+const fetchCart = () => { const name = stem(base(set.cart)), l = { bytes: null, done: false }; loading(name); l.coming = fetchBytes(set.cart, (n, total) => loading(name, n, total)).then(b => { l.done = true; loading(''); return l.bytes = b; }); return l; };
+const first = { cart: set.cart ? fetchCart() : null, bios: set.bios ? fetchBytes(set.bios) : null };
+let loads = 0;
+async function loadCart() {                            // and its card the first time
+  const load = first.cart || fetchCart(), name = base(set.cart), turn = ++loads;
+  first.cart = null; again = null;
   const card = '/cards/' + stem(name) + '.memc';
   if (set.card && !Module.FS.analyzePath(card).exists) {
     const b = await fetchBytes(set.card);
     if (b && validCard(b)) Module.FS.writeFile(card, b); else console.warn('not a memory card:', set.card);
   }
   await pageDevices();
-  await open(name, bytes);
+  if (!load.done && haveBios) {
+    recallDevices(stem(name) + '.memc');
+    call('v32web_expect', null, '/trace/' + name);
+    cardName = null; $('start').hidden = true; canvas.focus();
+  }
+  const bytes = await load.coming;
+  if (turn !== loads) return;                          // another one was opened, or Reload pressed again
+  if (bytes) await open(name, bytes);
+  else {
+    if (haveBios) call('v32web_expect', null, '');
+    cardName = null; $('start').hidden = false;
+    hint('Could not load ' + set.cart + (location.protocol === 'file:' ? '. A page opened from disk cannot read files beside it: put both on a web server, or let tools/v32page.py make the page.' : '.'));
+  }
   again = loadCart;
 }
 
@@ -185,8 +226,9 @@ async function readFiles(list) {                       // any of: cartridge or B
     if (/\.meta$/.test(f.name)) meta = bytes; else if (/\.labels\.txt$/.test(f.name)) labels = bytes;
     else Module.FS.writeFile('/trace/' + f.name, bytes);
   }
-  if (rom) return open(rom.name, new Uint8Array(await rom.arrayBuffer()));
-  if (cardName) placeTraceFiles(cardName);
+  if (!rom) { if (cardName) placeTraceFiles(cardName); return; }
+  loads++; loading(stem(rom.name));
+  try { await open(rom.name, new Uint8Array(await rom.arrayBuffer())); } finally { loading(''); }
 }
 let recording = false;
 function traceChanged() {                              // also when F7 did it
@@ -245,7 +287,7 @@ window.v32emu = {
   async load(name, bytes, extra = {}) {
     for (const f of Module.FS.readdir('/trace')) if (f !== 'out' && f[0] !== '.') Module.FS.unlink('/trace/' + f);
     for (const f in extra) Module.FS.writeFile('/trace/' + f.replace(/.*\//, ''), extra[f]);
-    again = null;
+    again = null; loads++;
     return open(name, bytes);
   },
   debug: {
@@ -266,7 +308,13 @@ window.v32emu = {
 
 for (const [id, c] of [['restart', 'r'], ['panel', 'd'], ['random', 'e']]) click(id, () => command(c));
 click('full', () => { box.querySelector('.screen').requestFullscreen(); canvas.focus(); });
+// Browsers keep a page silent until the visitor has clicked or pressed a key in it (a controller does not count)
 let muted = false;
+const sound = () => { const s = window.Module.SDL3; return s && s.audioContext; };
+const wake = () => { const a = sound(); if (a && a.state !== 'running') a.resume().catch(() => {}); };
+for (const e of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(e, wake, true);
+$('quiet').onclick = () => { wake(); canvas.focus(); };
+setInterval(() => { const a = sound(); $('quiet').hidden = !(a && a.state !== 'running' && $('start').hidden && !muted); $('loading').classList.toggle('held', ready && !!call('v32web_held', 'number')); }, 200);
 click('mute', () => { muted = !muted; call('v32web_mute', null, +muted); $('mute').textContent = muted ? 'Unmute' : 'Mute'; canvas.focus(); });
 for (const b of box.querySelectorAll('[data-b]')) {
   const press = down => e => { e.preventDefault(); call('v32web_button', null, +b.dataset.b, down); };

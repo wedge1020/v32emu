@@ -11,6 +11,9 @@ const wav = (seconds, wave) => {
   for (let i = 0; i < n; i++) { const s = Math.max(-1, Math.min(1, wave(i / 44100))) * 32767; v.setInt16(44 + 4 * i, s, true); v.setInt16(46 + 4 * i, s, true); }
   return new Uint8Array(v.buffer);
 };
+const ball = () => picture(32, 32, g => { g.imageSmoothingEnabled = false; for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const r = Math.hypot(x - 15.5, y - 15.5), l = Math.hypot(x - 11, y - 10);
+    if (r < 15.6) { g.fillStyle = l < 3.5 ? '#fff3c4' : l < 11 ? '#ffd060' : l < 18 ? '#f0923c' : '#b8502c'; g.fillRect(x, y, 1, 1); } } });
+const bounce = () => wav(0.12, t => 0.5 * Math.sign(Math.sin(2 * Math.PI * (520 - 1800 * t) * t)) * (1 - t / 0.12));
 return {
 c: { what: 'C: text and a gamepad', files: async () => ({ 'main.c': `#include "video.h"
 #include "input.h"
@@ -43,6 +46,7 @@ sprite: { what: 'C: a sprite and a sound', files: async () => ({ 'main.c': `#inc
 #include "audio.h"
 #include "input.h"
 #include "time.h"
+#include "ball_regions.h"      // from the texture editor: click ball.png, then Regions
 
 #title "Bounce"
 #texture TEX_BALL    "ball.png"
@@ -81,9 +85,7 @@ void main( void )
 {
     ball b = { 100, 80, 3, 2 };
 
-    select_texture( TEX_BALL );
-    select_region( 0 );
-    define_region_topleft( 0, 0, BALL_SIZE - 1, BALL_SIZE - 1 );
+    define_regions_ball( TEX_BALL );
     select_gamepad( 0 );
 
     while( true )
@@ -95,14 +97,75 @@ void main( void )
 
         clear_screen( color_black );
         select_texture( TEX_BALL );
-        select_region( 0 );
+        select_region( BALL_WHOLE );
         draw_region_at( b.x, b.y );
         end_frame();
     }
 }
-`, 'ball.png': await picture(32, 32, g => { g.imageSmoothingEnabled = false; for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const r = Math.hypot(x - 15.5, y - 15.5), l = Math.hypot(x - 11, y - 10);
-    if (r < 15.6) { g.fillStyle = l < 3.5 ? '#fff3c4' : l < 11 ? '#ffd060' : l < 18 ? '#f0923c' : '#b8502c'; g.fillRect(x, y, 1, 1); } } }),
-  'bounce.wav': wav(0.12, t => 0.5 * Math.sign(Math.sin(2 * Math.PI * (520 - 1800 * t) * t)) * (1 - t / 0.12)) }) },
+`, 'ball.png': await ball(), 'bounce.wav': bounce(), 'ball.regions': 'WHOLE 0 0 31 31 0 0\n', 'ball_regions.h': V32PIXELS.code(V32PIXELS.parse('WHOLE 0 0 31 31 0 0\n'), 'ball', 'c') }) },
+lua: { what: 'Lua: text and a gamepad', files: async () => ({ 'main.lua': `--#title "Hello, Lua"
+
+x = 280
+y = 160
+
+function main()
+    ioports.inp.gamepad = 0
+
+    while true do
+        -- a direction above 0 says how many frames it has been held
+        if ioports.inp.left  > 0 then x = x - 3 end
+        if ioports.inp.right > 0 then x = x + 3 end
+        if ioports.inp.up    > 0 then y = y - 3 end
+        if ioports.inp.down  > 0 then y = y + 3 end
+
+        ioports.gpu.clear(48, 24, 72)
+        print(20, 20, "Move with the arrows")
+        print(x, y, "Hello!")
+        system.wait()
+    end
+end
+` }) },
+luasprite: { what: 'Lua: a sprite and a sound', files: async () => ({ 'main.lua': `--#title "Bounce"
+--#texture ball_texture "ball.png"
+--#sound   bounce_sound "bounce.wav"
+--#include "ball_regions.lua"      -- from the texture editor: click ball.png, then Regions
+
+x, y = 100, 80
+dx, dy = 3, 2
+
+-- moves the ball; true if it has hit an edge of the screen
+function move_ball()
+    local hit = false
+    x = x + dx
+    y = y + dy
+    if x < 0 or x > 640 - 32 then
+        dx = -dx
+        hit = true
+    end
+    if y < 0 or y > 360 - 32 then
+        dy = -dy
+        hit = true
+    end
+    return hit
+end
+
+function main()
+    define_regions_ball(ball_texture)
+    ioports.inp.gamepad = 0
+
+    while true do
+        -- A stops the ball while it is held
+        if ioports.inp.A < 0 and move_ball() then
+            sfx.play(bounce_sound)
+        end
+
+        ioports.gpu.clear("black")
+        ioports.gpu.texture = ball_texture
+        spr(BALL_WHOLE, x, y)
+        system.wait()
+    end
+end
+`, 'ball.png': await ball(), 'bounce.wav': bounce(), 'ball.regions': 'WHOLE 0 0 31 31 0 0\n', 'ball_regions.lua': V32PIXELS.code(V32PIXELS.parse('WHOLE 0 0 31 31 0 0\n'), 'ball', 'lua') }) },
 asm: { what: 'Assembly: text and a gamepad', files: async () => ({ 'main.asm': `; Moves a letter of the BIOS font with the gamepad
 
 %title "Hello, assembly"
