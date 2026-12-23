@@ -3,8 +3,8 @@
 A Vircon32 emulator for the desktop (Linux, macOS, Windows, OpenBSD) and the web browser, on SDL3.
 The console itself is `v32core`, the library in v32sim's `core/`, so it behaves as v32sim does.
 
-**State: phases 1 to 4 of the plan.** It plays cartridges natively and in a browser, with v32io's keyboard and mouse and
-v32dev's storage and serial devices. Missing so far: v32sim's debugger, the IDE, a Windows build. See "Tested" for what was run where.
+**State: phases 1 to 4 and 6 of the plan.** It plays cartridges natively and in a browser, with v32io's keyboard and mouse,
+v32dev's storage and serial devices, and v32sim's debugger. Missing so far: the IDE, a Windows build. See "Tested" for what was run where.
 
 ## Build
 
@@ -35,11 +35,11 @@ Use Emscripten 4.0 or later (tried: 4.0.9). Ubuntu's 3.1.6 is too old for SDL3.
 v32emu [-B BIOS.v32] [-M CARD.memc] [options] [GAME.v32]
 
   --panel               start with the debug panel open
-  --features=LIST       only these of open,restart,panel,random,trace,fullscreen,devices; or -panel,-trace: all but these
+  --features=LIST       only these of open,restart,panel,random,trace,fullscreen,devices,debugger; or -panel,-trace: all but these
   --fixed-rng[=N]       the same random numbers (seed N, default 1) and clock in every run (F6)
   --host-math           float instructions as this computer does them, not the same everywhere
-  --v32kbd[=PORT]       a v32io keyboard on gamepad port PORT (0-3, default 0)
-  --v32mouse[=PORT]     a v32io mouse on port PORT (default 1)
+  --v32kbd[=PORT]       a v32io keyboard on gamepad port PORT (0-3, default 2: gamepad 3)
+  --v32mouse[=PORT]     a v32io mouse on port PORT (default 3: gamepad 4)
   --mouse-counts=N      how far the mouse moves for one step, 1-16 (default 2)
   --v32dev-host=N=SPEC  channel N (0-3) of v32dev in the memory card
   --v32trace[=PREFIX]   record from the start (F7 switches it on and off, F8 sets a marker)
@@ -62,8 +62,9 @@ Controllers take gamepads 1 to 4 in the order found. F2 restarts, F6 to F8 are d
 For programs written with the libraries of the v32io project. The devices are v32sim's (`devices/`), the options have the
 same names, and nothing needs a patched emulator or an adapter.
 
-**Keyboard and mouse.** `Ctrl+Alt+K` puts a `v32kbd` on gamepad 1, 2, 3, 4 and none in turn, `Ctrl+Alt+M` does the same with a
-`v32mouse`; or start with `--v32kbd=3 --v32mouse=2` (ports count from 0: port 3 is gamepad 4, where the v32io demos look).
+**Keyboard and mouse.** `Ctrl+Alt+K` puts a `v32kbd` on gamepad 3, and pressed again on 4, 1, 2 and none in turn; `Ctrl+Alt+M` puts a
+`v32mouse` on gamepad 4, then 1, 2, 3 and none. Or start with `--v32kbd` and `--v32mouse`. Their ports count from 0: the v32io demos
+look at gamepad 4, which is `--v32kbd=3`.
 
 - With a v32kbd every key goes to the program, F2 and Esc included. v32emu's own keys then need Ctrl and Alt, the left ones,
   held (`Ctrl+Alt+F2`, `` Ctrl+Alt+` ``, `Ctrl+Alt+P` ...), or a pause. The keyboard layout is your system's: `ñ`, `é` and dead keys arrive as
@@ -97,7 +98,30 @@ The key left of `1` (`` ` ``) opens it beside the picture. `1` to `4` choose the
    computer: now, average, 95th percentile and peak since the cartridge started. Also how many frames missed their WAIT or
    had draws dropped, and in which frame the peaks were. `R` starts the figures anew
 
-`P` pauses; then `N` runs one frame and `I` one instruction. For breakpoints and everything beyond that there is v32sim.
+`P` pauses; then `N` runs one frame and `I` one instruction.
+
+## Debugger
+**F9** stops the program and opens v32sim's debugger below the picture (in a browser: the **Debugger** button, and a pane with
+buttons). It is v32sim's own code, so its commands, abbreviations and answers are the same: `help`, `break`, `watch`, `step`, `next`,
+`finish`, `until`, `list`, `backtrace`, `locals`, `print`, `x`, `display`, `set`, `asm`, `expect`, `stats`, `save`, `restore`, ... v32sim's
+manual describes them.
+
+| key | |
+|---|---|
+| F9 | stop, or go on (`continue`) |
+| F10, Shift+F10, Ctrl+F10 | `next`, `step`, `finish` |
+| Enter alone | the last step again |
+| up, down; PgUp, PgDn; Esc | earlier commands; scroll; clear the line |
+
+- While it is stopped, what you type is for the debugger; while it runs, for the program. `quit` closes the debugger and the
+  program goes on.
+- F2 restarts the program and keeps breakpoints, so that something at the very start can be caught.
+- Names and lines come from the files v32as, v32cc and v32lua write with `-g` (`NAME.vbin.debug`, `NAME.asm.debug`,
+  `NAME.vbin.vars`...), looked for where v32sim looks: beside the cartridge and in `obj/`. In a browser, open them and the sources
+  together with the cartridge. `set mode = src` steps by source line.
+- `load`, `save` and other commands with files use the emulator's folder; in a browser, one in memory that is gone with the page.
+- With the debugger open the program runs on v32sim's CPU, with the same results but slower: still far faster than the console.
+- Not here: `kbd source`, and v32sim's command-line options.
 
 ## Runs that repeat
 The console's random generator starts at 1 each time. Games differ from run to run because they seed it from the clock, or from
@@ -123,11 +147,14 @@ by `tests/baseline.sh V32SIM_BINARY DIR` from two games.
 - `tests/cpu.sh`: generated programs (opcodes on odd values, CPU errors, code in RAM) against v32sim and the stock ConsoleLogic
 - `tests/gpu.sh`: random drawing, each frame's picture against v32sim's
 - `tests/trace.sh`: V32TRACE files against v32sim's, on small carts of its own and, if given, translated ones
+- `tests/v32io.sh`: the v32io project's test cartridges with the built-in storage and serial devices, its keyboard and mouse vectors
+- `tests/debug.sh`: the debugger's answers against v32sim's; games that change between the two CPUs while they run
+- `tests/page.py`: the web page in Chromium: devices, disks, terminal, debugger (needs playwright)
 - `tests/compare.sh`: two games with scripted input: screenshots, sound, all of RAM, memory card, load per frame
 
 ### Tested (2026-12-23)
 All of the above match exactly on Linux x86-64 (gcc) and in WebAssembly under Node. The version before (same console code, other
-layout) also did on ARM64 (gcc, under qemu). Pages were run in Chromium at 60 fps. The user has played `v32emu.html` with sound.
+layout) also did on ARM64 (gcc, under qemu). The window's keyboard, mouse and debugger were tried under Xvfb. Pages were run in Chromium at 60 fps. The user has played `v32emu.html` with sound.
 Not run yet: macOS, Windows and OpenBSD builds, Firefox, Safari, phones, real controllers.
 
 ## Known limits

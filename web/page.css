@@ -25,3 +25,7 @@
 .v32emu .terminal { border-top: 1px solid var(--line); background: #06090c; font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; }
 .v32emu .terminal pre { font: inherit; margin: 0; padding: 8px 12px; height: 13em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .v32emu .terminal input { font: inherit; width: 100%; color: var(--text); background: none; border: 0; border-top: 1px solid var(--line); padding: 8px 12px; }
+.v32emu .debugger > div { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px 0; }
+.v32emu .debugger button { padding: 3px 10px; font-size: 14px; }
+.v32emu .debugger pre { height: 20em; white-space: pre; }
+.v32emu .terminal input:disabled { opacity: .5; }

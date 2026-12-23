@@ -5,10 +5,10 @@
 #include <stdarg.h>
 #include "v32core.h"
 #include "devices.h"
+#include "v32debug.h"
 
 static FILE *stats;
 
-void status_printf(const char *f, ...) { va_list v; va_start(v, f); vfprintf(stderr, f, v); va_end(v); }
 
 static void write_stats(void)
 {
@@ -65,12 +65,35 @@ static void play(void)
     }
 }
 
+// --debug=FILE: v32sim's debugger from the first instruction on (--debug-from=N: after N frames), with its commands from a file
+static FILE *debug_script;
+static uint32_t debug_from;
+static void show_output(void)
+{
+    size_t n;
+    const char *text = v32dbg_output(&n);
+    fwrite(text, 1, n, stdout);
+}
+static int debug_frame(void)
+{
+    char line[1024];
+    int how = v32dbg_run_frame();
+    show_output();
+    if (how != V32DBG_STOPPED) return how == V32DBG_HALTED ? V32_HALTED : V32_RAN;
+    if (!fgets(line, sizeof line, debug_script)) strcpy(line, "quit");
+    line[strcspn(line, "\n")] = 0;
+    printf("v32sim> %s\n", line);
+    v32dbg_command(line);
+    show_output();
+    return V32_RAN;
+}
+
 static double seconds(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
 
 int main(int argc, char **argv)
 {
     enum { MAX = 256, SHOTS, PATTERN, INPUT, INPUT2, AUDIO, STATS, CLOCK, SEED, DUMP, TIME, RELOAD, PAINT, HOSTMATH, PORT,
-           TRACE, META, LABELS, NORESTART, CONTINUE, FIXEDRNG, DEVICE, V32IO, FRAMEUS, HALTSTATUS };
+           TRACE, META, LABELS, NORESTART, CONTINUE, FIXEDRNG, DEVICE, V32IO, FRAMEUS, HALTSTATUS, DEBUG, DEBUGFROM };
     static const struct option options[] = {
         { "max-frames", 1, 0, MAX }, { "screenshot-at", 1, 0, SHOTS }, { "screenshot-file", 1, 0, PATTERN },
         { "input", 1, 0, INPUT }, { "input2", 1, 0, INPUT2 }, { "audio", 1, 0, AUDIO }, { "frame-stats", 1, 0, STATS },
@@ -79,7 +102,7 @@ int main(int argc, char **argv)
         { "v32trace", 1, 0, TRACE }, { "v32trace-meta", 1, 0, META }, { "v32trace-labels", 1, 0, LABELS },
         { "v32trace-norestart", 0, 0, NORESTART }, { "v32trace-continue", 0, 0, CONTINUE }, { "fixed-rng", 2, 0, FIXEDRNG },
         { "v32kbd", 2, 0, DEVICE }, { "v32mouse", 2, 0, DEVICE }, { "v32dev-host", 1, 0, DEVICE }, { "v32io", 1, 0, V32IO },
-        { "frame-us", 1, 0, FRAMEUS }, { "exit-status", 0, 0, HALTSTATUS }, { 0 } };
+        { "frame-us", 1, 0, FRAMEUS }, { "exit-status", 0, 0, HALTSTATUS }, { "debug", 1, 0, DEBUG }, { "debug-from", 1, 0, DEBUGFROM }, { 0 } };
     const char *bios = NULL, *cart = NULL, *dump = NULL, *stats_file = NULL, *shots = NULL, *trace = NULL, *audio = NULL;
     int time_it = 0, reload = 0, paint = 0, frame_us = 0, status = 0, c, which = 0;
     uint32_t limit = 0;
@@ -115,6 +138,8 @@ int main(int argc, char **argv)
         case V32IO: if (!(script = fopen(optarg, "r"))) { perror(optarg); return 1; } break;
         case FRAMEUS: frame_us = atoi(optarg); break;   // give another program time to answer
         case HALTSTATUS: status = 1; break;
+        case DEBUGFROM: debug_from = (uint32_t)atoi(optarg); break;
+        case DEBUG: if (!(debug_script = fopen(optarg, "r"))) { perror(optarg); return 1; } break;
         default: return 1;
     }
     if (optind < argc) cart = argv[optind];
@@ -124,9 +149,11 @@ int main(int argc, char **argv)
                         "       [--v32trace=PREFIX [--v32trace-meta=FILE] [--v32trace-labels=FILE] [--v32trace-norestart] [--v32trace-continue]]\n"
                         "       [--host-math] [--fixed-clock[=YEAR,DAY,SECONDS]] [--seed=N] [--fixed-rng[=N]] [--reload=N]\n"
                         "       [--v32kbd[=PORT]] [--v32mouse[=PORT]] [--v32io=SCRIPT] [--v32dev-host=N=SPEC] [--frame-us=N]\n"
+                        "       [--debug=COMMANDS [--debug-from=FRAMES]]\n"
                         "       [--exit-status: 0 HLT, 2 frame limit, 3 hardware error] [CART.v32]\n");
         return 1;
     }
+    status_out = stderr;
     devices_start();
     size_t n = 0;
     void *p = read_file(bios, &n);
@@ -151,9 +178,11 @@ int main(int argc, char **argv)
     padscript_init();
     max_frames = limit;                                // v32sim's: on until the last screenshot
     uint32_t sum = 0;
-    int ran = V32_RAN;
+    int ran = V32_RAN, debugging = 0;
     if (script) play();
-    while (!haltflag && (ran = v32_run_frame()) == V32_RAN) {
+    while (!haltflag) {
+        if (debug_script && !debugging && frames_run >= debug_from) { debugging = 1; v32dbg_enter(); }
+        if ((ran = v32dbg_active() ? debug_frame() : v32_run_frame()) != V32_RAN) break;
         if (script) play();
         write_stats();
         if (frame_us) nanosleep(&(struct timespec){ frame_us / 1000000, frame_us % 1000000 * 1000 }, NULL);

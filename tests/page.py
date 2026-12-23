@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""page.py WEB_BUILD ROMS V32IO_PROJECT [PICTURES_DIR]: the web page's devices, in Chromium (needs playwright).
-ROMS is what the v32io project's tests/v32dev/rom/build-roms.sh made."""
+"""page.py WEB_BUILD ROMS V32IO_PROJECT DEBUG_CART_DIR [PICTURES_DIR]: the web page's devices and debugger, in Chromium (needs playwright).
+ROMS is what the v32io project's tests/v32dev/rom/build-roms.sh made; DEBUG_CART_DIR has bench.v32, bench.vbin.debug and the
+sources, as tests/debug.sh makes them from v32sim's tests/src."""
 import functools, http.server, os, shutil, sys, tempfile, threading, time
 from playwright.sync_api import sync_playwright
-web, roms, io = sys.argv[1:4]
-pictures = sys.argv[4] if len(sys.argv) > 4 else None
+web, roms, io, bench = sys.argv[1:5]
+pictures = sys.argv[5] if len(sys.argv) > 5 else None
 W = tempfile.mkdtemp()
 for f in ('embed.js', 'index.html'): shutil.copy(os.path.join(web, f), W)
 for f in ('carts/console_test.v32', 'carts/serial_test.v32', 'demos/storage.v32'): shutil.copy(os.path.join(roms, f), W)
 for f in ('v32kbd.v32', 'v32mouse.v32'): shutil.copy(os.path.join(io, 'lib/v32io/demos/bin', f), W)
+for f in ('bench.v32', 'bench.vbin.debug', 'bench.vbin.sym', 'bench.lua', 'fact.lua'): shutil.copy(os.path.join(bench, f), W)
 card = bytearray(b'V32-MEMC' + bytes(4 * 0x40000)); card[8 + 64 * 4] = 2          # the word that starts console_test
 open(W + '/start.memc', 'wb').write(card)
 open(W + '/notes.txt', 'wb').write(b'Hello from the page!\n' * 200)
@@ -16,6 +18,7 @@ def page_file(name, attributes): open(W + '/' + name, 'w').write('<!DOCTYPE html
 page_file('console.html', 'data-cart="console_test.v32" data-card="start.memc" data-dev-2="serial:host" data-features="status"')
 page_file('disk.html', 'data-cart="storage.v32" data-dev-0="storage:notes.txt,bytes" data-storage="disk"')
 page_file('kbd.html', 'data-cart="v32kbd.v32" data-keyboard="4" data-features="panel"')
+page_file('debug.html', 'data-cart="bench.v32" data-debug="bench.vbin.debug,bench.vbin.sym,bench.lua,fact.lua"')
 page_file('mouse.html', 'data-cart="v32mouse.v32" data-mouse="4"')
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -46,9 +49,9 @@ with sync_playwright() as pw:
     p.on('console', lambda m: m.type in ('error',) and print('  page says:', m.text[:300]))
 
     p.goto(at + 'console.html'); running(p)
-    text = lambda: p.locator('.terminal pre').text_content()
+    text = lambda: p.locator('.terminals pre').text_content()
     check('terminal: the program\'s prompt', until(lambda: 'READY' in text()), text())
-    p.locator('.terminal input').fill('ping'); p.locator('.terminal input').press('Enter')
+    p.locator('.terminals input').fill('ping'); p.locator('.terminals input').press('Enter')
     check('terminal: the program answers', until(lambda: 'echo:ping' in text()), text())
     check('terminal: no Devices button when the page leaves it out', p.locator('[data-id=devices]').count() == 0)
     picture(p, 'terminal')
@@ -88,16 +91,36 @@ with sync_playwright() as pw:
     p.goto(at + 'index.html?cart=v32kbd.v32'); running(p)
     p.locator('[data-id=devices]').click(); p.locator('[data-id=keyboard]').select_option('3')
     p.locator('[data-dev="1"]').select_option('host')
-    check('choice: a terminal appears', p.locator('.terminal').count() == 1)
+    check('choice: a terminal appears', p.locator('.terminals .terminal').count() == 1)
     p.locator('[data-dev="2"]').select_option('new')
     check('choice: a new disk', p.evaluate('Module.FS.stat("/disks/v32kbd-2.img").size') == 16384 * 512)
     p.locator('canvas').click(); p.keyboard.press('Control+Alt+m'); p.wait_for_timeout(4000)
     p.reload(); running(p); p.wait_for_timeout(500)
-    got = [p.evaluate(PORT, 'keyboard'), p.evaluate(PORT, 'mouse'), p.locator('.terminal').count(), p.locator('[data-dev="2"]').evaluate('e => e.selectedOptions[0].textContent')]
+    got = [p.evaluate(PORT, 'keyboard'), p.evaluate(PORT, 'mouse'), p.locator('.terminals .terminal').count(), p.locator('[data-dev="2"]').evaluate('e => e.selectedOptions[0].textContent')]
     check('choice: remembered for the cartridge', got == [3, 0, 1, 'v32kbd-2.img'], got)
     p.goto(at + 'index.html?cart=v32mouse.v32'); running(p); p.wait_for_timeout(500)
-    got = [p.evaluate(PORT, 'keyboard'), p.locator('.terminal').count()]
+    got = [p.evaluate(PORT, 'keyboard'), p.locator('.terminals .terminal').count()]
     check('choice: another cartridge has its own', got == [-1, 0], got)
+
+    p.goto(at + 'debug.html'); running(p); p.wait_for_timeout(1500)
+    log = lambda: p.locator('.debugger pre').text_content()
+    def say(text): p.locator('[data-id=debugline]').fill(text); p.locator('[data-id=debugline]').press('Enter')
+    p.locator('[data-id=debugger]').click()
+    check('debugger: opens, and says that the program has ended', until(lambda: 'the program has ended' in log()), log())
+    say('set mode = src'); say('break fact.lua:3')
+    check('debugger: knows the lines', until(lambda: '(fact.lua:3 in fact)' in log()), log())
+    p.locator('[data-id=restart]').click()
+    check('debugger: the breakpoint stops a restarted program', until(lambda: '[breakpoint] triggered' in log()), log())
+    p.locator('[data-do=x]').click(); p.locator('[data-id=debugline]').press('F10'); say('bt')
+    check('debugger: Next, F10, and the calls', until(lambda: 'return n * m' in log() and '#0  main (bench.lua:11)' in log()), log())
+    picture(p, 'debugger')
+    p.locator('[data-id=leave]').click()
+    check('debugger: Close', until(lambda: p.locator('.debugger').is_hidden(), 5))
+    p.goto(at + 'index.html'); until(lambda: 'drop it' in p.locator('[data-id=hint]').text_content())
+    p.locator('[data-id=file]').set_input_files([os.path.join(bench, f) for f in ('bench.lua', 'bench.v32', 'fact.lua', 'bench.vbin.debug')]); running(p)
+    p.locator('canvas').click(); p.wait_for_timeout(1500); p.keyboard.press('F9')
+    until(lambda: 'v32sim' in log() or '[' in log()); say('list bench.lua:3')
+    check('debugger: files opened together', until(lambda: 'local s = a + b' in log()), log())
     chromium.close()
 shutil.rmtree(W)
 sys.exit(failures != 0)

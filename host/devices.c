@@ -4,8 +4,8 @@
 #include "devices.h"
 
 const char devices_help[] =
-    "  --v32kbd[=PORT]       a v32io keyboard on gamepad port PORT (0-3, default 0): Ctrl+Alt+K\n"
-    "  --v32mouse[=PORT]     a v32io mouse on port PORT (default 1): Ctrl+Alt+M\n"
+    "  --v32kbd[=PORT]       a v32io keyboard on gamepad port PORT (0-3, default 2: gamepad 3): Ctrl+Alt+K\n"
+    "  --v32mouse[=PORT]     a v32io mouse on port PORT (default 3: gamepad 4): Ctrl+Alt+M\n"
     "  --v32dev-host=N=SPEC  channel N (0-3) of v32dev in the memory card: storage:FILE[,bytes][,ro][,sector=N][,create=N],\n"
     "                        serial:stdio, serial:echo, serial:tcp=PORT. Also $V32DEV_SERVER and $V32DEV_CH0 to _CH3\n";
 
@@ -19,8 +19,8 @@ static int port_of(const char *arg, int otherwise)
 
 int devices_option(const char *a)
 {
-    if (!strncmp(a, "--v32kbd", 8)) return (kbd_port = port_of(a + 8, 0)) < 0 ? -1 : 1;
-    if (!strncmp(a, "--v32mouse", 10)) return (mouse_port = port_of(a + 10, 1)) < 0 ? -1 : 1;
+    if (!strncmp(a, "--v32kbd", 8)) return (kbd_port = port_of(a + 8, KEYBOARD_PORT)) < 0 ? -1 : 1;
+    if (!strncmp(a, "--v32mouse", 10)) return (mouse_port = port_of(a + 10, MOUSE_PORT)) < 0 ? -1 : 1;
     if (!strncmp(a, "--v32dev-host=", 14)) { devhost_server_set(TRUE); return devhost_add(a + 14) ? -1 : 1; }
     return 0;
 }

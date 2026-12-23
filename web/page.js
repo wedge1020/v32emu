@@ -9,13 +9,13 @@
 (() => {
 const box = document.querySelector('[data-v32emu]') || document.body.appendChild(document.createElement('div'));
 const set = { ...box.dataset };                        // cart, bios, card, features, fixedRng, hostMath, storage, options, title,
-                                                       // keyboard, mouse, dev-0 to dev-3
+                                                       // keyboard, mouse, dev-0 to dev-3, debug
 if ('options' in set)                                  // the page lets its address choose: ?cart=game.v32&features=-panel
   for (const [k, v] of new URLSearchParams(location.search)) set[k.replace(/-(.)/g, (m, c) => c.toUpperCase())] = v;
 
 // ---- features: "a,b" only these, "-a,-b" all but these. A page with a cartridge of its own does not open others
 // unless it says so ----
-const all = ['open', 'reload', 'restart', 'panel', 'random', 'trace', 'fullscreen', 'sound', 'card', 'devices', 'status', 'pad'];
+const all = ['open', 'reload', 'restart', 'panel', 'random', 'trace', 'fullscreen', 'sound', 'card', 'devices', 'debugger', 'status', 'pad'];
 const list = (set.features || '').split(',').map(s => s.trim()).filter(Boolean);
 const only = list.filter(s => s[0] !== '-');
 const has = f => list.includes('-' + f) ? false : only.length ? only.includes(f) : f === 'open' ? !set.cart : true;
@@ -45,6 +45,7 @@ ${has('pad') ? `<div class="pad" aria-label="On-screen gamepad">
   ${button('card', 'save', 'Save card', 'The memory card, to a file')}
   ${button('card', 'load', 'Load card', 'The memory card, from a file')}
   ${button('devices', 'devices', 'Devices', 'Keyboard, mouse, disks and a terminal for programs that use v32io and v32dev')}
+  ${button('debugger', 'debugger', 'Debugger', "F9: v32sim's debugger. Open NAME.vbin.debug, NAME.asm.debug, NAME.vbin.vars and the sources together with the cartridge for names and lines")}
   ${button('random', 'random', 'Fix random', 'F6: the same random numbers whatever seed the program takes, for tests')}
   ${button('trace', 'trace', 'Record trace', "V32TRACE (F7); F8 sets a marker. Needs the translator's .v32trace.meta and .labels.txt")}
   <span class="status" data-id="status"></span>
@@ -57,9 +58,13 @@ ${has('pad') ? `<div class="pad" aria-label="On-screen gamepad">
       <option value="disk">disk image…</option><option value="bytes">file, a byte per word…</option><option value="new">new disk (8 MB)</option></select>
     <button data-saved="${n}" hidden>Save to a file</button></label>`).join('')}
 </div>
+<div class="terminal debugger" data-id="debugpane" hidden>
+  <div><button data-do="b" data-id="go" title="F9">Continue</button><button data-do="z" title="Shift+F10: into calls">Step</button><button data-do="x" title="F10: over calls">Next</button><button data-do="g" title="Ctrl+F10: to the end of this function">Finish</button><button data-id="leave" title="Go on without the debugger">Close</button></div>
+  <pre role="log" aria-label="Debugger"></pre><input data-id="debugline" aria-label="A debugger command" placeholder="v32sim&gt; a command (help lists them); Enter alone repeats a step" autocomplete="off" autocapitalize="off" spellcheck="false">
+</div>
 <div class="terminals" data-id="terminals"></div>
 <input type="file" data-id="diskfile" hidden>
-<input type="file" data-id="file" accept=".v32,.meta,.txt" multiple hidden>
+<input type="file" data-id="file" multiple hidden>
 <input type="file" data-id="tracefiles" accept=".meta,.txt" multiple hidden>
 <input type="file" data-id="cardfile" accept=".memc" hidden>`;
 const $ = id => box.querySelector(`[data-id="${id}"]`), canvas = box.querySelector('canvas');
@@ -152,7 +157,7 @@ async function open(name, bytes) {
   if (!ready) { waiting = { name, bytes }; return; }
   const kind = signature(bytes);
   if (kind !== 'V32-CART' && kind !== 'V32-BIOS') { $('start').hidden = false; return hint(name + ' is not a Vircon32 ROM.'); }
-  if (kind === 'V32-CART') { placeTraceFiles(name); recallDevices(stem(name) + '.memc'); }
+  if (kind === 'V32-CART') { placeTraceFiles(name); if (set.debug && !again) await pageDebugFiles(); recallDevices(stem(name) + '.memc'); }
   if (!insert(kind === 'V32-CART' ? '/trace/' + name : name, bytes)) { $('start').hidden = false; return hint(call('v32web_error', 'string')); }
   if (kind === 'V32-BIOS') {
     Module.FS.writeFile(keepAt + '/bios.v32', bytes); keep();
@@ -172,12 +177,13 @@ function placeTraceFiles(name) {
   for (const [bytes, end] of [[meta, '.v32trace.meta'], [labels, '.labels.txt']])
     if (bytes) Module.FS.writeFile('/trace/' + stem(name) + end, bytes);
 }
-async function readFiles(list) {                       // any of: cartridge or BIOS, .v32trace.meta, .labels.txt
-  const files = [...list], rom = files.find(f => !/\.(meta|txt)$/.test(f.name));
+async function readFiles(list) {                       // any of: cartridge or BIOS, .v32trace.meta, .labels.txt, what the debugger reads
+  const files = [...list], rom = files.find(f => /\.v32$/i.test(f.name)) || (files.length === 1 && !/\.(meta|txt|debug|vars|sym|asm|c|h|lua)$/i.test(files[0].name) ? files[0] : null);
   if (rom && files.length === 1) meta = labels = null;
   for (const f of files) if (f !== rom) {
     const bytes = new Uint8Array(await f.arrayBuffer());
-    if (/\.meta$/.test(f.name)) meta = bytes; else labels = bytes;
+    if (/\.meta$/.test(f.name)) meta = bytes; else if (/\.labels\.txt$/.test(f.name)) labels = bytes;
+    else Module.FS.writeFile('/trace/' + f.name, bytes);
   }
   if (rom) return open(rom.name, new Uint8Array(await rom.arrayBuffer()));
   if (cardName) placeTraceFiles(cardName);
@@ -240,6 +246,44 @@ for (const b of box.querySelectorAll('[data-b]')) {
   b.onpointerdown = press(1); b.onpointerup = b.onpointercancel = b.onpointerleave = press(0);
 }
 
+// ---- the debugger: v32sim's, whose answers and commands go through this pane ----
+async function pageDebugFiles() {                      // data-debug="game.vbin.debug,game.asm.debug,game.c": beside the page
+  for (const url of set.debug.split(',').map(s => s.trim()).filter(Boolean)) {
+    const bytes = await fetchBytes(url);
+    if (bytes) Module.FS.writeFile('/trace/' + base(url), bytes); else console.warn('could not load ' + url);
+  }
+}
+const pane = $('debugpane'), log = pane.querySelector('pre'), line = $('debugline'), typed = [];
+let debugState = 0, back = -1;
+function tell(text) { log.textContent = (log.textContent + text).slice(-200000); log.scrollTop = log.scrollHeight; }
+function debugChanged() {
+  const text = call('v32web_debug_text', 'string'), now = call('v32web_debug_state', 'number');
+  if (text) tell(text);
+  if (now === debugState) return;
+  const was = debugState; debugState = now;
+  pane.hidden = !now;
+  $('go').textContent = now === 2 ? 'Continue' : 'Stop';
+  line.disabled = now !== 2;
+  if (now === 2) line.focus(); else if (was === 2) canvas.focus();
+}
+const debugKey = c => { call('v32web_command', null, c.charCodeAt(0)); debugChanged(); };
+click('debugger', () => { if (cardName) debugKey('b'); });
+for (const b of pane.querySelectorAll('[data-do]')) b.onclick = () => { if (debugState === 2 && b.dataset.do !== 'b') tell('v32sim> ' + b.textContent.toLowerCase() + '\n'); debugKey(b.dataset.do); };
+function debugLine(text) { tell('v32sim> ' + text + '\n'); call('v32web_debug_line', null, text); debugChanged(); }
+$('leave').onclick = () => { if (debugState === 1) debugKey('b'); setTimeout(() => debugLine('quit'), debugState === 2 ? 0 : 100); };
+line.onkeydown = e => {
+  if (e.isComposing) return;
+  if (e.key === 'Enter') {
+    if (line.value && line.value !== typed[0]) typed.unshift(line.value);
+    back = -1; const text = line.value; line.value = ''; debugLine(text);
+  } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    back = Math.max(-1, Math.min(typed.length - 1, back + (e.key === 'ArrowUp' ? 1 : -1)));
+    line.value = back < 0 ? '' : typed[back]; e.preventDefault();
+  } else if (e.key === 'F9') { e.preventDefault(); debugKey('b'); }
+  else if (e.key === 'F10') { e.preventDefault(); debugLine(e.shiftKey ? 'step' : e.ctrlKey ? 'finish' : 'next'); }
+};
+log.onclick = () => { if (!String(getSelection())) line.focus(); };
+
 // ---- v32io and v32dev: the keyboard and mouse on gamepad ports, and four channels in the memory card, each a disk (a file
 // in /disks, kept in IndexedDB) or a terminal. What was chosen for a cartridge is remembered, unless the page chooses ----
 const spec = ['', '', '', ''], fixed = {}, terminals = [];
@@ -261,7 +305,7 @@ function setChannel(n, to) {                           // what is wrong, or ''
   return wrong;
 }
 async function pageDevices() {                         // the page's own: data-keyboard, data-mouse (gamepads 1 to 4), data-dev-0="SPEC"
-  for (const d of ['keyboard', 'mouse']) if (d in set) { fixed[d] = +set[d] || (d === 'mouse' ? 2 : 1); call('v32web_' + d, null, fixed[d] - 1); }
+  for (const d of ['keyboard', 'mouse']) if (d in set) { fixed[d] = +set[d] || (d === 'mouse' ? 4 : 3); call('v32web_' + d, null, fixed[d] - 1); }
   for (let n = 0; n < 4; n++) {
     let want = set['dev-' + n] || set['dev' + n];
     if (want === undefined || spec[n]) continue;
@@ -357,6 +401,7 @@ function terminal(n, on) {
 let buffer = 0;
 setInterval(() => {
   if (!ready) return;
+  debugChanged();
   terminals.forEach((t, n) => {
     buffer = buffer || Module._malloc(4096);
     if (t.put.length) {

@@ -15,6 +15,8 @@
 #include "v32io.h"
 #include "devhost.h"
 #include "devices.h"
+#include "console.h"
+#include "v32debug.h"
 
 #define FRAME_NS (SDL_NS_PER_SECOND / 60)
 
@@ -31,8 +33,8 @@ static Uint64 notice_until;
 static host_load host;
 
 // What the user may do; a page or --features=LIST can leave things out. The names are the page's too.
-static const char *const feature_name[] = { "open", "restart", "panel", "random", "trace", "fullscreen", "devices" };
-enum { F_OPEN = 1, F_RESTART = 2, F_PANEL = 4, F_RANDOM = 8, F_TRACE = 16, F_FULLSCREEN = 32, F_DEVICES = 64 };
+static const char *const feature_name[] = { "open", "restart", "panel", "random", "trace", "fullscreen", "devices", "debugger" };
+enum { F_OPEN = 1, F_RESTART = 2, F_PANEL = 4, F_RANDOM = 8, F_TRACE = 16, F_FULLSCREEN = 32, F_DEVICES = 64, F_DEBUGGER = 128 };
 static unsigned features = ~0u;
 
 // "a,b": only these. "-a,-b": all but these.
@@ -169,10 +171,13 @@ static void set_devices(int keyboard, int mouse)   // on these gamepad ports; -1
     say(t);
 }
 
-static int next_port(int port, int taken)          // none, gamepad 1, 2, 3, 4, none...
+static int next_port(int port, int first, int taken)   // none, the usual gamepad, the ones after it all round, none...
 {
-    if (++port == taken) port++;
-    return port < PADS ? port : -1;
+    if (port < 0) port = first;
+    else if ((port = (port + 1) % PADS) == first) return -1;
+    if (port != taken) return port;
+    port = (port + 1) % PADS;
+    return port == first ? -1 : port;
 }
 
 static void key_event(const SDL_KeyboardEvent *k)
@@ -271,6 +276,7 @@ static bool restart(void)
     SDL_memset(mouse_held, 0, sizeof mouse_held);
     const char *wrong = devices_power_on(running);
     if (wrong && (cart_name[0] || !told)) told = wrong;
+    v32dbg_restarted();
     if (told) say(told);
     if (running) connect_pads();
     panel_restart();
@@ -337,10 +343,108 @@ static void fix_random(bool yes)
     v32_set_clock(yes ? 2026 : -1, 0, 0);
 }
 
+#ifdef __EMSCRIPTEN__
+#define VIEW_H V32_HEIGHT                          // the page has the console
+#else
+#define VIEW_H (V32_HEIGHT + (v32dbg_active() ? CONSOLE_H : 0))
+#endif
+#define VIEW_W (V32_WIDTH + (panel ? PANEL_W : 0))
 static void size_view(void)
 {
-    SDL_SetRenderLogicalPresentation(renderer, V32_WIDTH + (panel ? PANEL_W : 0), V32_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    SDL_SetRenderLogicalPresentation(renderer, VIEW_W, VIEW_H, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 }
+
+// the panel or the console has come or gone: the picture keeps its size, unless the screen is too small for that
+static void size_window(int w0, int h0)
+{
+    (void)w0; (void)h0;
+#ifndef __EMSCRIPTEN__
+    if (!(SDL_GetWindowFlags(window) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED))) {
+        int w, h;
+        SDL_Rect room;
+        SDL_GetWindowSize(window, &w, &h);
+        float scale = SDL_min((float)w / w0, (float)h / h0);
+        if (SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(window), &room)) scale = SDL_min(scale, SDL_min((float)room.w / VIEW_W, (float)(room.h - 40) / VIEW_H));
+        SDL_SetWindowSize(window, (int)(VIEW_W * scale), (int)(VIEW_H * scale));
+    }
+#endif
+    size_view();
+}
+
+// ---- the debugger: v32sim's own. While it is on, its CPU runs the program, and when it has stopped, what is typed is for it ----
+
+#ifdef __EMSCRIPTEN__
+static char *said;                                 // for the page
+static size_t said_n;
+#endif
+
+static void hear(void)
+{
+    size_t n;
+    const char *t = v32dbg_output(&n);
+    if (!n) return;
+#ifdef __EMSCRIPTEN__
+    char *more = SDL_realloc(said, said_n + n + 1);
+    if (!more) return;
+    said = more;
+    SDL_memcpy(said + said_n, t, n + 1);
+    said_n += n;
+#else
+    console_text(t, n);
+#endif
+}
+
+static void debug_changed(void)                    // stopped, going on or gone: who gets the keyboard
+{
+    static bool stopped, on;
+    bool now = v32dbg_stopped();
+    hear();
+    if (v32dbg_active() != on) {
+        int h = V32_HEIGHT + (on ? CONSOLE_H : 0);
+        on = !on;
+        size_window(VIEW_W, h);
+    }
+    if (now == stopped) return;
+    stopped = now;
+    if (now) let_go();
+    if (now || devices_keyboard_port() >= 0) SDL_StartTextInput(window); else SDL_StopTextInput(window);
+}
+
+static void debug_line(const char *text)
+{
+    if (!v32dbg_stopped()) return;
+#ifndef __EMSCRIPTEN__
+    console_text("v32sim> ", 8);
+    console_text(text, SDL_strlen(text));
+    console_text("\n", 1);
+#endif
+    v32dbg_command(text);
+    debug_changed();
+}
+
+static void debug_key(const char *command)         // F9, F10 and the page's buttons
+{
+    if (!running) return;
+    paused = false;
+    if (!v32dbg_active()) {
+        if (v32dbg_enter()) return;
+        if (command[0] == 'c') v32dbg_run_frame();  // it begins stopped
+    } else if (v32dbg_stopped()) { debug_line(command); return; }
+    else v32dbg_stop();
+    debug_changed();
+}
+
+EMSCRIPTEN_KEEPALIVE int  v32web_debug_state(void) { return !v32dbg_active() ? 0 : v32dbg_stopped() ? 2 : 1; }
+EMSCRIPTEN_KEEPALIVE void v32web_debug_line(const char *text) { debug_line(text); }
+#ifdef __EMSCRIPTEN__
+EMSCRIPTEN_KEEPALIVE const char *v32web_debug_text(void)
+{
+    static char *given_text;
+    SDL_free(given_text);
+    given_text = said; said = NULL; said_n = 0;
+    return given_text ? given_text : "";
+}
+#endif
 
 EMSCRIPTEN_KEEPALIVE void v32web_features(const char *list) { set_features(list); }
 EMSCRIPTEN_KEEPALIVE void v32web_fix_random(int n) { seed = (uint32_t)n; fix_random(true); }
@@ -348,27 +452,30 @@ EMSCRIPTEN_KEEPALIVE void v32web_fix_random(int n) { seed = (uint32_t)n; fix_ran
 EMSCRIPTEN_KEEPALIVE void v32web_command(int c)
 {
     static const char need[][2] = { { 'r', F_RESTART }, { 'p', F_PANEL }, { 'n', F_PANEL }, { 'i', F_PANEL }, { 'd', F_PANEL },
-                                    { 'e', F_RANDOM }, { 't', F_TRACE }, { 'm', F_TRACE }, { 'f', F_FULLSCREEN }, { 'k', F_DEVICES }, { 'u', F_DEVICES } };
+                                    { 'e', F_RANDOM }, { 't', F_TRACE }, { 'm', F_TRACE }, { 'f', F_FULLSCREEN }, { 'k', F_DEVICES }, { 'u', F_DEVICES },
+                                    { 'b', F_DEBUGGER }, { 'x', F_DEBUGGER }, { 'z', F_DEBUGGER }, { 'g', F_DEBUGGER } };
     for (unsigned i = 0; i < SDL_arraysize(need); i++) if (need[i][0] == c && !(features & need[i][1])) return;
+    if (v32dbg_active()) {                         // the panel's keys, in its words
+        if (c == 'p') { v32dbg_stop(); return; }
+        if (c == 'n' || c == 'i') { debug_line(c == 'n' ? "run 1" : "step"); return; }
+    }
     switch (c) {
     case 'r': restart(); break;
+    case 'b': debug_key("continue"); break;
+    case 'x': debug_key("next"); break;
+    case 'z': debug_key("step"); break;
+    case 'g': debug_key("finish"); break;
     case 'p': paused = !paused; if (paused) let_go(); break;
-    case 'k': set_devices(next_port(devices_keyboard_port(), devices_mouse_port()), devices_mouse_port()); break;
-    case 'u': set_devices(devices_keyboard_port(), next_port(devices_mouse_port(), devices_keyboard_port())); break;
+    case 'k': set_devices(next_port(devices_keyboard_port(), KEYBOARD_PORT, devices_mouse_port()), devices_mouse_port()); break;
+    case 'u': set_devices(devices_keyboard_port(), next_port(devices_mouse_port(), MOUSE_PORT, devices_keyboard_port())); break;
     case 'n': if (paused) { input(); v32_run_frame(); panel_frame(0); } break;
     case 'i': if (paused) v32_step(1); break;
     case 's': smooth = !smooth; break;
-    case 'd':
+    case 'd': {
+        int w = VIEW_W;
         panel = !panel;
-#ifndef __EMSCRIPTEN__
-        if (!(SDL_GetWindowFlags(window) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED))) {
-            int w, h;
-            SDL_GetWindowSize(window, &w, &h);
-            SDL_SetWindowSize(window, h * (V32_WIDTH + (panel ? PANEL_W : 0)) / V32_HEIGHT, h);
-        }
-#endif
-        size_view();
-        break;
+        size_window(w, VIEW_H);
+        break; }
     case 'e':
         fix_random(!fixed_random);
         say(fixed_random ? "Random numbers fixed. F2 restarts with the clock fixed too" : "Random numbers as the program seeds them");
@@ -404,7 +511,7 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
             SDL_Log("v32emu " VERSION "\nusage: v32emu [-B BIOS.v32] [-M CARD.memc] [options] [CART.v32]\n"
                     "The BIOS is also looked for in $V32BIOS and as StandardBios.v32 beside the program.\n"
                     "  --panel               start with the debug panel open\n"
-                    "  --features=LIST       only these of open,restart,panel,random,trace,fullscreen,devices; or -panel,-trace: all but these\n"
+                    "  --features=LIST       only these of open,restart,panel,random,trace,fullscreen,devices,debugger; or -panel,-trace: all but these\n"
                     "  --fixed-rng[=N]       the same random numbers (seed N, default 1) and clock in every run (F6)\n"
                     "  --host-math           float instructions as this computer does them, not the same everywhere\n%s"
                     "  --mouse-counts=N      how far the mouse moves for one step, 1-16 (default 2)\n%s", devices_help, trace_help);
@@ -472,14 +579,30 @@ SDL_AppResult SDL_AppEvent(void *state, SDL_Event *e)
     case SDL_EVENT_WINDOW_FOCUS_LOST: let_go(); break;
     case SDL_EVENT_KEY_UP: key_event(&e->key); break;
     case SDL_EVENT_TEXT_INPUT:
-        if (devices_keyboard_port() >= 0 && running && !paused) v32io_live_text(e->text.text);
+        if (v32dbg_stopped()) {
+#ifndef __EMSCRIPTEN__
+            if (e->text.text[0] != '`') console_type(e->text.text);
+#endif
+        } else if (devices_keyboard_port() >= 0 && running && !paused) v32io_live_text(e->text.text);
         break;
     case SDL_EVENT_KEY_DOWN: {
         SDL_Keycode k = e->key.key;
         // With a v32kbd every key is the program's, but with Ctrl and Alt (the left ones) held those below are v32emu's.
         // While it is paused they are v32emu's anyway
         bool chord = (e->key.mod & SDL_KMOD_LCTRL) && (e->key.mod & SDL_KMOD_LALT);
-        bool typing = devices_keyboard_port() >= 0 && running && !paused;
+        bool stopped = v32dbg_stopped(), typing = devices_keyboard_port() >= 0 && running && !paused && !stopped;
+        if (stopped || chord || !typing) {
+            const char *c = k == SDLK_F9 ? "b" : k == SDLK_F10 ? e->key.mod & SDL_KMOD_SHIFT ? "z" : e->key.mod & SDL_KMOD_CTRL && !chord ? "g" : "x" : NULL;
+            if (c && !(e->key.repeat && *c == 'b')) { v32web_command(*c); break; }
+        }
+#ifndef __EMSCRIPTEN__
+        if (stopped && !chord && !(k >= SDLK_F1 && k <= SDLK_F12)) {
+            if (k == SDLK_GRAVE) { if (!e->key.repeat) v32web_command('d'); break; }     // no command has one
+            const char *text = console_key(k);
+            if (text) debug_line(text);
+            break;
+        }
+#endif
         if (chord && SDL_GetWindowRelativeMouseMode(window)) let_go();
         if (!typing || chord) {
             int us = v32io_live_code(e->key.scancode), c = 0;
@@ -514,7 +637,11 @@ static bool emulate(void)
         due += FRAME_NS;
         input();
         Uint64 t = SDL_GetTicksNS();
-        v32_run_frame();
+        if (v32dbg_active()) {
+            int how = v32dbg_run_frame();
+            debug_changed();
+            if (how == V32DBG_STOPPED) { due = 0; break; }
+        } else v32_run_frame();
         if (n == 0) v32_framebuffer();                         // the painting is part of the cost
         double ms = (double)(SDL_GetTicksNS() - t) / SDL_NS_PER_MS;
         host.ms += (ms - host.ms) / 16;
@@ -549,7 +676,10 @@ SDL_AppResult SDL_AppIterate(void *state)
     SDL_RenderClear(renderer);
     SDL_FRect game = { 0, 0, V32_WIDTH, V32_HEIGHT };
     SDL_RenderTexture(renderer, screen, NULL, &game);
-    if (panel) panel_draw(renderer, paused, host);
+    if (panel) panel_draw(renderer, paused || v32dbg_stopped(), host);
+#ifndef __EMSCRIPTEN__
+    if (v32dbg_active()) console_draw(renderer, VIEW_W);
+#endif
     if (trace_recording()) {
         SDL_SetRenderDrawColor(renderer, 255, 64, 64, 255);
         SDL_RenderDebugText(renderer, V32_WIDTH - 28, 4, "REC");
