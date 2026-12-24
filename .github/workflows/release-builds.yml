@@ -43,7 +43,7 @@ jobs:
       version: ${{ steps.parse.outputs.version }}
       zip-suffix: ${{ steps.parse.outputs.zip-suffix }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Parse and Check
         id: parse
         shell: bash
@@ -69,7 +69,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Fetch the Tools and v32ref
         run: |
           sh tools/fetch.sh -b "${{ inputs.tools_branch }}" | tee sources.txt
@@ -193,7 +193,7 @@ jobs:
             optional: true
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Setup MSYS2 (Windows)
         if: matrix.os == 'windows'
         uses: msys2/setup-msys2@v2
@@ -305,7 +305,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           sparse-checkout: .github
       - uses: actions/download-artifact@v4
