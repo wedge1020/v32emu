@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>canvas and sound</title>
+<canvas id="screen" width="640" height="360" style="width: 100%; max-width: 960px; image-rendering: pixelated"></canvas>
+<p><button id="beep">Beep</button> <span id="state"></span></p>
+<script>
+const canvas = document.getElementById('screen');
+const g = canvas.getContext('2d');                   // or 'webgl2': one kind per canvas, for good
+const pixels = g.createImageData(640, 360);          // RGBA bytes, a framebuffer in your own memory
+
+let t = 0;
+function frame() {
+  const p = pixels.data;
+  for (let y = 0, i = 0; y < 360; y++)
+    for (let x = 0; x < 640; x++, i += 4) {
+      p[i] = (x + t) & 255; p[i + 1] = y & 255; p[i + 2] = 96; p[i + 3] = 255;
+    }
+  g.putImageData(pixels, 0, 0);
+  t++;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+const audio = new AudioContext();                    // made before any click: it starts "suspended"
+const show = () => { document.getElementById('state').textContent = 'audio: ' + audio.state; };
+audio.onstatechange = show;
+show();
+document.getElementById('beep').onclick = async () => {
+  await audio.resume();                              // allowed: we are inside a user's click
+  const tone = audio.createOscillator(), volume = audio.createGain();
+  tone.frequency.value = 440;
+  volume.gain.value = 0.1;
+  tone.connect(volume).connect(audio.destination);
+  tone.start();
+  tone.stop(audio.currentTime + 0.2);
+};
+</script>

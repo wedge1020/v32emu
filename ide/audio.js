@@ -6,18 +6,32 @@
 //   audio.midi(bytes, name, { grid = 16, channels = 8 })     -> { text } or { error }
 //   V32AUDIO.wav(samples)        -> a 16-bit stereo WAV file at 44100 Hz
 const V32AUDIO = (() => {
+// lang.js when it is there (not in the pages of some tests); in Node, build.js brings it
+const tr = (s, ...v) => typeof V32LANG !== 'undefined' ? V32LANG.tr(s, ...v) : s.replace(/\{(\d)\}/g, (m, n) => n in v ? v[n] : m);
+// what audio.c says is wrong, in English, to what is shown. '' (not a kind known here) stays ''
+function said(t) {
+  let m;
+  if (t === 'a damaged WAV or AIFF file, or a kind that is not known here') return tr('a damaged WAV or AIFF file, or a kind that is not known here');
+  if (m = /^a WAV file with compression (0x[0-9A-F]+), which/.exec(t)) return tr('a WAV file with compression {0}, which is not known here: save it as PCM', m[1]);
+  if (t === 'a damaged FLAC file') return tr('a damaged FLAC file');
+  if (m = /^the sound is too long, or its sample rate \((-?\d+)\)/.exec(t)) return tr('the sound is too long, or its sample rate ({0}) makes no sense', m[1]);
+  if (t === 'there is no sound in this file') return tr('there is no sound in this file');
+  if (m = /^no song or effect called (.*)$/s.exec(t)) return tr('no song or effect called {0}', m[1]);
+  if (t === 'out of memory') return tr('out of memory');
+  return t;
+}
 async function make(module) {
   const M = await module();
   const with_ = (list, f) => {                           // bytes and strings, in the module's memory for one call
-    const held = list.map(x => { const b = typeof x === 'string' ? new TextEncoder().encode(x + '\0') : x, p = M._malloc(b.length || 1); if (!p) throw new Error('not enough memory for this sound'); M.HEAPU8.set(b, p); return p; });
+    const held = list.map(x => { const b = typeof x === 'string' ? new TextEncoder().encode(x + '\0') : x, p = M._malloc(b.length || 1); if (!p) throw new Error(tr('not enough memory for this sound')); M.HEAPU8.set(b, p); return p; });
     try { return f(...held); } finally { held.forEach(p => M._free(p)); }
   };
   const text = () => M.UTF8ToString(M._audio_text()), taken = n => { const p = M._audio_samples(); return new Int16Array(M.HEAPU8.slice(p, p + 4 * n).buffer); };
-  const wrong = () => { const t = text(), m = /^.*?:(\d+): (.*)$/s.exec(t); return { line: m ? +m[1] : 0, text: m ? m[2] : t }; };
+  const wrong = () => { const t = text(), m = /^.*?:(\d+): (.*)$/s.exec(t); return { line: m ? +m[1] : 0, text: m ? m[2] : said(t) }; };
   return {
     decode(bytes) {
       const n = with_([bytes], p => M._audio_decode(p, bytes.length));
-      return n < 0 ? { error: text() } : { samples: taken(n), rate: 44100, kind: M.UTF8ToString(M._audio_kind()), from: { rate: M._audio_rate(), channels: M._audio_channels() } };
+      return n < 0 ? { error: said(text()) } : { samples: taken(n), rate: 44100, kind: M.UTF8ToString(M._audio_kind()), from: { rate: M._audio_rate(), channels: M._audio_channels() } };
     },
     check(source) { return with_([source, 'tone'], (s, n) => M._tone_check(s, n)) ? { ...JSON.parse(text()), error: null } : { error: wrong() }; },
     render(source, song, { loops = 1, channels = 255 } = {}) {

@@ -2,6 +2,7 @@
 // the debugger. SDL's built-in 8 x 8 font: 41 columns by 35 rows.
 #include "panel.h"
 #include "v32core.h"
+#include "lang.h"
 
 enum { REGISTERS, MEMORY, PORTS, LOAD, PAGES };
 static int      page;
@@ -65,7 +66,11 @@ static double percentile95(const figure *f)
 
 static void color(uint32_t rgb) { SDL_SetRenderDrawColor(ren, rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255); }
 static void at(int x, int y, uint32_t rgb, const char *text) { color(rgb); SDL_RenderDebugText(ren, V32_WIDTH + 4 + x * 8, 5 + y * ROW, text); }
-#define SAY(rgb, ...) do { char t_[64]; SDL_snprintf(t_, sizeof t_, __VA_ARGS__); t_[41] = 0; at(0, row++, rgb, t_); } while (0)
+static void cut(char *s)                 // after 41 letters: UTF-8, so not always 41 bytes
+{
+    for (int n = 0; *s; s++) if ((*s & 0xC0) != 0x80 && n++ == 41) { *s = 0; return; }
+}
+#define SAY(rgb, ...) do { char t_[128]; SDL_snprintf(t_, sizeof t_, __VA_ARGS__); cut(t_); at(0, row++, rgb, t_); } while (0)
 
 #define TEXT 0xD0D8E0
 #define DIM  0x7A8794
@@ -93,7 +98,7 @@ static void registers(void)
         SAY(changed[i] ? HOT : TEXT, "%-3s %08X %11d  %s", name[i], (unsigned)r.r[i], (int)r.r[i], t);
     }
     row++;
-    SAY(TEXT, "IP  %08X   cycle %d", (unsigned)r.pc, r.cycle);
+    SAY(TEXT, T("IP  %08X   cycle %d"), (unsigned)r.pc, r.cycle);
     row++;
     uint32_t pc = r.pc;
     for (int i = 0; row < ROWS; i++) {
@@ -107,7 +112,7 @@ static void registers(void)
 #define LINES 31                         // of memory, 3 words each
 static void memory(void)
 {
-    SAY(DIM, "PgUp PgDn scroll  Home next region");
+    SAY(DIM, "%s", T("PgUp PgDn scroll  Home next region"));
     row++;
     for (int i = 0; i < LINES; i++) {
         uint32_t a = address + (uint32_t)i * 3, w;
@@ -121,7 +126,7 @@ static void memory(void)
 
 static void ports(void)
 {
-    SAY(DIM, "PgUp PgDn scroll");
+    SAY(DIM, "%s", T("PgUp PgDn scroll"));
     row++;
     int line = 0;
     for (int c = 0; c < 7; c++) {
@@ -151,7 +156,8 @@ static void meter(const char *name, double percent, uint32_t rgb, const uint8_t 
 
 static void line(const char *name, double now, const figure *f, double unit, int digits, uint32_t rgb)
 {
-    SAY(rgb, "%-9s%8.*f%8.*f%8.*f%8.*f", name, digits, now / unit, digits, measured ? f->sum / measured / unit : 0,
+    int pad = 9 - (int)SDL_utf8strlen(name);           // %-9s would count bytes
+    SAY(rgb, "%s%*s%8.*f%8.*f%8.*f%8.*f", name, pad > 0 ? pad : 0, "", digits, now / unit, digits, measured ? f->sum / measured / unit : 0,
         digits, percentile95(f) / unit, digits, f->peak / unit);
 }
 
@@ -162,22 +168,22 @@ static void load(host_load host)
     double cpu = V32_MAXCYC / 100.0, gpu = V32_MAXPIX / 100.0;
     meter("CPU", s.cycles / cpu, CPU, cpu_past);
     meter("GPU", s.pixels / gpu, GPU, gpu_past);
-    SAY(DIM, "              now     avg     p95    peak");
+    SAY(DIM, "%s", T("              now     avg     p95    peak"));
     line("CPU %", s.cycles, &fig[CYCLES], cpu, 1, CPU);
-    line("cycles", s.cycles, &fig[CYCLES], 1, 0, TEXT);
+    line(T("cycles"), s.cycles, &fig[CYCLES], 1, 0, TEXT);
     line("GPU %", s.pixels, &fig[PIXELS], gpu, 1, GPU);
-    line("pixels", s.pixels, &fig[PIXELS], 1, 0, TEXT);
-    line("draws", s.draws, &fig[DRAWS], 1, 0, TEXT);
-    line("sounds", s.sounds, &fig[SOUNDS], 1, 0, TEXT);
-    line("host ms", host.ms, &fig[COST], 1, 2, fig[COST].peak > 16.6 ? HOT : TEXT);
+    line(T("pixels"), s.pixels, &fig[PIXELS], 1, 0, TEXT);
+    line(T("draws"), s.draws, &fig[DRAWS], 1, 0, TEXT);
+    line(T("sounds"), s.sounds, &fig[SOUNDS], 1, 0, TEXT);
+    line(T("host ms"), host.ms, &fig[COST], 1, 2, fig[COST].peak > 16.6 ? HOT : TEXT);
     row++;
-    SAY(TEXT, "frames measured %10u  (R: anew)", (unsigned)measured);
-    SAY(late ? HOT : TEXT, "missed WAIT     %10u  %5.1f%%", (unsigned)late, measured ? 100.0 * late / measured : 0);
-    SAY(dropping ? HOT : TEXT, "dropped draws   %10u  %5.1f%%", (unsigned)dropping, measured ? 100.0 * dropping / measured : 0);
-    SAY(TEXT, "CPU peak in frame %8u", (unsigned)fig[CYCLES].peak_frame);
-    SAY(TEXT, "GPU peak in frame %8u", (unsigned)fig[PIXELS].peak_frame);
-    SAY(TEXT, "frame %u at %.1f fps", (unsigned)s.frame, host.fps);
-    SAY(DIM, "clears %d  texture changes %d", s.clears, s.textures);
+    SAY(TEXT, T("frames measured %10u  (R: anew)"), (unsigned)measured);
+    SAY(late ? HOT : TEXT, T("missed WAIT     %10u  %5.1f%%"), (unsigned)late, measured ? 100.0 * late / measured : 0);
+    SAY(dropping ? HOT : TEXT, T("dropped draws   %10u  %5.1f%%"), (unsigned)dropping, measured ? 100.0 * dropping / measured : 0);
+    SAY(TEXT, T("CPU peak in frame %8u"), (unsigned)fig[CYCLES].peak_frame);
+    SAY(TEXT, T("GPU peak in frame %8u"), (unsigned)fig[PIXELS].peak_frame);
+    SAY(TEXT, T("frame %u at %.1f fps"), (unsigned)s.frame, host.fps);
+    SAY(DIM, T("clears %d  texture changes %d"), s.clears, s.textures);
 }
 
 void panel_draw(SDL_Renderer *renderer, bool paused, host_load host)
@@ -186,11 +192,11 @@ void panel_draw(SDL_Renderer *renderer, bool paused, host_load host)
     row = 0;
     SDL_FRect box = { V32_WIDTH, 0, PANEL_W, V32_HEIGHT };
     color(0x10161C); SDL_RenderFillRect(ren, &box);
-    static const char *title[PAGES] = { "1 CPU", "2 Memory", "3 Ports", "4 Load" };
-    static const int column[PAGES] = { 0, 7, 17, 26 };
+    const char *title[PAGES] = { "1 CPU", T("2 Memory"), T("3 Ports"), T("4 Load") };
+    static const int column[PAGES] = { 0, 7, 17, 27 };
     for (int i = 0; i < PAGES; i++) at(column[i], 0, i == page ? HOT : DIM, title[i]);
     row = 1;
-    SAY(paused ? HOT : DIM, paused ? "paused: P go on, N frame, I instruction" : "P pause");
+    SAY(paused ? HOT : DIM, "%s", paused ? T("paused: P go on, N frame, I instruction") : T("P pause"));
     row++;
     switch (page) {
     case REGISTERS: registers(); break;

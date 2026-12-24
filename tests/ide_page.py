@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ide_page.py WEB_BUILD [PICTURES_DIR [SOUNDS_DIR]]: the IDE in Chromium (needs playwright): writing, errors, running, breakpoints, projects."""
-import functools, http.server, os, sys, threading, time, zipfile
+import functools, http.server, json, os, sys, threading, time, zipfile
 from playwright.sync_api import sync_playwright
 web = sys.argv[1]; pictures = sys.argv[2] if len(sys.argv) > 2 else None
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -19,6 +19,7 @@ def until(f, seconds=20):
         if f(): return True
         time.sleep(.1)
     return False
+def wait(page, test): return until(lambda: page.evaluate(test), 30)
 def picture(p, name):
     if pictures: p.screenshot(path=os.path.join(pictures, name + '.png'))
 with sync_playwright() as pw:
@@ -82,7 +83,7 @@ with sync_playwright() as pw:
     by('run').click(); check('... and breakpoints stop it', until(lambda: stopped() and stopped()['file'].endswith('main.cs') and stopped()['line'] == n), stopped())
     # music and sounds in editors of their own; what is written there is what is built
     p.locator('[data-file="tunes.tone"]').click(); check('.tone opens in the music editor', until(lambda: p.locator('[data-studio=tone]').is_visible())); p.wait_for_timeout(1200); picture(p, 'ide-tone')
-    p.locator('[data-file="bounce.wav"]').click(); check('.wav opens in the sound editor', until(lambda: p.locator('[data-studio=wave]').is_visible() and p.evaluate('window.v32ide.studio("wave").samples().length') == 2 * 5292), p.evaluate('window.v32ide.studio("wave").samples().length')); p.wait_for_timeout(300); picture(p, 'ide-wave')
+    p.locator('[data-file="bounce.wav"]').click(); check('.wav opens in the sound editor', until(lambda: p.locator('[data-studio=wave]').is_visible() and p.evaluate('window.v32ide.studio("wave").samples()?.length ?? 0') == 2 * 5292), p.evaluate('window.v32ide.studio("wave").samples()?.length ?? 0')); p.wait_for_timeout(300); picture(p, 'ide-wave')
     if len(sys.argv) > 3:                               # tests/sounds.sh's files: every kind builds, or says why not
         def with_sound(f):
             by('pick').set_input_files(os.path.join(sys.argv[3], f)); until(lambda: by('file').text_content() == f); p.wait_for_timeout(200)
@@ -90,7 +91,7 @@ with sync_playwright() as pw:
             return result() + ' ' + by('messages').text_content()
         for f in ('ima_22k.wav', 'f64.wav', 't.aiff', 'ima_wrongfact.wav', 't.opus', 't.m4a', 't.wma'): got = with_sound(f); check('a sound file: ' + f, got.startswith('Built'), got)
         got = with_sound('bad-lfs.wav'); check('a sound file that is none', 'Git LFS' in got, got)
-        p.locator('[data-file="t.wma"]').click(); check('... and WMA opens in the sound editor', until(lambda: p.evaluate('window.v32ide.studio("wave").samples().length') > 80000), p.evaluate('window.v32ide.studio("wave").samples().length'))
+        p.locator('[data-file="t.wma"]').click(); check('... and WMA opens in the sound editor', until(lambda: p.evaluate('window.v32ide.studio("wave").samples()?.length ?? 0') > 80000), p.evaluate('window.v32ide.studio("wave").samples()?.length ?? 0'))
     for kind, title, file, line, wrong in (('cxx', 'C++', 'main.cpp', '        x += dx;', '        x += ddx;'), ('bas', 'BASIC', 'main.bas', '        y = y + dy', '        y = y + + * dy')):
         new(kind, kind); by('run').click(); check(title + ' runs, with a sprite and a sound', until(lambda: result() == 'Built' and frames() > 30), result() + by('log').text_content())
         p.wait_for_timeout(800); picture(p, 'ide-' + kind); good = p.evaluate('window.v32ide.editor.text()'); n = good.split('\n').index(line) + 1; write(good.replace(line, wrong)); by('build').click()
@@ -149,6 +150,12 @@ with sync_playwright() as pw:
     check('files of the project\'s own kinds are there, cartridges are not', p.evaluate('Object.keys(window.v32ide.files()).sort().join()') == 'main.c,one.lev', p.evaluate('Object.keys(window.v32ide.files()).join()'))
     write('embedded int[1] level = "one.lev";\nvoid main( void ) { int x = level[ 0 ]; }\n'); by('options').click(); p.locator('dialog [name=stock]').check(); p.locator('dialog button[value=yes]').click(); p.wait_for_timeout(200); by('build').click()
     check('... and can be embedded', until(lambda: result().startswith('Built')), result() + by('log').text_content()); p.locator('[data-file="one.lev"]').click(); check('... and read, if they are text', until(lambda: p.evaluate('window.v32ide.editor.text()') == '###\n'))
+    # the other languages: chosen in the menu, by the page, and by the browser
+    q = context.new_page(); q.goto(at + 'ide.html'); q.wait_for_function('!!window.v32ide'); q.locator('header [data-id=language]').select_option('es'); q.wait_for_function("document.querySelector('[data-id=run]')?.textContent === 'Ejecutar' && !!window.v32ide")
+    check('Spanish, from the menu', q.locator('[data-id=build]').text_content() == 'Compilar'); q.locator('[data-id=run]').click(); check('... it builds, and says so', wait(q, "/^Compilado/.test(document.querySelector('[data-id=result]').textContent)"), q.locator('[data-id=result]').text_content()); q.wait_for_timeout(700); picture(q, 'ide-es')
+    q.locator('header [data-id=language]').select_option('en'); q.wait_for_function("document.querySelector('[data-id=run]')?.textContent === 'Run' && !!window.v32ide"); q.close()
+    with open(os.path.join(web, 'ide-fr.html'), 'w') as o: o.write('<!DOCTYPE html><body style="margin:0"><div data-v32ide data-lang="fr" data-storage="fr"></div><script src="ide.js"></script>')
+    q = context.new_page(); q.goto(at + 'ide-fr.html'); q.wait_for_function('!!window.v32ide'); q.wait_for_function('!!window.v32emu'); check('French, from data-lang: without a menu, the emulator too', not q.locator('header [data-id=language]').is_visible() and wait(q, "document.querySelector('.machine [data-id=mute]')?.textContent === " + json.dumps(json.load(open(os.path.join(web, '../../lang/page.fr.json')))['Mute']))); q.wait_for_timeout(500); picture(q, 'ide-fr'); q.close(); os.remove(os.path.join(web, 'ide-fr.html'))
     # a page for an assignment
     with open(os.path.join(web, 'ide-test.html'), 'w') as o: o.write('<!DOCTYPE html><body style="margin:0"><div data-v32ide data-project="lab1" data-files="ide-test.c" data-storage="ide-test"></div><script src="ide.js"></script>')
     with open(os.path.join(web, 'ide-test.c'), 'w') as o: o.write('void main( void )\n{\n    // your work here\n}\n')

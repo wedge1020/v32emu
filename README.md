@@ -1,3 +1,5 @@
+**English** | [Español](README.es.md) | [Français](README.fr.md)
+
 # v32emu
 
 A Vircon32 emulator for the desktop (Linux, macOS, Windows, OpenBSD) and the web browser, on SDL3.
@@ -5,7 +7,9 @@ The console itself is `v32core`, the library in v32sim's `core/`, so it behaves 
 
 **State: phases 1 to 4 and 6 of the plan.** It plays cartridges natively and in a browser, with v32io's keyboard and mouse,
 v32dev's storage and serial devices, and v32sim's debugger. An **IDE** runs in the browser, for C, C++, C#, BASIC, Lua and assembly, with editors for textures, music and sounds:
-[docs/IDE.md](docs/IDE.md). Missing so far: the IDE in the desktop program, a Windows build. See "Tested" for what was run where.
+[docs/IDE.md](docs/IDE.md). The program and the pages speak English, Spanish and French. Missing so far: the IDE in the desktop program, a Windows build. See "Tested" for what was run where.
+
+**[The tutorial](tutorial/README.md)** explains all of it from the ground up: building, hosting it for a class, how the web part and the IDE work inside, and how to add a language to it.
 
 ## Build
 
@@ -32,7 +36,7 @@ web server. **Pages for one cartridge, pages with fewer controls, one emulator f
 make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC     # with the same options: ide.html, ide.js, v32ide.html (all in one file)
 ```
 
-Use Emscripten 4.0 or later (tried: 4.0.9). Ubuntu's 3.1.6 is too old for SDL3.
+Use Emscripten 4.0 or later (tried: 4.0.9). Ubuntu's 3.1.6 is too old for SDL3 and for `make ide`.
 
 ## Use
 
@@ -40,6 +44,7 @@ Use Emscripten 4.0 or later (tried: 4.0.9). Ubuntu's 3.1.6 is too old for SDL3.
 v32emu [-B BIOS.v32] [-M CARD.memc] [options] [GAME.v32]
 
   --panel               start with the debug panel open
+  --lang=en|es|fr       the language of the program (default: $V32EMU_LANG, else the system's)
   --features=LIST       only these of open,restart,panel,random,trace,fullscreen,devices,debugger; or -panel,-trace: all but these
   --fixed-rng[=N]       the same random numbers (seed N, default 1) and clock in every run (F6)
   --host-math           float instructions as this computer does them, not the same everywhere
@@ -160,6 +165,9 @@ by `tests/baseline.sh V32SIM_BINARY DIR` from two games.
 - `tests/ide_cs.js`: the same for v32cs
 - `tests/ide_cxx.js`: v32c++'s demos and tests, V32BASIC's samples and tests, likewise
 - `tests/ide_paths.js`: which picture or sound a build file converts into which `.vtex` or `.vsnd`
+- `tests/cards_page.py`: two tabs of one folder keep each other's memory cards
+- `tests/ide_firefox.py`: the IDE in Firefox (needs geckodriver)
+- `make langcheck`: every text has its Spanish and French, and so has every document
 - `tests/audio.js`, `tests/sounds.sh`: every kind of sound file the IDE reads, and `.tone` songs against `v32tone`
 - `tests/pixels_page.py`, `tests/tone_page.py`, `tests/wave_page.py`: the texture, music and sound editors in Chromium
 - `tests/ide_page.py`: the IDE in Chromium: writing, errors, breakpoints, projects, folders
@@ -171,7 +179,7 @@ layout) also did on ARM64 (gcc, under qemu). The window's keyboard, mouse and de
 The IDE was run in Chromium and in Firefox 162. Not run yet: macOS, Windows and OpenBSD builds, Safari, phones, real controllers.
 
 ## Known limits
-- The page has not been translated, nor has this file.
+- Messages of the compilers and of the debugger (v32sim's) are in English in every language; so are `CHANGES.md` and the help of `v32page.py`.
 
 BSD 3-clause license. The console library brings math functions of Arm and Sun (`v32sim/core/math/README.md`). StubBios, built into the
 pages, has the texture and sound of Vircon32's StandardBios (Copyright 2021-2024 Carra, BSD 3-clause). `embed.js` begins with these notices.

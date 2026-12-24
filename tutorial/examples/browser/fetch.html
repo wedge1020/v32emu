@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>fetch and origins</title>
+<pre id="log"></pre>
+<script>
+const say = t => { document.getElementById('log').textContent += t + '\n'; };
+
+say('protocol        ' + location.protocol);
+say('origin          ' + location.origin);
+say('secure context  ' + isSecureContext);
+
+async function get(url) {
+  try {
+    const r = await fetch(url);                      // headers have arrived
+    if (!r.ok) return say(url + ': HTTP ' + r.status);
+    const bytes = new Uint8Array(await r.arrayBuffer());           // the body has arrived
+    say(url + ': ' + bytes.length + ' bytes');
+  } catch (e) {
+    say(url + ': ' + e.name + ': ' + e.message);
+  }
+}
+(async () => {
+  await get('bytes.js');
+  await get('no-such-file');
+  await get('http://127.0.0.1:8001/bytes.js');       // another port: another origin
+})();
+</script>

@@ -1,0 +1,312 @@
+**English** | [Español](02-building.es.md) | [Français](02-building.fr.md)
+
+# 2. Building the desktop program
+
+This chapter gets the sources, provides the two things the build needs from outside (a v32sim tree and SDL3), and goes through
+what the Makefile does, target by target and step by step. The web build is [chapter 7](07-building-for-the-web.md).
+
+The commands and outputs shown were run on Linux x86-64 with gcc 13 and GNU make 4.3, with SDL 3.4.22 built as a static
+library. macOS, Windows and the BSDs were not tried for this chapter.
+
+## Contents
+
+- [What you need](#what-you-need)
+- [The sources](#the-sources)
+  - [v32sim beside v32emu](#v32sim-beside-v32emu)
+  - [v32sim as a submodule](#v32sim-as-a-submodule)
+  - [What is taken from v32sim](#what-is-taken-from-v32sim)
+- [SDL3](#sdl3)
+  - [An SDL3 that the system has](#an-sdl3-that-the-system-has)
+  - [Building SDL3 from source](#building-sdl3-from-source)
+- [Make targets](#make-targets)
+- [What the Makefile does](#what-the-makefile-does)
+  - [The three libraries](#the-three-libraries)
+  - [The host objects and the link](#the-host-objects-and-the-link)
+  - [Compile flags and determinism](#compile-flags-and-determinism)
+  - [What gets rebuilt](#what-gets-rebuilt)
+- [Version, archive, clean, langcheck](#version-archive-clean-langcheck)
+- [macOS, BSD, Windows](#macos-bsd-windows)
+- [Troubleshooting](#troubleshooting)
+- [Try it](#try-it)
+
+## What you need
+
+| | for | required |
+|---|---|---|
+| a C compiler (gcc or clang) and GNU make | everything | yes |
+| a v32sim source tree, 20261223 or later | the console, the devices, the debugger | yes |
+| SDL3 (headers and library), pkg-config | the window program | not for `make headless` |
+| flex and bison | regenerating v32sim's parsers | no: v32sim carries generated copies in `gen/` |
+| a BIOS file | running cartridges | v32sim's `bios/StubBios.v32` will do |
+
+GNU readline, which v32sim itself needs, is **not** needed: the libraries made for v32emu are compiled without it.
+
+## The sources
+
+The build looks for v32sim in this order, and you can overrule both:
+
+```makefile
+V32SIM  ?= $(if $(wildcard v32sim/core),v32sim,../v32sim)
+```
+
+That is: `v32sim/` inside v32emu if it has a `core/` directory, else `../v32sim` beside it. `make V32SIM=DIR` names any other
+place.
+
+### v32sim beside v32emu
+
+The layout used in the rest of this series:
+
+```text
+projects/
+  v32emu/          <- you run make here
+  v32sim/
+  v32cc/  v32as/  ...    (only for the IDE and for making cartridges)
+```
+
+```sh
+cd projects
+git clone https://github.com/wedge1020/v32sim
+cd v32emu && make
+```
+
+### v32sim as a submodule
+
+If you want your copy of v32emu to record which v32sim it was built and tested with, add it as a submodule, once:
+
+```sh
+cd v32emu
+git submodule add https://github.com/wedge1020/v32sim
+git commit -m "v32sim as a submodule"
+```
+
+Anyone who then clones your repository uses `git clone --recurse-submodules`, or, after a plain clone,
+`git submodule update --init`. The submodule pins one commit: `git -C v32sim pull` followed by `git add v32sim` moves the pin.
+A submodule that was not checked out is an empty directory, so the `wildcard` test above fails and the build goes to
+`../v32sim`.
+
+### What is taken from v32sim
+
+| v32sim path | used for |
+|---|---|
+| `Makefile` (its `core` target) | builds the libraries |
+| `core/`, including `core/math/` | the console |
+| `devices/` | v32kbd, v32mouse, storage, serial |
+| `src/`, and `gen/` or flex and bison | the debugger, the recorder, scripted input, screenshots, the WAV writer |
+| `inc/` | headers |
+| `bios/StubBios.v32` | built into the web pages; useful everywhere |
+| `tools/oracle/`, `tests/` | only for `make test` |
+
+## SDL3
+
+The Makefile asks pkg-config for the compiler and linker flags:
+
+```makefile
+ifneq ($(SDL3),)
+PCPATH   = PKG_CONFIG_PATH=$(SDL3)/lib/pkgconfig:$(SDL3)/lib64/pkgconfig:$(PKG_CONFIG_PATH)
+PCSTATIC = --static
+endif
+SDLC    = $(shell $(PCPATH) pkg-config --cflags sdl3)
+SDLL    = $(shell $(PCPATH) pkg-config $(PCSTATIC) --libs sdl3)
+```
+
+So there are two cases. Without `SDL3=`, pkg-config finds the system's SDL3 as it finds any library. With `SDL3=PREFIX`, the
+directory that was SDL's install prefix, its `.pc` file is searched first and the libraries are requested with `--static`,
+which adds what a static `libSDL3.a` depends on.
+
+The code uses SDL 3 interfaces only; SDL2 will not do. One thing needs SDL 3.4: the sharp pixel-art scaling
+(`SDL_SCALEMODE_PIXELART`); with an older SDL 3 the program uses nearest-neighbour scaling there.
+
+### An SDL3 that the system has
+
+Recent distributions package it (on Debian and its relatives the development package is `libsdl3-dev`, on Fedora
+`SDL3-devel`, with Homebrew `sdl3`). Older ones, Ubuntu 24.04 among them, do not. Check with:
+
+```sh
+pkg-config --modversion sdl3
+```
+
+A version number means `make` alone will work. The package names above were not tried for this chapter.
+
+### Building SDL3 from source
+
+Get a release from <https://github.com/libsdl-org/SDL/releases>. SDL's `docs/README-linux.md` lists the development packages
+to install first (X11, Wayland, ALSA, PulseAudio, PipeWire, udev headers and so on). This matters more than usual: SDL's
+configure step leaves out any video or sound system whose headers it does not find, and the build still succeeds.
+
+```sh
+cmake -S SDL3-3.4.22 -B build-sdl -DCMAKE_BUILD_TYPE=Release \
+      -DSDL_SHARED=OFF -DSDL_STATIC=ON -DCMAKE_INSTALL_PREFIX=$HOME/sdl3
+cmake --build build-sdl --parallel
+cmake --install build-sdl
+
+cd v32emu
+make SDL3=$HOME/sdl3
+```
+
+These SDL commands were not re-run for this chapter; the program was linked against a static SDL 3.4.22 built beforehand.
+
+A static build is the convenient one here. SDL loads the X11, Wayland and sound libraries at run time with `dlopen`, so the
+resulting `v32emu` is linked at build time against little more than libc and libm, and you can copy it to other machines of
+the same distribution without installing SDL on them. If you build SDL as a shared library instead, the Makefile adds no
+run-time search path: set `LD_LIBRARY_PATH`, or install SDL where the dynamic linker looks and run `ldconfig`.
+
+## Make targets
+
+| target | builds | needs |
+|---|---|---|
+| `make` (`all`) | `build/native/v32emu` and `v32emu-headless` | SDL3 |
+| `make headless` | `build/native/v32emu-headless` only | no SDL |
+| `make web` | `build/web/`: `index.html`, `embed.js`, `v32emu.html`, `v32emu-headless.js` | Emscripten, `SDL3_WEB=` |
+| `make web-headless` | `build/web/v32emu-headless.js` and `.wasm`, for Node | Emscripten |
+| `make ide` | `build/web/ide.js` and the pages around it | Emscripten, the tool projects |
+| `make test` | runs the tests ([chapter 4](04-headless-and-tests.md)) | `ORACLE=` and more |
+| `make version` | shows or sets the version | |
+| `make langcheck` | checks the translations and links | python3 |
+| `make archive` | a zip of the sources | zip |
+| `make clean` | removes `build/` and `tests/build/` | |
+
+Variables you can set on the command line:
+
+| variable | default | meaning |
+|---|---|---|
+| `V32SIM` | `v32sim`, else `../v32sim` | the v32sim tree |
+| `SDL3` | empty (pkg-config) | prefix of a native SDL3 |
+| `OPT` | `-O2` | optimization flags, passed to v32sim's build too |
+| `CC` | `cc` | the native compiler |
+| `SDL3_WEB`, `EMCC`, `EMAR`, `NODE` | empty, `emcc`, beside `emcc`, `node` | web build |
+
+## What the Makefile does
+
+A full build from nothing:
+
+```sh
+make SDL3=$HOME/sdl3
+```
+
+```text
+cc --std=gnu18 -O2 -funsigned-char -ffp-contract=off -fwrapv -fno-strict-aliasing -Wall -Wno-pointer-sign -I../v32sim/inc -I../v32sim/core -I.../include  -c host/main.c -o build/native/main.o
+...
+cc -o build/native/v32emu build/native/main.o build/native/devices.o build/native/panel.o build/native/console.o build/native/trace.o build/native/lang.o build/native/lib/libv32debug.a build/native/lib/libv32devices.a build/native/lib/libv32core.a -L.../lib -lSDL3 -pthread -lm  -lm
+...
+```
+
+It took about half a minute on two cores. You see the host files being compiled, but not v32sim's: that step runs silently.
+
+### The three libraries
+
+```makefile
+$(N)/$(CORE): FORCE
+	@$(MAKE) --no-print-directory -s -C $(V32SIM) core CC="$(CC)" OPT="$(OPT)" LIBDIR=$(CURDIR)/$(N)/lib
+```
+
+This is a recursive make into the v32sim tree, with its `core` target. `LIBDIR` points back into v32emu's `build/`, so the
+objects and archives land in `build/native/lib/` and the native and web builds do not overwrite each other. (The one thing
+that can be written inside the v32sim tree is its generated lexer and parser, under `obj/`.) `FORCE` is a target that is
+never up to date: the sub-make runs every time and decides for itself what has changed.
+
+| archive | from | contents |
+|---|---|---|
+| `libv32core.a` | `core/` | the console, and empty versions of its hooks (`hooks_none.c`) |
+| `libv32devices.a` | `devices/` | v32kbd, v32mouse, v32dev |
+| `libv32debug.a` | `src/` without the parts that only make sense in a terminal program (`main.c`, `args.c`, ...) | the debugger, the recorder, scripted input, screenshots, WAV writer |
+
+A *hook* here is a function that the console calls to tell someone about an event (a GPU draw, a frame's sound, a trap). The
+core ships do-nothing versions; a program that links the debugger library before the core gets the real ones, by ordinary
+static-linking rules. That is why the order on the link line is debug, devices, core, and why the core is not built with
+link-time optimization.
+
+### The host objects and the link
+
+`host/headless.c`, `devices.c` and `lang.c` are compiled without SDL's flags; `main.c`, `panel.c`, `console.c` and `trace.c`
+with them. Then two links: `v32emu` from the SDL objects, the three libraries and SDL; `v32emu-headless` from `headless.o`,
+`devices.o`, `lang.o`, the libraries and `-lm`.
+
+### Compile flags and determinism
+
+The same cartridge with the same inputs must give the same memory, pictures and sound on every computer. Tests depend on it,
+and so does the V32TRACE replay of a recorded session. C leaves several things to the compiler that would break this:
+
+| flag | what it prevents |
+|---|---|
+| `-ffp-contract=off` | fusing `a * b + c` into one multiply-add instruction, which rounds once instead of twice. GCC does this by default in GNU C mode on targets that have the instruction (ARM64 among them), so a float result would differ in its last bit from x86-64 |
+| `-fwrapv` | the optimizer assuming that signed integer arithmetic never overflows. The console's integers wrap around; with this flag the C code that imitates them does too |
+| `-fno-strict-aliasing` | the optimizer assuming that a word seen as `float` and as `int` are unrelated objects. The console has one kind of word, and the code reinterprets it |
+| `-funsigned-char` | `char` being signed on x86 and unsigned on ARM |
+| `--std=gnu18` | a change of language dialect with a newer compiler |
+| `-mno-nontrapping-fptoint` (web) | a float too large for an integer converting to the nearest integer limit; without it the result is `0x80000000`, as on x86 |
+
+The math functions are the other source of difference: `sin`, `cos`, `log`, `pow`, `acos` and `atan2` in different C
+libraries disagree in the last bit. The core therefore carries its own copies in `core/math/` (from Arm's optimized-routines
+and from fdlibm), whose results are those of glibc 2.39. The `--host-math` option of the programs switches back to the host's
+behaviour, for comparison with a stock ConsoleLogic built on the same machine.
+
+v32sim's `core` target applies these flags to the libraries itself; v32emu's `CFLAGS_` applies them to the host files. If you
+add flags through `OPT`, do not undo them: `OPT="-O3 -ffast-math"` would put `-ffast-math` on every line and give up the
+guarantee.
+
+### What gets rebuilt
+
+Every host object depends on all host headers, v32sim's `inc/` and `core/` headers, and the Makefile. Changing **flags or the
+compiler** on the command line does not make anything out of date. Run `make clean` between, for example, a gcc and a clang
+build, or before changing `OPT`.
+
+## Version, archive, clean, langcheck
+
+```sh
+make version
+```
+
+```text
+v32emu 20261223-dev
+```
+
+`make version VERSION=20261224-dev` rewrites `host/version.h`, one line: `#define VERSION "..."`. The program prints it in its
+usage text.
+
+`make archive` runs `make clean` first, so it **deletes your build**, and then writes `../v32emu-project-YYYYMMDD.zip` with the
+date part of the version. It leaves out `v32sim/`, other zips, patches and editor backup files.
+
+`make clean` is `rm -rf build tests/build`.
+
+`make langcheck` runs three scripts: `tools/lang.py check` (every text of the pages and the program has its Spanish and French
+version), `tools/checki18n.py` (every Markdown page has its translations, with the same headings and number of code blocks)
+and `tools/checklinks.py` (relative links and anchors lead somewhere). [Chapter 18](18-translating.md) has the details.
+
+## macOS, BSD, Windows
+
+**Nothing in this section was tested.**
+
+- **macOS**: install Xcode's command-line tools, then SDL3 and pkg-config (for instance with Homebrew). `make` should apply as
+  written. The project's README lists the macOS build as not yet run.
+- **OpenBSD, FreeBSD**: the Makefile uses GNU make constructs, so use `gmake`, and pass `CC=clang` if `cc` is not what you
+  want. v32sim has its own BSD support.
+- **Windows**: the README lists a Windows build as missing. The likely route is an MSYS2 shell with its gcc, make and SDL3
+  packages, which makes the program think it is on a small Unix. Expect to adjust things; `serial:stdio` is documented as not
+  available there.
+
+## Troubleshooting
+
+| message or symptom | cause and remedy |
+|---|---|
+| `Package 'sdl3', required by 'virtual:world', not found`, then `fatal error: SDL3/SDL.h: No such file or directory` | no SDL3 for pkg-config. Install it, or pass `SDL3=PREFIX`, or build only `make headless` |
+| `make[1]: *** ../v32sim: No such file or directory.  Stop.` | no v32sim where the Makefile looks. Clone it, or pass `V32SIM=DIR` |
+| `No rule to make target 'core'` | a v32sim that is too old |
+| errors about names that do not exist in `v32core.h` or `v32debug.h` | v32sim older than this v32emu needs: update it |
+| `make SDL3=...` still does not find SDL | the prefix must contain `lib/pkgconfig/sdl3.pc` or `lib64/pkgconfig/sdl3.pc` |
+| `error while loading shared libraries: libSDL3.so.0` | a shared SDL outside the linker's path; see above |
+| `video: No available video device` when starting | no display (an ssh session without forwarding), or SDL was built without the X11 and Wayland headers. Use the headless program on a server |
+| `no sound: ...` | the same for audio; the program runs without sound |
+| odd link errors after switching compiler or `OPT` | `make clean` |
+
+## Try it
+
+1. `make headless` on a machine without SDL. It should finish and leave `build/native/v32emu-headless`; running that with no
+   arguments prints its usage text and exits with status 1.
+2. `make` a second time without changing anything. make runs the v32sim sub-make, silently, and compiles nothing.
+3. `make version VERSION=20300101-test`, then `make` and `build/native/v32emu --help`. All host files are recompiled (the
+   header changed) and the new version is in the first line. Restore the old value.
+4. `nm -C build/native/lib/libv32core.a | grep -c ' T '` and the same for the other two archives, to see how much each one
+   exports.
+5. Break it on purpose: `make V32SIM=/nowhere headless`. You should see the `No such file or directory` message of the table.
+
+Previous: [Introduction](01-introduction.md) · Up: [Contents](README.md) · Next: [Using the desktop program](03-using-the-desktop-program.md)

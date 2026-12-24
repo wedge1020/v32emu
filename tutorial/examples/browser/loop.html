@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>the event loop</title>
+<p>Frames drawn: <b id="frames">0</b></p>
+<button id="block">Busy-wait 3 seconds</button>
+<button id="order">Show the order of things</button>
+<button id="sleep">Sleep 3 seconds, properly</button>
+<pre id="log"></pre>
+<script>
+const say = t => { document.getElementById('log').textContent += t + '\n'; };
+const $ = id => document.getElementById(id);
+
+let frames = 0;
+function frame() {                       // the body of the main loop
+  $('frames').textContent = ++frames;
+  requestAnimationFrame(frame);          // "call me again before the next repaint"
+}
+requestAnimationFrame(frame);
+
+$('block').onclick = () => {
+  say('busy...');                        // you will not see this until the loop below is over
+  const end = performance.now() + 3000;
+  while (performance.now() < end) {}
+  say('done');
+};
+
+$('order').onclick = () => {
+  setTimeout(() => say('4: a timer (a new task)'), 0);
+  Promise.resolve().then(() => say('3: a promise reaction (a microtask)'));
+  say('1: the handler itself');
+  say('2: still the handler');
+};
+
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+$('sleep').onclick = async () => {
+  say('going to sleep');
+  await sleep(3000);                     // returns to the event loop here
+  say('awake');
+};
+</script>

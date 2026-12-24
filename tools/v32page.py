@@ -9,7 +9,7 @@ web server. With --server the page is small: it uses the emulator of a server, a
   --server URL      folder of the server's embed.js, e.g. https://lab46.example.edu/v32emu (or /v32emu on the same server)
   --embed FILE      the embed.js to put into the page (default: beside this program, or in ../build/web)
   --js              with --server: the cartridge goes into CART.v32.js beside the page, so that it also works from disk
-  --features LIST   only these of open,reload,restart,panel,random,trace,fullscreen,sound,card,devices,debugger,status,pad; or --features=-panel,-trace:
+  --features LIST   only these of open,reload,restart,panel,random,trace,fullscreen,sound,card,devices,debugger,status,pad,language; or --features=-panel,-trace:
                     all but these. A page with a cartridge does not open others unless "open" is listed
   --bios FILE       a BIOS other than StubBios      --card FILE   the memory card to begin with
   --keyboard N      the keyboard is a v32io keyboard on gamepad N (1 to 4)      --mouse N   the same for the mouse
@@ -18,12 +18,13 @@ web server. With --server the page is small: it uses the emulator of a server, a
   --debug           the debugger's files (CART.vbin.debug, .asm.debug, .vbin.vars, .vbin.sym...) and sources beside the cartridge go with it
   --play            a Play button first, so that there is sound from the start: browsers allow it only after a click
   --title TEXT      the page's title                --fixed-rng N the same random numbers in every run
+  --lang LL         the page's language, en, es or fr (default: the visitor's), without a menu to change it
 """
 import argparse, base64, html, os, re, sys
 P = argparse.ArgumentParser(usage=__doc__, add_help=True)
 P.add_argument('cart', nargs='?')
 P.add_argument('-o', '--output')
-for o in 'server embed features bios card title fixed-rng keyboard mouse'.split(): P.add_argument('--' + o)
+for o in 'server embed features bios card title fixed-rng keyboard mouse lang'.split(): P.add_argument('--' + o)
 P.add_argument('--dev', action='append', default=[])
 P.add_argument('--play', action='store_true')
 P.add_argument('--js', action='store_true')
@@ -72,6 +73,7 @@ if A.features is not None: attributes['features'] = A.features
 if A.fixed_rng is not None: attributes['fixed-rng'] = A.fixed_rng
 if A.play: attributes['play'] = ''
 if A.title: attributes['title'] = A.title
+if A.lang: attributes['lang'] = A.lang
 if not A.cart: attributes.update({'options': '', 'storage': ''})
 
 def script(names):
@@ -91,7 +93,7 @@ else:
     scripts = ('<script>\n%s</script>\n' % script(files) if files else '') + '<script>\n%s</script>\n' % read(embed).decode().replace('</script', '<\\/script')
 title = A.title or (os.path.splitext(os.path.basename(A.cart))[0] if A.cart else 'v32emu')
 page = '''<!DOCTYPE html>
-<html lang="en">
+<html lang="%s">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -102,6 +104,6 @@ page = '''<!DOCTYPE html>
 <div data-v32emu%s><p style="margin:0;padding:35vh 16px 0;text-align:center;color:#8b98a5;font:15px/1.5 system-ui,sans-serif">Loading the emulator…</p></div>
 %s</body>
 </html>
-''' % (html.escape(title), ''.join(' data-%s' % k + ('="%s"' % html.escape(v) if v or k == 'storage' else '') for k, v in attributes.items()), scripts)
+''' % (html.escape(A.lang or 'en'), html.escape(title), ''.join(' data-%s' % k + ('="%s"' % html.escape(v) if v or k == 'storage' else '') for k, v in attributes.items()), scripts)
 with open(out, 'w') as f: f.write(page)
 print('wrote %s (%d KB)' % (out, len(page) // 1024))

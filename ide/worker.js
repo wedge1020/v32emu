@@ -44,6 +44,7 @@ function cplusplus(sdk) {
 }
 onmessage = async e => {
   const m = e.data;
+  if (m.lang) V32LANG.use(m.lang);
   if (m.audio) { const w = waiting[m.audio]; delete waiting[m.audio]; m.error ? w.no(new Error(m.error)) : w.ok(m); return; }
   try {
     await ready;
@@ -59,5 +60,5 @@ onmessage = async e => {
     }
     const r = await V32BUILD.build(m.build, tools, decodeAudio);
     postMessage({ id: m.id, result: r }, r.rom ? [r.rom.buffer] : []);
-  } catch (err) { postMessage({ id: m.id, result: { ok: false, error: String(err.message || err), log: ['The builder stopped: ' + err], messages: [], debug: {} } }); }
+  } catch (err) { postMessage({ id: m.id, result: { ok: false, error: String(err.message || err), log: [V32LANG.tr('The builder stopped: {0}', err)], messages: [], debug: {} } }); }
 };

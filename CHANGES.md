@@ -1,5 +1,15 @@
 # Changes
 
+## 20261224-dev
+- **Spanish and French**: the pages, the IDE with its editors and templates, and the desktop program (`--lang`, `$V32EMU_LANG`, `data-lang`, a menu in the page). The texts are in `lang/` and
+  `host/lang.c`; `make langcheck` finds what is missing.
+- **A tutorial** in `tutorial/`: 19 chapters, with a small translator that is added to the IDE (`examples/v32pic`) and `v32as --hex` machine code as a language of the IDE (`examples/hex`), both as patches.
+- README and `docs/` in Spanish and French.
+- `embed.js` and `ide.js` are written in ASCII, so a page without a charset shows them correctly.
+- `-M FILE` makes the card if it is not there (the window stayed black). `v32emu-headless --exit-status` gives 3 after a hardware error (it gave 0). `make test` gives the debugger test `V32SIM_BUILT`.
+- **Pages: a tab no longer deletes the memory cards and disks that another tab of the same folder has saved.**
+- IDE: the language that generated code and the Options dialog go by is the one that is built (`main.c` beside `helper.cpp`, a `.tic` cartridge); a note says which `.cpp` files a C project leaves out.
+
 ## 20261223-dev, seventh build
 - **IDE: C++ and BASIC**, with v32c++ and V32BASIC in WebAssembly: errors, breakpoints, completion, a template each, regions and loop code in the project's language. C through v32c, too.
 - IDE: **Open folder reads files of every kind** (`one.lev`), not only the kinds it knows: levels and other data that a program embeds were missing. Files that are text open in the editor.

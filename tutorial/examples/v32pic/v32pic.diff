@@ -1,0 +1,278 @@
+diff --git a/Makefile b/Makefile
+index ff8aaa3..69c93c3 100644
+--- a/Makefile
++++ b/Makefile
+@@ -72,12 +72,13 @@ V32LUA ?= ../v32lua
+ V32CS  ?= ../v32cs
+ V32CXX ?= ../v32cxx
+ V32BASIC ?= ../V32BASIC
++V32PIC   ?= tutorial/examples/v32pic
+ # MEDIAtoVIRCON, for the rarer kinds of sounds and pictures: build/web/media.js, about 1.4 MB, which a page loads only when a project needs it.
+ # Optional. FFMPEG_WEB: what tools/ffmpeg-web.sh made
+ MEDIACONV  ?= ../MEDIAtoVIRCON
+ FFMPEG_WEB ?=
+ ide: $(W)/ide.js
+-$(W)/ide.js: $(I)/v32cc.js $(I)/v32as.js $(I)/v32lua.js $(I)/v32cs.js $(I)/v32cxx.js $(I)/v32basic.js $(I)/v32sound.js $(if $(FFMPEG_WEB),$(I)/v32media.js) $(I)/sdk.made $(W)/embed.js tools/ide.py $(wildcard ide/*) tools/lang.py lang/lang.js $(wildcard lang/ide.*)
++$(W)/ide.js: $(I)/v32cc.js $(I)/v32as.js $(I)/v32lua.js $(I)/v32cs.js $(I)/v32cxx.js $(I)/v32basic.js $(I)/v32pic.js $(I)/v32sound.js $(if $(FFMPEG_WEB),$(I)/v32media.js) $(I)/sdk.made $(W)/embed.js tools/ide.py $(wildcard ide/*) tools/lang.py lang/lang.js $(wildcard lang/ide.*)
+ 	python3 -I tools/ide.py $(I) $(W)
+ $(I)/v32cc.js: $(wildcard $(V32CC)/src/*.c $(V32CC)/inc/v32cc.h) | $(I)
+ 	@test -f $(V32CC)/src/link.c || { echo "make ide: no v32cc at V32CC=$(V32CC)"; exit 2; }
+@@ -102,6 +103,8 @@ $(I)/v32basic.js: $(wildcard $(V32BASIC)/src/*.c $(V32BASIC)/inc/*.h) ide/handov
+ 	@test -f $(V32BASIC)/src/sema.c || { echo "make ide: no V32BASIC at V32BASIC=$(V32BASIC)"; exit 2; }
+ 	$(EMCC) -std=gnu99 -I$(V32BASIC)/inc -DV32BASIC_LIBDIR='"/sdk/basic"' -Dfork=ide_fork -Dexecvp=ide_execvp -Dwaitpid=ide_waitpid $(TOOLF) -sEXPORT_NAME=V32BASIC -o $@ \
+ 	    $(V32BASIC)/src/*.c ide/handover.c -lm
++$(I)/v32pic.js: $(V32PIC)/v32pic.c | $(I)
++	$(EMCC) -std=gnu99 $(TOOLF) -sEXPORT_NAME=V32PIC -o $@ $<
+ $(I)/v32media.js: $(wildcard $(MEDIACONV)/src/*.c $(MEDIACONV)/inc/*.h) | $(I)
+ 	$(EMCC) -std=gnu11 -I$(MEDIACONV)/inc -I$(FFMPEG_WEB)/include $(TOOLF) -sEXPORT_NAME=V32MEDIA -o $@ $(MEDIACONV)/src/*.c -L$(FFMPEG_WEB)/lib -lavformat -lavcodec -lswscale -lswresample -lavutil -lm
+ # sound: decoders, and V32SYNTH from v32lua
+diff --git a/ide/build.js b/ide/build.js
+index f14ddd3..3e6f2b0 100644
+--- a/ide/build.js
++++ b/ide/build.js
+@@ -264,8 +264,9 @@ function sources(files, name) {
+   // the language: C# before C++ before BASIC before C before Lua before assembly. But C, if a .c file is called like the program and no .cpp file is
+   const cs = kind('cs'), plusplus = [...kind('cpp'), ...kind('cc'), ...kind('cxx')], first = l => Math.min(...l.map(main), 3);
+   const cxx = cs.length || first(kind('c')) < first(plusplus) ? [] : plusplus, bas = cs.length || cxx.length ? [] : kind('bas'), c = cs.length || cxx.length || bas.length ? [] : kind('c');
+-  const lua = cs.length || cxx.length || bas.length || c.length ? [] : [...kind('lua'), ...kind('p8'), ...kind('tic')];
+-  return { all, kind, own, main, plusplus, cs, cxx, bas, c, lua, language: cs.length ? 'cs' : cxx.length ? 'cpp' : bas.length ? 'bas' : c.length ? 'c' : lua.length ? 'lua' : kind('asm').length ? 'asm' : '' };
++  const pic = cs.length || cxx.length || bas.length || c.length ? [] : kind('pic');
++  const lua = cs.length || cxx.length || bas.length || c.length || pic.length ? [] : [...kind('lua'), ...kind('p8'), ...kind('tic')];
++  return { all, kind, own, main, plusplus, cs, cxx, bas, c, pic, lua, language: cs.length ? 'cs' : cxx.length ? 'cpp' : bas.length ? 'bas' : c.length || pic.length ? 'c' : lua.length ? 'lua' : kind('asm').length ? 'asm' : '' };
+ }
+ 
+ async function build({ name, files, options: chosen = {} }, tools, decodeAudio) {
+@@ -275,7 +276,7 @@ async function build({ name, files, options: chosen = {} }, tools, decodeAudio)
+   const result = { ok: false, log, messages, debug: {} };
+   const words = s => (s || '').match(/"[^"]*"|\S+/g)?.map(w => w.replace(/^"(.*)"$/, '$1')) || [];
+   try {
+-    const { all, kind, own, main, plusplus, cs, cxx, bas, c, lua } = sources(files, name);
++    const { all, kind, own, main, plusplus, cs, cxx, bas, c, pic, lua } = sources(files, name);
+     if (plusplus.length && c.length) log.push(tr('(a .c file is the program here, so this is a C project: {0} not built)', plusplus.join(', ')));
+     c.sort((a, b) => main(a) - main(b) || (a < b ? -1 : 1));
+     const base = own ? stem(nameOf(definition(own.x).binary)) : name, input = Object.fromEntries(Object.keys(files).map(f => [f, files[f]]));
+@@ -343,6 +344,20 @@ async function build({ name, files, options: chosen = {} }, tools, decodeAudio)
+       log.push(...r.said); messages.push(...understand(r.said));
+       if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', 'v32cc', r.status)); return result; }
+       made = r.files; assembly = `obj/${base}.asm`;
++    } else if (pic.length) {
++      const top = pic.sort((a, b) => main(a) - main(b) || (a < b ? -1 : 1));
++      if (top.length > 1 && main(top[0]) === 3) throw new Wrong(tr('several .pic files: call the one to build main.pic'));
++      const args = [top[0], '-o', `obj/${base}.c`];
++      log.push('v32pic ' + args.join(' '));
++      let r = await run(tools.pic, args, input, tools.sdk);
++      log.push(...r.said); messages.push(...understand(r.said));
++      if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(`v32pic failed (${r.status})`); return result; }
++      const then = ['-g', ...words(options.cc), `obj/${base}.c`, '-o', `obj/${base}.asm`, '--rom-xml', `obj/${base}.xml`, '--rom-xml-ext', '--no-build-scripts'];
++      log.push('v32cc ' + then.join(' '));
++      r = await run(tools.cc, then, r.files, tools.sdk);
++      log.push(...r.said); messages.push(...understand(r.said));
++      if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(`v32cc failed (${r.status})`); return result; }
++      made = r.files; assembly = `obj/${base}.asm`;
+     } else if (c.length) {
+       if (kind('asm').length) log.push(tr('(C project: the .asm files are not built by themselves)'));
+       if (options.stock && chosen.stock === undefined) log.push(tr('(the build file here calls the stock compiler, so this is compiled in its dialect: see Options)'));
+diff --git a/ide/editor.mjs b/ide/editor.mjs
+index 7aae615..bfaec44 100644
+--- a/ide/editor.mjs
++++ b/ide/editor.mjs
+@@ -63,6 +63,21 @@ const basicCode = StreamLanguage.define({
+   languageData: { commentTokens: { line: "'" }, indentOnInput: /^\s*(end (if|sub|function|select|type)|else|elseif|next|wend|loop|case)$/i }
+ });
+ 
++const picCode = StreamLanguage.define({
++  name: 'v32pic',
++  token(s) {
++    if (s.eatSpace()) return null;
++    if (s.match(/^#.*/)) return 'comment';
++    if (s.match(/^"[^"]*"?/)) return 'string';
++    if (s.match(/^\d+/)) return 'number';
++    const w = s.match(/^[A-Za-z]\w*/);
++    if (w) return /^(let|color|background|box|text|when|frame)$/.test(w[0]) ? 'keyword' : 'variableName';
++    s.next();
++    return 'operator';
++  },
++  languageData: { commentTokens: { line: '#' } }
++});
++
+ const csCode = StreamLanguage.define({ ...csharp, languageData: { ...csharp.languageData, commentTokens: { line: '//', block: { open: '/*', close: '*/' } } } });
+ const luaCode = StreamLanguage.define({ ...lua, languageData: { ...lua.languageData, commentTokens: { line: '--', block: { open: '--[[', close: ']]' } } } });
+ 
+@@ -116,14 +131,14 @@ export function make(parent, on) {
+   let current = null, quiet = false;
+   const source = ctx => { const w = ctx.matchBefore(/\.(bas|bi)$/i.test(current) ? /'?[\w$]+/ : /\.(lua|p8|cs)$/i.test(current) ? /[\w$]+(\.\w*)*/ : /[\w$]+/); return w && (ctx.explicit || w.text.length > 1) ? { from: w.from, options: on.words(current), validFor: /^[\w$.]*$/ } : null; };
+   const extensions = file => {
+-    const c = /\.(c|h|cpp|cc|cxx|hpp|hh|hxx)$/i.test(file), basic = /\.(bas|bi)$/i.test(file), asm = /\.(asm|inc)$/i.test(file), script = /\.(lua|p8)$/i.test(file), cs = /\.cs$/i.test(file);
++    const c = /\.(c|h|cpp|cc|cxx|hpp|hh|hxx)$/i.test(file), basic = /\.(bas|bi)$/i.test(file), asm = /\.(asm|inc)$/i.test(file), script = /\.(lua|p8)$/i.test(file), cs = /\.cs$/i.test(file), pic = /\.pic$/i.test(file);
+     return [
+-      c || asm || script || cs || basic ? [breaks, gutter({ class: 'cm-breaks', markers: v => v.state.field(breaks), initialSpacer: () => dot, domEventHandlers: { mousedown(v, l) {
++      c || asm || script || cs || basic || pic ? [breaks, gutter({ class: 'cm-breaks', markers: v => v.state.field(breaks), initialSpacer: () => dot, domEventHandlers: { mousedown(v, l) {
+         const n = v.state.doc.lineAt(l.from).number, set = breakLines(v.state);
+         v.dispatch({ effects: setBreaks.of(set.includes(n) ? set.filter(x => x !== n) : [...set, n]) }); on.breaksChanged(breakLines(v.state)); return true; } } })] : [breaks],
+       here, lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), foldGutter(), drawSelection(), indentOnInput(), bracketMatching(), closeBrackets(),
+-      autocompletion({ override: c || asm || script || cs || basic ? [source, completeAnyWord] : [completeAnyWord] }), highlightActiveLine(), highlightSelectionMatches(), syntaxHighlighting(colors), look, indentUnit.of('    '), EditorState.tabSize.of(4),
+-      c ? cpp() : asm ? assembly : script ? luaCode : cs ? csCode : basic ? basicCode : [],
++      autocompletion({ override: c || asm || script || cs || basic || pic ? [source, completeAnyWord] : [completeAnyWord] }), highlightActiveLine(), highlightSelectionMatches(), syntaxHighlighting(colors), look, indentUnit.of('    '), EditorState.tabSize.of(4),
++      c ? cpp() : asm ? assembly : script ? luaCode : cs ? csCode : basic ? basicCode : pic ? picCode : [],
+       Prec.highest(keymap.of(Object.entries(on.keys).map(([key, run]) => ({ key, run: () => { run(); return true; }, preventDefault: true })))),
+       keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, ...lintKeymap, indentWithTab]),
+       readOnly.of([]),
+diff --git a/ide/ide.js b/ide/ide.js
+index 5a71177..63ac9f3 100644
+--- a/ide/ide.js
++++ b/ide/ide.js
+@@ -12,7 +12,7 @@ const el = (html) => { const t = document.createElement('template'); t.innerHTML
+ const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+ const { tr, many } = V32LANG; V32LANG.choose(set.lang);
+ const { extension, nameOf, stem } = V32BUILD, bytes = s => new TextEncoder().encode(s), text = b => new TextDecoder().decode(b);
+-const textual = /^(c|h|cs|cpp|cc|cxx|hpp|hh|hxx|bas|bi|asm|inc|p8|regions|xml|txt|md|tone|csv|tmx|tsx|json|lua|py|sh|bat|mk|meta)$/, opaque = /^(png|jpe?g|gif|bmp|webp|tga|tiff?|pcx|p[pgb]m|xpm|ico|wav|ogg|mp3|flac|aiff?|opus|m4a|aac|wma|au|voc|vtex|vsnd|vmap|tic|zip)$/;
++const textual = /^(c|h|cs|cpp|cc|cxx|hpp|hh|hxx|bas|bi|pic|asm|inc|p8|regions|xml|txt|md|tone|csv|tmx|tsx|json|lua|py|sh|bat|mk|meta)$/, opaque = /^(png|jpe?g|gif|bmp|webp|tga|tiff?|pcx|p[pgb]m|xpm|ico|wav|ogg|mp3|flac|aiff?|opus|m4a|aac|wma|au|voc|vtex|vsnd|vmap|tic|zip)$/;
+ const isText = f => textual.test(extension(f)) || /^(makefile|readme|license)$/i.test(nameOf(f)) || !opaque.test(extension(f)) && !!files[f] && looksText(files[f]);
+ const looksText = d => {                               // a file of the project's own kind, level.lev perhaps: is it something to read?
+   const some = d.subarray(0, 4000); if (some.some(b => b < 32 && b !== 9 && b !== 10 && b !== 13 || b === 127)) return false;
+@@ -208,7 +208,7 @@ async function openProject(n) {
+   try { localStorage.setItem('v32ide:' + drawer, n); } catch (e) {}
+   await listProjects(); listFiles(); showFile(files[about.file] ? about.file : first());
+ }
+-const first = () => { const l = Object.keys(files).sort(); return l.find(f => /^(main|program)\.(c|cs|cpp|bas|lua|asm)$/i.test(nameOf(f))) || l.find(f => /\.(c|cs|cpp|cc|cxx|bas|lua|p8|asm)$/i.test(f)) || l.find(isText) || l[0] || null; };
++const first = () => { const l = Object.keys(files).sort(); return l.find(f => /^(main|program)\.(c|cs|cpp|bas|pic|lua|asm)$/i.test(nameOf(f))) || l.find(f => /\.(c|cs|cpp|cc|cxx|bas|pic|lua|p8|asm)$/i.test(f)) || l.find(isText) || l[0] || null; };
+ async function listProjects() {
+   const l = await kept.projects(); $('projects').innerHTML = l.map(n => `<option>${esc(n)}</option>`).join(''); $('projects').value = name;
+ }
+@@ -386,7 +386,7 @@ async function unzip(b) {
+ 
+ // ---- building ----
+ let worker, number = 0, last = null, busy = false; const answers = {};
+-let words, known = V32EDITOR.opcodes.map(o => ({ label: o.toUpperCase(), type: 'keyword' })), headers = [], luaWords = [], csWords = [], cxxWords = [], basWords = [];
++let words, known = V32EDITOR.opcodes.map(o => ({ label: o.toUpperCase(), type: 'keyword' })), headers = [], luaWords = [], csWords = [], cxxWords = [], basWords = [], picWords = [];
+ let media = null;
+ const loadMedia = () => window.V32IDE_MEDIA ? Promise.resolve(window.V32IDE_MEDIA) : new Promise((ok, no) => {
+   const s = document.createElement('script'); s.src = new URL('media.js', here.src || location.href).href;
+@@ -504,11 +504,11 @@ function startEmulator() {
+   const names = shown => { const mine = new Set(), lua = /\.(lua|p8)$/i.test(shown), basic = /\.(bas|bi)$/i.test(shown); for (const f in files) if (basic) { if (/\.(bas|bi)$/i.test(f)) for (const m of text(files[f]).matchAll(/^[ \t]*(?:SUB|FUNCTION|CONST|TYPE|DIM(?:[ \t]+SHARED)?)[ \t]+(\w+[$%&!#]?)/gmi)) mine.add(m[1]); } else if (lua && /\.(lua|p8)$/i.test(f)) for (const m of text(files[f]).matchAll(/\bfunction\s+([\w.:]+)|^[ \t]*(?:local\s+)?(\w+)\s*=[^=]|^--#(?:texture|sound|tilemap|tone)\s+(\w+)/gm)) mine.add(m[1] || m[2] || m[3]); else if (!lua && /\.(c|h|cs|cpp|cc|cxx|hpp|hh|hxx|asm|inc)$/i.test(f)) for (const m of text(files[f]).matchAll(/^[ \t]*(?:#\s*define\s+(\w+)|(?:[\w*]+\s+)+\*?(\w+)\s*\(|(\w+):)/gm)) mine.add(m[1] || m[2] || m[3]); return [...mine].map(label => ({ label, type: 'variable' })); };
+   editor = V32EDITOR.make($('editor'), {
+     changed, breaksChanged(lines) { if (lines.length) breaks()[file] = lines; else delete breaks()[file]; remember(); if (emulator() && last && last.ok) sync(false); },
+-    words: words = f => [...(/\.(asm|inc)$/i.test(f) ? known : /\.(lua|p8)$/i.test(f) ? luaWords : /\.cs$/i.test(f) ? csWords : /\.(bas|bi)$/i.test(f) ? basWords : /\.(cpp|cc|cxx|hpp|hh|hxx)$/i.test(f) ? [...headers, ...cxxWords] : headers), ...names(f)],
++    words: words = f => [...(/\.(asm|inc)$/i.test(f) ? known : /\.(lua|p8)$/i.test(f) ? luaWords : /\.cs$/i.test(f) ? csWords : /\.(bas|bi)$/i.test(f) ? basWords : /\.pic$/i.test(f) ? picWords : /\.(cpp|cc|cxx|hpp|hh|hxx)$/i.test(f) ? [...headers, ...cxxWords] : headers), ...names(f)],
+     keys: { 'Mod-Enter': run, 'Mod-b': build, 'Mod-s': () => { save(); }, F9: debugKey('b'), F10: debugKey('x'), 'Shift-F10': debugKey('z'), 'Ctrl-F10': debugKey('g') }
+   });
+   addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.defaultPrevented && (e.key === 'Enter' || e.key === 'b') && !e.target.closest('.machine, dialog')) { e.preventDefault(); e.key === 'b' ? build() : run(); } });
+-  startWorker(); request({ headers: true }).then(h => { if (h.c) { headers = h.c; luaWords = h.lua; csWords = h.cs; cxxWords = h.cxx; basWords = h.bas; } });
++  startWorker(); request({ headers: true }).then(h => { if (h.c) { headers = h.c; luaWords = h.lua; csWords = h.cs; cxxWords = h.cxx; basWords = h.bas; picWords = h.pic; } });
+   try { db = await open(); } catch (e) { return tell(tr('Nothing can be kept here'), tr('This browser does not let the page store files ({0}). A private window may be the reason.', e && e.message)); }
+   // a page for an assignment: data-project="NAME" data-files="main.c,ball.png", beside the page; copied into the browser the first time
+   if (set.project && set.files && !(await kept.projects()).includes(set.project)) {
+diff --git a/ide/node-tools.js b/ide/node-tools.js
+index 2bc9b95..9052298 100644
+--- a/ide/node-tools.js
++++ b/ide/node-tools.js
+@@ -8,5 +8,5 @@ exports.load = dir => {
+     const make = require(path.join(dir, n + '.js')), module = new WebAssembly.Module(fs.readFileSync(path.join(dir, n + '.wasm')));
+     return o => make({ ...o, instantiateWasm: (imports, ready) => { const x = new WebAssembly.Instance(module, imports); ready(x, module); return x.exports; } });
+   };
+-  return { cc: tool('v32cc'), as: tool('v32as'), lua: tool('v32lua'), cs: tool('v32cs'), cxx: tool('v32cxx'), bas: tool('v32basic'), sdk, media: fs.existsSync(path.join(dir, 'v32media.js')) ? async () => tool('v32media') : null, audio: () => require('./audio.js').make(tool('v32sound')) };
++  return { cc: tool('v32cc'), as: tool('v32as'), lua: tool('v32lua'), cs: tool('v32cs'), cxx: tool('v32cxx'), bas: tool('v32basic'), pic: tool('v32pic'), sdk, media: fs.existsSync(path.join(dir, 'v32media.js')) ? async () => tool('v32media') : null, audio: () => require('./audio.js').make(tool('v32sound')) };
+ };
+diff --git a/ide/templates.js b/ide/templates.js
+index 8068ada..bbb592b 100644
+--- a/ide/templates.js
++++ b/ide/templates.js
+@@ -307,6 +307,24 @@ static class Program
+     }
+ }
+ `, 'ball.png': await ball(), 'bounce.wav': bounce(), 'tunes.tone': V32TONE.blank(), 'ball.regions': 'WHOLE 0 0 31 31 0 0\n', 'ball_regions.cs': V32PIXELS.code(V32PIXELS.parse('WHOLE 0 0 31 31 0 0\n'), 'ball', 'cs') }) },
++pic: { get what() { return tr('v32pic: a moving picture'); }, files: async () => ({ 'main.pic': `# ${tr('the sun rises, and sets')}
++let height = 300
++let step = 1
++
++frame
++background 20 30 80
++color 255 200 40
++box 290, height, 60, 60
++
++color 30 90 40
++box 0, 260, 640, 100
++color 255 255 255
++text 20, 20, "v32pic"
++
++let height = height - step
++when height < 60: let step = 0 - 1
++when height > 300: let step = 1
++` }) },
+ asm: { get what() { return tr('Assembly: text and a gamepad'); }, files: async () => ({ 'main.asm': `; ${tr('Moves a letter of the BIOS font with the gamepad')}
+ 
+ %title "Hello, assembly"
+diff --git a/ide/worker.js b/ide/worker.js
+index bac7ec2..b49e70e 100644
+--- a/ide/worker.js
++++ b/ide/worker.js
+@@ -4,7 +4,7 @@ const unpack = async s => new Uint8Array(await new Response(new Blob([Uint8Array
+ let tools, waiting = {};
+ const ready = (async () => {
+   const module = async s => WebAssembly.compile(await unpack(s));
+-  const [cc, as, lua, cs, cxx, bas, snd, pack] = await Promise.all([module(V32IDE_TOOLS.cc), module(V32IDE_TOOLS.as), module(V32IDE_TOOLS.lua), module(V32IDE_TOOLS.cs), module(V32IDE_TOOLS.cxx), module(V32IDE_TOOLS.bas), module(V32IDE_TOOLS.sound), unpack(V32IDE_TOOLS.sdk)]);
++  const [cc, as, lua, cs, cxx, bas, pic, snd, pack] = await Promise.all([module(V32IDE_TOOLS.cc), module(V32IDE_TOOLS.as), module(V32IDE_TOOLS.lua), module(V32IDE_TOOLS.cs), module(V32IDE_TOOLS.cxx), module(V32IDE_TOOLS.bas), module(V32IDE_TOOLS.pic), module(V32IDE_TOOLS.sound), unpack(V32IDE_TOOLS.sdk)]);
+   const sdk = {}, list = JSON.parse(new TextDecoder().decode(pack.subarray(4, 4 + new DataView(pack.buffer).getUint32(0, true))));
+   let at = 4 + new DataView(pack.buffer).getUint32(0, true);
+   for (const [name, size] of list) { sdk[name] = pack.subarray(at, at + size); at += size; }
+@@ -12,7 +12,7 @@ const ready = (async () => {
+   let audio;
+   // MEDIAtoVIRCON is a file of its own, which the page fetches when the first file needs it
+   let media; const ask = () => new Promise((ok, no) => { const id = Math.random(); waiting[id] = { ok, no }; postMessage({ audio: id, media: true }); });
+-  tools = { media: () => media = media || ask().then(async m => { importScripts(URL.createObjectURL(new Blob([m.js], { type: 'text/javascript' }))); return tool(V32MEDIA, await module(m.wasm)); }), audio: () => audio = audio || V32AUDIO.make(tool(V32SOUND, snd)), cc: tool(V32CC, cc), as: tool(V32AS, as), lua: tool(V32LUA, lua), cs: tool(V32CS, cs), cxx: tool(V32CXX, cxx), bas: tool(V32BASIC, bas), sdk };
++  tools = { media: () => media = media || ask().then(async m => { importScripts(URL.createObjectURL(new Blob([m.js], { type: 'text/javascript' }))); return tool(V32MEDIA, await module(m.wasm)); }), audio: () => audio = audio || V32AUDIO.make(tool(V32SOUND, snd)), cc: tool(V32CC, cc), as: tool(V32AS, as), lua: tool(V32LUA, lua), cs: tool(V32CS, cs), cxx: tool(V32CXX, cxx), bas: tool(V32BASIC, bas), pic: tool(V32PIC, pic), sdk };
+ })();
+ const decodeAudio = data => new Promise((ok, no) => { const id = Math.random(); waiting[id] = { ok, no }; postMessage({ audio: id, data }); });
+ // C#: what the console's library and the usual classes offer, from the library's own source
+@@ -56,7 +56,7 @@ onmessage = async e => {
+         for (const f of t.matchAll(/^((?:int|float|void|bool|\w+)\*?)\s+(\w+)\(([^)]*)\)/gm)) out.push({ label: f[2], detail: `(${f[3].trim().replace(/\s+/g, ' ')}) ${f[1]}`, info: from, type: 'function' });
+         for (const f of t.matchAll(/^\s*#define\s+(\w+)\s+\S/gm)) out.push({ label: f[1], info: from, type: 'constant' });
+       }
+-      return postMessage({ id: m.id, result: { c: out, lua: JSON.parse(new TextDecoder().decode(tools.sdk['lua/words.json'])), cxx: cplusplus(tools.sdk), bas: JSON.parse(new TextDecoder().decode(tools.sdk['basic/words.json'])), cs: csharp(n => new TextDecoder().decode(tools.sdk['cs/' + n])) } });
++      return postMessage({ id: m.id, result: { c: out, lua: JSON.parse(new TextDecoder().decode(tools.sdk['lua/words.json'])), cxx: cplusplus(tools.sdk), pic: 'let color background box text when frame'.split(' ').map(label => ({ label, type: 'keyword' })), bas: JSON.parse(new TextDecoder().decode(tools.sdk['basic/words.json'])), cs: csharp(n => new TextDecoder().decode(tools.sdk['cs/' + n])) } });
+     }
+     const r = await V32BUILD.build(m.build, tools, decodeAudio);
+     postMessage({ id: m.id, result: r }, r.rom ? [r.rom.buffer] : []);
+diff --git a/lang/ide.es.json b/lang/ide.es.json
+index 04be059..893ccb5 100644
+--- a/lang/ide.es.json
++++ b/lang/ide.es.json
+@@ -464,5 +464,8 @@
+  "A program can have 64 instruments at most": "Un programa puede tener como máximo 64 instrumentos",
+  "{0} is used by {1}: change those channels first": "{0} se usa en {1}: cambia antes esos canales",
+  "'{0}' cannot be the name: use letters, digits and _, not starting with a digit, and not a name already in the file": "«{0}» no puede ser el nombre: usa letras, cifras y _, sin empezar por cifra, y que no esté ya en el archivo",
+- "(a .c file is the program here, so this is a C project: {0} not built)": "(aquí el programa es un archivo .c, así que es un proyecto en C: no se compila {0})"
++ "(a .c file is the program here, so this is a C project: {0} not built)": "(aquí el programa es un archivo .c, así que es un proyecto en C: no se compila {0})",
++ "several .pic files: call the one to build main.pic": "varios archivos .pic: llama main.pic al que hay que compilar",
++ "v32pic: a moving picture": "v32pic: una imagen en movimiento",
++ "the sun rises, and sets": "el sol sale y se pone"
+ }
+diff --git a/lang/ide.fr.json b/lang/ide.fr.json
+index 6ecbced..1702052 100644
+--- a/lang/ide.fr.json
++++ b/lang/ide.fr.json
+@@ -464,5 +464,8 @@
+  "A program can have 64 instruments at most": "Un programme peut avoir 64 instruments au plus",
+  "{0} is used by {1}: change those channels first": "{0} est utilisé par {1} : modifiez d’abord ces canaux",
+  "'{0}' cannot be the name: use letters, digits and _, not starting with a digit, and not a name already in the file": "« {0} » ne peut pas être le nom : utilisez des lettres, des chiffres et _, sans commencer par un chiffre, et un nom absent du fichier",
+- "(a .c file is the program here, so this is a C project: {0} not built)": "(ici, le programme est un fichier .c : c’est donc un projet en C, et {0} n’est pas construit)"
++ "(a .c file is the program here, so this is a C project: {0} not built)": "(ici, le programme est un fichier .c : c’est donc un projet en C, et {0} n’est pas construit)",
++ "several .pic files: call the one to build main.pic": "plusieurs fichiers .pic : appelez main.pic celui qu’il faut construire",
++ "v32pic: a moving picture": "v32pic : une image animée",
++ "the sun rises, and sets": "le soleil se lève, et se couche"
+ }
+diff --git a/tools/ide.py b/tools/ide.py
+index 63725e1..0f17a47 100644
+--- a/tools/ide.py
++++ b/tools/ide.py
+@@ -14,8 +14,8 @@ for d, _, files in sorted(os.walk(os.path.join(tools, 'sdk'))):
+     for f in sorted(files):
+         data = read(d, f); names.append([os.path.relpath(os.path.join(d, f), os.path.join(tools, 'sdk')).replace(os.sep, '/'), len(data)]); blob += data
+ index = json.dumps(names).encode()
+-worker = 'const V32IDE_TOOLS = %s;\n' % json.dumps({'cxx': packed(read(tools, 'v32cxx.wasm')), 'bas': packed(read(tools, 'v32basic.wasm')), 'cs': packed(read(tools, 'v32cs.wasm')), 'sound': packed(read(tools, 'v32sound.wasm')), 'lua': packed(read(tools, 'v32lua.wasm')), 'cc': packed(read(tools, 'v32cc.wasm')), 'as': packed(read(tools, 'v32as.wasm')), 'sdk': packed(struct.pack('<I', len(index)) + index + blob)})
+-worker += text(tools, 'v32cc.js') + '\n' + text(tools, 'v32as.js') + '\n' + text(tools, 'v32lua.js') + '\n' + text(tools, 'v32cs.js') + '\n' + text(tools, 'v32cxx.js') + '\n' + text(tools, 'v32basic.js') + '\n' + text(tools, 'v32sound.js') + '\n' + lang + text(here, 'audio.js') + '\n' + text(here, 'build.js') + '\n' + text(here, 'worker.js')
++worker = 'const V32IDE_TOOLS = %s;\n' % json.dumps({'pic': packed(read(tools, 'v32pic.wasm')), 'cxx': packed(read(tools, 'v32cxx.wasm')), 'bas': packed(read(tools, 'v32basic.wasm')), 'cs': packed(read(tools, 'v32cs.wasm')), 'sound': packed(read(tools, 'v32sound.wasm')), 'lua': packed(read(tools, 'v32lua.wasm')), 'cc': packed(read(tools, 'v32cc.wasm')), 'as': packed(read(tools, 'v32as.wasm')), 'sdk': packed(struct.pack('<I', len(index)) + index + blob)})
++worker += text(tools, 'v32cc.js') + '\n' + text(tools, 'v32as.js') + '\n' + text(tools, 'v32lua.js') + '\n' + text(tools, 'v32cs.js') + '\n' + text(tools, 'v32cxx.js') + '\n' + text(tools, 'v32basic.js') + '\n' + text(tools, 'v32pic.js') + '\n' + text(tools, 'v32sound.js') + '\n' + lang + text(here, 'audio.js') + '\n' + text(here, 'build.js') + '\n' + text(here, 'worker.js')
+ js = '''/*! The IDE of v32emu. Copyright (c) 2026 Matthew Haas, BSD 3-clause license. Contains v32cc, v32as, v32lua, v32cs, v32c++ and V32BASIC with their headers and libraries, sound decoders by David
+  * Reid (dr_libs) and Sean Barrett (stb_vorbis), both public domain,
+  * and the console's headers from Vircon32's DevTools (Copyright 2021-2024 Carra, BSD 3-clause). */

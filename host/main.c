@@ -17,6 +17,7 @@
 #include "devices.h"
 #include "console.h"
 #include "v32debug.h"
+#include "lang.h"
 
 #define FRAME_NS (SDL_NS_PER_SECOND / 60)
 
@@ -110,7 +111,7 @@ static void plug(SDL_JoystickID id)
     if (p == PADS || !(pad[p] = SDL_OpenGamepad(id))) return;
     v32_connect(p, 1);
     char t[128];
-    SDL_snprintf(t, sizeof t, "Gamepad %d: %s", p + 1, SDL_GetGamepadName(pad[p]));
+    SDL_snprintf(t, sizeof t, T("Gamepad %d: %s"), p + 1, SDL_GetGamepadName(pad[p]));
     say(t);
 }
 
@@ -164,10 +165,10 @@ static void set_devices(int keyboard, int mouse)   // on these gamepad ports; -1
     if ((ids = SDL_GetGamepads(NULL))) for (int i = 0; ids[i]; i++) plug(ids[i]);
     SDL_free(ids);
     if (devices_keyboard_port() >= 0) SDL_StartTextInput(window); else SDL_StopTextInput(window);
-    char t[160] = "", *end = t;
-    if (keyboard >= 0) end += SDL_snprintf(t, sizeof t, "Keyboard (v32kbd) on gamepad %d: Ctrl+Alt with v32emu's own keys. ", keyboard + 1);
-    if (mouse >= 0) SDL_snprintf(end, sizeof t - (end - t), "Mouse (v32mouse) on gamepad %d: click to begin, Ctrl+Alt ends. ", mouse + 1);
-    if (keyboard < 0 && mouse < 0) SDL_strlcpy(t, "The keyboard is a gamepad again, and the mouse is free", sizeof t);
+    char t[256] = "", *end = t;
+    if (keyboard >= 0) end += SDL_snprintf(t, sizeof t, T("Keyboard (v32kbd) on gamepad %d: Ctrl+Alt with v32emu's own keys. "), keyboard + 1);
+    if (mouse >= 0) SDL_snprintf(end, sizeof t - (end - t), T("Mouse (v32mouse) on gamepad %d: click to begin, Ctrl+Alt ends. "), mouse + 1);
+    if (keyboard < 0 && mouse < 0) SDL_strlcpy(t, T("The keyboard is a gamepad again, and the mouse is free"), sizeof t);
     say(t);
 }
 
@@ -233,7 +234,20 @@ static const char *name_of(const char *path)
     return p;
 }
 
-// GAME.memc among the user's files, made blank (all zeros) the first time
+// a memory card is made blank (all zeros) the first time
+static bool make_card(const char *path)
+{
+    if (SDL_GetPathInfo(path, NULL)) return true;
+    size_t size = 8 + 0x40000 * 4;
+    char *blank = SDL_calloc(1, size);
+    SDL_memcpy(blank, "V32-MEMC", 8);
+    bool ok = SDL_SaveFile(path, blank, size);
+    SDL_free(blank);
+    if (!ok) say(T("Could not make a memory card: progress will not be saved"));
+    return ok;
+}
+
+// GAME.memc among the user's files
 static char *own_card(const char *cart)
 {
     char *path = NULL, name[200];
@@ -247,15 +261,8 @@ static char *own_card(const char *cart)
     char *dot = SDL_strrchr(name, '.');
     if (dot) *dot = 0;
     SDL_asprintf(&path, "%s%s.memc", dir, name);
-    if (SDL_GetPathInfo(path, NULL)) return path;
-    size_t size = 8 + 0x40000 * 4;
-    char *blank = SDL_calloc(1, size);
-    SDL_memcpy(blank, "V32-MEMC", 8);
-    bool ok = SDL_SaveFile(path, blank, size);
-    SDL_free(blank);
-    if (ok) return path;
+    if (make_card(path)) return path;
     SDL_free(path);
-    say("Could not make a memory card: progress will not be saved");
     return NULL;
 }
 
@@ -291,7 +298,7 @@ static void name_cart(const char *name)              // before it is switched on
 {
     SDL_strlcpy(cart_name, name, sizeof cart_name);
     char *own = card_path ? NULL : own_card(name);
-    v32_set_card(card_path ? card_path : own);
+    v32_set_card(!card_path ? own : make_card(card_path) ? card_path : NULL);
     SDL_free(own);
     char title[256];
     SDL_snprintf(title, sizeof title, "%s - v32emu", name_of(name));
@@ -329,6 +336,7 @@ static bool insert_file(const char *path)
 
 // ---- what the web page calls ----
 
+EMSCRIPTEN_KEEPALIVE void v32web_language(const char *name) { lang_use(name); }
 EMSCRIPTEN_KEEPALIVE int  v32web_insert(const char *name, const void *data, int size) { return insert(name, data, (size_t)size); }
 // The page is still fetching this cartridge: the BIOS starts, and goes on until it looks for it. "": it will not come
 EMSCRIPTEN_KEEPALIVE void v32web_expect(const char *name)
@@ -481,7 +489,7 @@ EMSCRIPTEN_KEEPALIVE void v32web_command(int c)
                                     { 'e', F_RANDOM }, { 't', F_TRACE }, { 'm', F_TRACE }, { 'f', F_FULLSCREEN }, { 'k', F_DEVICES }, { 'u', F_DEVICES },
                                     { 'b', F_DEBUGGER }, { 'x', F_DEBUGGER }, { 'z', F_DEBUGGER }, { 'g', F_DEBUGGER } };
     for (unsigned i = 0; i < SDL_arraysize(need); i++) if (need[i][0] == c && !(features & need[i][1])) return;
-    if (expected && (c == 'b' || c == 'x' || c == 'z' || c == 'g' || c == 't' || c == 'm')) { say("The cartridge is still loading"); return; }
+    if (expected && (c == 'b' || c == 'x' || c == 'z' || c == 'g' || c == 't' || c == 'm')) { say(T("The cartridge is still loading")); return; }
     if (v32dbg_active()) {                         // the panel's keys, in its words
         if (c == 'p') { v32dbg_stop(); return; }
         if (c == 'n' || c == 'i') { debug_line(c == 'n' ? "run 1" : "step"); return; }
@@ -505,7 +513,7 @@ EMSCRIPTEN_KEEPALIVE void v32web_command(int c)
         break; }
     case 'e':
         fix_random(!fixed_random);
-        say(fixed_random ? "Random numbers fixed. F2 restarts with the clock fixed too" : "Random numbers as the program seeds them");
+        say(fixed_random ? T("Random numbers fixed. F2 restarts with the clock fixed too") : T("Random numbers as the program seeds them"));
         break;
     case 't': say(trace_toggle(running ? cart_name : "")); break;
     case 'm': say(trace_marker()); break;
@@ -515,9 +523,30 @@ EMSCRIPTEN_KEEPALIVE void v32web_command(int c)
 
 // ---- SDL's callbacks ----
 
+// Of the texts: --lang=, else $V32EMU_LANG, else the computer's. A page chooses for itself (v32web_language)
+static void choose_language(int argc, char **argv)
+{
+    const char *name = NULL;
+    for (int i = 1; i < argc; i++) if (!SDL_strncmp(argv[i], "--lang=", 7)) name = argv[i] + 7;
+#ifndef __EMSCRIPTEN__
+    if (!name) name = SDL_getenv("V32EMU_LANG");
+    if (!name || !*name) {
+        SDL_Locale **l = SDL_GetPreferredLocales(NULL);
+        for (int i = 0; l && l[i]; i++) {
+            const char *c = l[i]->language;
+            if (!SDL_strcmp(c, "en") || !SDL_strcmp(c, "es") || !SDL_strcmp(c, "fr")) { lang_use(c); break; }
+        }
+        SDL_free(l);
+        return;
+    }
+#endif
+    lang_use(name);
+}
+
 SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
 {
     (void)state;
+    choose_language(argc, argv);
     for (int i = 1; i < argc; i++) {
         int used = trace_option(argc, argv, i);
         if (used) { i += used - 1; continue; }
@@ -534,14 +563,18 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
         else if (!SDL_strcmp(argv[i], "--host-math")) v32_set_host_math(1);
         else if (!SDL_strncmp(argv[i], "--mouse-counts=", 15)) mouse_counts = SDL_clamp(SDL_atoi(argv[i] + 15), 1, 16);
         else if (argv[i][0] != '-') cart_path = argv[i];
-        else {
-            SDL_Log("v32emu " VERSION "\nusage: v32emu [-B BIOS.v32] [-M CARD.memc] [options] [CART.v32]\n"
-                    "The BIOS is also looked for in $V32BIOS and as StandardBios.v32 beside the program.\n"
-                    "  --panel               start with the debug panel open\n"
-                    "  --features=LIST       only these of open,restart,panel,random,trace,fullscreen,devices,debugger; or -panel,-trace: all but these\n"
-                    "  --fixed-rng[=N]       the same random numbers (seed N, default 1) and clock in every run (F6)\n"
-                    "  --host-math           float instructions as this computer does them, not the same everywhere\n%s"
-                    "  --mouse-counts=N      how far the mouse moves for one step, 1-16 (default 2)\n%s", devices_help, trace_help);
+        else if (SDL_strncmp(argv[i], "--lang=", 7)) {     // --lang has been read
+            SDL_Log("v32emu " VERSION "\n%s%s%s%s%s%s%s%s%s%s",
+                    T("usage: v32emu [-B BIOS.v32] [-M CARD.memc] [options] [CART.v32]\n"),
+                    T("The BIOS is also looked for in $V32BIOS and as StandardBios.v32 beside the program.\n"),
+                    T("  --panel               start with the debug panel open\n"),
+                    T("  --features=LIST       only these of open,restart,panel,random,trace,fullscreen,devices,debugger; or -panel,-trace: all but these\n"),
+                    T("  --fixed-rng[=N]       the same random numbers (seed N, default 1) and clock in every run (F6)\n"),
+                    T("  --host-math           float instructions as this computer does them, not the same everywhere\n"),
+                    devices_help(),
+                    T("  --mouse-counts=N      how far the mouse moves for one step, 1-16 (default 2)\n"),
+                    T("  --lang=en|es|fr       the language of v32emu's own texts (default: $V32EMU_LANG, else the computer's)\n"),
+                    trace_help());
             return SDL_APP_FAILURE;
         }
     }
@@ -550,22 +583,22 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
 #ifdef __EMSCRIPTEN__
     SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT, "#canvas");      // leave the page's own controls their keys
 #endif
-    if (!SDL_Init(SDL_INIT_VIDEO)) { SDL_Log("video: %s", SDL_GetError()); return SDL_APP_FAILURE; }
-    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) SDL_Log("no controllers: %s", SDL_GetError());
+    if (!SDL_Init(SDL_INIT_VIDEO)) { SDL_Log(T("video: %s"), SDL_GetError()); return SDL_APP_FAILURE; }
+    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) SDL_Log(T("no controllers: %s"), SDL_GetError());
     if (!SDL_CreateWindowAndRenderer("v32emu", (V32_WIDTH + (panel ? PANEL_W : 0)) * 2, V32_HEIGHT * 2, SDL_WINDOW_RESIZABLE, &window, &renderer)) {
-        SDL_Log("window: %s", SDL_GetError());
+        SDL_Log(T("window: %s"), SDL_GetError());
         return SDL_APP_FAILURE;
     }
     SDL_SetRenderVSync(renderer, 1);
     size_view();
     screen = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XBGR8888, SDL_TEXTUREACCESS_STREAMING, V32_WIDTH, V32_HEIGHT);
-    if (!screen) { SDL_Log("screen: %s", SDL_GetError()); return SDL_APP_FAILURE; }
+    if (!screen) { SDL_Log(T("screen: %s"), SDL_GetError()); return SDL_APP_FAILURE; }
     if (SDL_InitSubSystem(SDL_INIT_AUDIO)) {
         SDL_AudioSpec spec = { SDL_AUDIO_S16, 2, 44100 };
         audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, NULL, NULL);
         if (audio) SDL_ResumeAudioStreamDevice(audio);
     }
-    if (!audio) SDL_Log("no sound: %s", SDL_GetError());
+    if (!audio) SDL_Log(T("no sound: %s"), SDL_GetError());
 
 #ifdef __EMSCRIPTEN__
     trace_folder("/trace/out/");
@@ -584,7 +617,7 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
     size_t size;
     void *data = SDL_LoadFile(bios_path, &size);
     if (data) v32_load_bios(bios_path, data, size);
-    else say("No BIOS: use -B, or drop StandardBios.v32 on the window");
+    else say(T("No BIOS: use -B, or drop StandardBios.v32 on the window"));
     SDL_free(data);
     SDL_free(found);
     if (cart_path) insert_file(cart_path);

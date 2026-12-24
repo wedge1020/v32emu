@@ -1,3 +1,5 @@
+**English** | [Español](WEB.es.md) | [Français](WEB.fr.md)
+
 # v32emu in web pages
 
 `make web` puts these in `build/web/`:
@@ -57,6 +59,7 @@ Attributes of the `data-v32emu` element:
 | `data-card="FILE"` | the memory card to start with, the first time |
 | `data-fixed-rng[="N"]` | the same random numbers (seed N, else 1) and clock in every run |
 | `data-host-math` | float instructions as the visitor's computer does them |
+| `data-lang="LL"` | the page's language, `en`, `es` or `fr`, without the menu that lets the visitor choose. Otherwise it is what the visitor chose, or the browser's language |
 | `data-whole` | the emulator fills the page and sets its title (`data-title="..."` chooses it) |
 | `data-keyboard="N"`, `data-mouse="N"` | the keyboard is a v32kbd, the mouse a v32mouse (v32io), on gamepad N, 1 to 4 (without a number: 3 and 4) |
 | `data-dev-0="SPEC"` to `data-dev-3` | what is on that channel of v32dev: see below |
