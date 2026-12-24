@@ -55,6 +55,8 @@ v32emu [-B BIOS.v32] [-M CARD.memc] [options] [GAME.v32]
   --features=LIST       solo estas de open,restart,panel,random,trace,fullscreen,devices,debugger,menu; o -panel,-trace: todas menos esas
   --fixed-rng[=N]       los mismos números aleatorios (semilla N, por defecto 1) y el mismo reloj en cada ejecución (F6)
   --host-math           instrucciones de coma flotante como las hace este equipo, no iguales en todas partes
+  --turbo               hasta 500000 ciclos por fotograma, el doble que la consola
+  --version             mostrar la versión y terminar
   --v32kbd[=PORT]       un teclado v32io en el puerto de mando PORT (0-3, por defecto 2: mando 3)
   --v32mouse[=PORT]     un ratón v32io en el puerto PORT (por defecto 3: mando 4)
   --mouse-counts=N      cuánto se mueve el ratón para un paso, 1-16 (por defecto 2)
@@ -63,7 +65,7 @@ v32emu [-B BIOS.v32] [-M CARD.memc] [options] [GAME.v32]
   --v32trace-meta=FILE  --v32trace-labels=FILE  --v32trace-norestart  --v32trace-continue
 ```
 
-La BIOS es la de `-B`; si no, la de `$V32BIOS`; si no, la de los ajustes (`bios=` en `~/.local/v32emu/settings`: la elegida en el menú, o la primera que se encontró); si no, `StandardBios.v32` junto al programa, en `~/.local/v32emu/` o donde la tiene el emulador original
+La BIOS es la de `-B`; si no, la de `$V32BIOS`; si no, la de los ajustes (`bios=` en `~/.local/v32emu/settings`: la elegida en el menú, o la primera que se encontró); si no, `StandardBios.v32` junto al programa, en `~/.local/v32emu/bios/` o donde la tiene el emulador original
 (`/usr/local/Vircon32/Emulator/Bios/`); si no, la StubBios que se instaló con v32emu. Las ROM también se pueden soltar sobre la ventana.
 Cada cartucho recibe su propia tarjeta de memoria, creada sola (ver «Tus archivos»; en un navegador se guarda en su IndexedDB, con botones para guardarla en un
 archivo y volver a cargarla). La página del navegador arranca con StubBios, y recuerda otra BIOS una vez que abres una.
@@ -100,6 +102,7 @@ Están en `~/.local/v32emu/` (en Windows, `%APPDATA%\v32tools\v32emu\`), o en `$
 
 | | |
 |---|---|
+| `~/.local/v32emu/bios/` | tus propias BIOS; el menú las muestra |
 | `~/.local/v32emu/cards/GAME.memc` | la tarjeta de memoria de `GAME.v32`, creada vacía la primera vez, y escrita mientras se juega, al final de cada fotograma en el que el juego haya guardado |
 | `~/.local/v32emu/states/GAME-N.state` | la ranura N |
 | `~/.local/v32emu/screenshots/`, `.../traces/` | las imágenes y las grabaciones de V32TRACE |
@@ -210,6 +213,7 @@ lo crea `tests/baseline.sh V32SIM_BINARY DIR` a partir de dos juegos.
 - `tests/ide_cxx.js`: las demos y pruebas de v32c++, y los ejemplos y pruebas de V32BASIC, del mismo modo
 - `tests/ide_paths.js`: qué imagen o sonido convierte un archivo de compilación en qué `.vtex` o `.vsnd`, nombres iguales en varias carpetas, mapas de baldosas, v32opt
 - `tests/tiles_page.py`: el editor de mapas de baldosas, v32opt con un punto de interrupción, y lo que puede decidir una página, en Chromium
+- `tests/panes_page.py`: los bordes entre los paneles, en Chromium
 - `tests/menu/menu.py`: el menú, las carpetas, las tarjetas y los estados del programa de escritorio, con teclas y clics reales bajo Xvfb
 - `tests/cards_page.py`: dos pestañas de una misma carpeta conservan cada una las tarjetas de memoria de la otra
 - `tests/ide_firefox.py`: el IDE en Firefox (necesita geckodriver)

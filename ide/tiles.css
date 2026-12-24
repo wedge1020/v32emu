@@ -1,9 +1,10 @@
-.v32ide .tm-root .px-side { width: 236px; display: flex; flex-direction: column; gap: 8px; }
+.v32ide .tm-root .px-side { width: var(--side-w, 236px); display: flex; flex-direction: column; gap: 8px; container-type: size; }
+.v32ide .tm-root.px-narrow .px-side { width: auto; }
 .v32ide .tm-root .px-side h3 { margin: 4px 0 0; }
 .v32ide .tm-root :is(p, .px-row, label.px-field) { margin: 0; }
 .v32ide .tm-root select { font: inherit; color: var(--text); background: #1d2731; border: 1px solid var(--line); border-radius: 6px; padding: 3px 7px; min-height: 28px; min-width: 0; max-width: 100%; }
 .v32ide .tm-root select:focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
-.v32ide .tm-pick { position: relative; min-height: 60px; max-height: 340px; flex: 0 0 auto; overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: #0c1116; }
+.v32ide .tm-pick { position: relative; min-height: 60px; max-height: max(340px, 100cqh - 330px); flex: 0 0 auto; overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: #0c1116; }
 .v32ide .tm-pick canvas { display: block; cursor: crosshair; image-rendering: pixelated; touch-action: pan-y; }
 .v32ide .tm-root ol { border: 1px solid var(--line); border-radius: 6px; max-height: 150px; overflow: auto; flex: none; }
 .v32ide .tm-root ol li { display: flex; align-items: center; }
@@ -11,4 +12,4 @@
 .v32ide .tm-root ol li button { display: block; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .v32ide .tm-line { margin: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #0c1116; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
 .v32ide .tm-root form.px-row { margin: 0; }
-.v32ide .px-narrow .tm-pick { max-height: 200px; }
+.v32ide .px-narrow .tm-pick { max-height: max(200px, 100cqh - 110px); }

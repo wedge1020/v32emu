@@ -59,6 +59,7 @@ Attributes of the `data-v32emu` element:
 | `data-card="FILE"` | the memory card to start with, the first time |
 | `data-fixed-rng[="N"]` | the same random numbers (seed N, else 1) and clock in every run |
 | `data-host-math` | float instructions as the visitor's computer does them |
+| `data-turbo` | up to 500000 cycles a frame, twice what the console has |
 | `data-lang="LL"` | the page's language, `en`, `es` or `fr`, without the menu that lets the visitor choose. Otherwise it is what the visitor chose, or the browser's language |
 | `data-whole` | the emulator fills the page and sets its title (`data-title="..."` chooses it) |
 | `data-keyboard="N"`, `data-mouse="N"` | the keyboard is a v32kbd, the mouse a v32mouse (v32io), on gamepad N, 1 to 4 (without a number: 3 and 4) |

@@ -55,6 +55,8 @@ v32emu [-B BIOS.v32] [-M CARD.memc] [options] [GAME.v32]
   --features=LIST       only these of open,restart,panel,random,trace,fullscreen,devices,debugger,menu; or -panel,-trace: all but these
   --fixed-rng[=N]       the same random numbers (seed N, default 1) and clock in every run (F6)
   --host-math           float instructions as this computer does them, not the same everywhere
+  --turbo               up to 500000 cycles a frame, twice what the console has
+  --version             print the version and end
   --v32kbd[=PORT]       a v32io keyboard on gamepad port PORT (0-3, default 2: gamepad 3)
   --v32mouse[=PORT]     a v32io mouse on port PORT (default 3: gamepad 4)
   --mouse-counts=N      how far the mouse moves for one step, 1-16 (default 2)
@@ -63,7 +65,7 @@ v32emu [-B BIOS.v32] [-M CARD.memc] [options] [GAME.v32]
   --v32trace-meta=FILE  --v32trace-labels=FILE  --v32trace-norestart  --v32trace-continue
 ```
 
-The BIOS is `-B`, else `$V32BIOS`, else the one in the settings (`bios=` in `~/.local/v32emu/settings`: the one chosen in the menu, or the first that was found), else `StandardBios.v32` beside the program, in `~/.local/v32emu/`, or where the stock emulator has it
+The BIOS is `-B`, else `$V32BIOS`, else the one in the settings (`bios=` in `~/.local/v32emu/settings`: the one chosen in the menu, or the first that was found), else `StandardBios.v32` beside the program, in `~/.local/v32emu/bios/`, or where the stock emulator has it
 (`/usr/local/Vircon32/Emulator/Bios/`), else the StubBios that was installed with v32emu. ROMs can also be dropped on the window.
 Each cartridge gets its own memory card, made by itself (see "Your files"; in a browser it is kept in its IndexedDB, with buttons to save it to a
 file and load it back). The browser page starts with StubBios, and remembers another BIOS once you open one.
@@ -100,6 +102,7 @@ They are in `~/.local/v32emu/` (on Windows `%APPDATA%\v32tools\v32emu\`), or in 
 
 | | |
 |---|---|
+| `~/.local/v32emu/bios/` | BIOSes of your own; the menu lists them |
 | `~/.local/v32emu/cards/GAME.memc` | the memory card of `GAME.v32`, made empty the first time, and written while the game plays, at the end of each frame in which it saved |
 | `~/.local/v32emu/states/GAME-N.state` | slot N |
 | `~/.local/v32emu/screenshots/`, `.../traces/` | pictures, and V32TRACE recordings |
@@ -210,6 +213,7 @@ by `tests/baseline.sh V32SIM_BINARY DIR` from two games.
 - `tests/ide_cxx.js`: v32c++'s demos and tests, V32BASIC's samples and tests, likewise
 - `tests/ide_paths.js`: which picture or sound a build file converts into which `.vtex` or `.vsnd`, equal names in several folders, tile maps, v32opt
 - `tests/tiles_page.py`: the tile map editor, v32opt with a breakpoint, and what a page can decide, in Chromium
+- `tests/panes_page.py`: the borders between the panes, in Chromium
 - `tests/menu/menu.py`: the desktop program's menu, folders, cards and states, with real keys and clicks under Xvfb
 - `tests/cards_page.py`: two tabs of one folder keep each other's memory cards
 - `tests/ide_firefox.py`: the IDE in Firefox (needs geckodriver)

@@ -119,7 +119,7 @@ index 7aae615..bfaec44 100644
        keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, ...lintKeymap, indentWithTab]),
        readOnly.of([]),
 diff --git a/ide/ide.js b/ide/ide.js
-index 704e6b8..9171b46 100644
+index 913df17..82c446f 100644
 --- a/ide/ide.js
 +++ b/ide/ide.js
 @@ -22,12 +22,12 @@ const ACTIONS = ['projects', 'new', 'import', 'folder', 'export', 'options', 'ge
@@ -137,7 +137,7 @@ index 704e6b8..9171b46 100644
  const isText = f => textual.test(extension(f)) || /^(makefile|readme|license)$/i.test(nameOf(f)) || !opaque.test(extension(f)) && !!files[f] && looksText(files[f]);
  const looksText = d => {                               // a file of the project's own kind, level.lev perhaps: is it something to read?
    const some = d.subarray(0, 4000); if (some.some(b => b < 32 && b !== 9 && b !== 10 && b !== 13 || b === 127)) return false;
-@@ -226,7 +226,7 @@ async function openProject(n) {
+@@ -236,7 +236,7 @@ async function openProject(n) {
    try { localStorage.setItem('v32ide:' + drawer, n); } catch (e) {}
    await listProjects(); listFiles(); showFile(files[about.file] ? about.file : first());
  }
@@ -146,7 +146,7 @@ index 704e6b8..9171b46 100644
  async function listProjects() {
    const l = await kept.projects(); $('projects').innerHTML = l.map(n => `<option>${esc(n)}</option>`).join(''); $('projects').value = name;
  }
-@@ -420,7 +420,7 @@ async function unzip(b) {
+@@ -430,7 +430,7 @@ async function unzip(b) {
  
  // ---- building ----
  let worker, number = 0, last = null, busy = false; const answers = {};
@@ -155,7 +155,7 @@ index 704e6b8..9171b46 100644
  let media = null;
  const loadMedia = () => window.V32IDE_MEDIA ? Promise.resolve(window.V32IDE_MEDIA) : new Promise((ok, no) => {
    const s = document.createElement('script'); s.src = new URL('media.js', here.src || location.href).href;
-@@ -538,11 +538,11 @@ function startEmulator() {
+@@ -548,11 +548,11 @@ function startEmulator() {
    const names = shown => { const mine = new Set(), lua = /\.(lua|p8)$/i.test(shown), basic = /\.(bas|bi)$/i.test(shown); for (const f in files) if (basic) { if (/\.(bas|bi)$/i.test(f)) for (const m of text(files[f]).matchAll(/^[ \t]*(?:SUB|FUNCTION|CONST|TYPE|DIM(?:[ \t]+SHARED)?)[ \t]+(\w+[$%&!#]?)/gmi)) mine.add(m[1]); } else if (lua && /\.(lua|p8)$/i.test(f)) for (const m of text(files[f]).matchAll(/\bfunction\s+([\w.:]+)|^[ \t]*(?:local\s+)?(\w+)\s*=[^=]|^--#(?:texture|sound|tilemap|tone)\s+(\w+)/gm)) mine.add(m[1] || m[2] || m[3]); else if (!lua && /\.(c|h|cs|cpp|cc|cxx|hpp|hh|hxx|asm|inc)$/i.test(f)) for (const m of text(files[f]).matchAll(/^[ \t]*(?:#\s*define\s+(\w+)|(?:[\w*]+\s+)+\*?(\w+)\s*\(|(\w+):)/gm)) mine.add(m[1] || m[2] || m[3]); return [...mine].map(label => ({ label, type: 'variable' })); };
    editor = V32EDITOR.make($('editor'), {
      changed, breaksChanged(lines) { if (lines.length) breaks()[file] = lines; else delete breaks()[file]; remember(); if (emulator() && last && last.ok) sync(false); },
@@ -223,35 +223,35 @@ index 1dfd4ad..292f978 100644
      const r = await V32BUILD.build(m.build, tools, decodeAudio);
      postMessage({ id: m.id, result: r }, r.rom ? [r.rom.buffer] : []);
 diff --git a/lang/ide.es.json b/lang/ide.es.json
-index 10923e5..6b07866 100644
+index 8e68f13..51c4741 100644
 --- a/lang/ide.es.json
 +++ b/lang/ide.es.json
-@@ -536,5 +536,8 @@
-  "the tiles, by their numbers in the picture: 0 is empty, 1 grass, 2 brick": "las baldosas, por sus números en la imagen: 0 es vacío, 1 hierba, 2 ladrillo",
-  "is there brick at this pixel?": "¿hay ladrillo en este píxel?",
-  "a step only where all four corners stay out of the brick": "un paso solo donde las cuatro esquinas quedan fuera del ladrillo",
-- "This page has a mistake": "Esta página tiene un error"
-+ "This page has a mistake": "Esta página tiene un error",
+@@ -542,5 +542,8 @@
+  "Size of the list": "Tamaño de la lista",
+  "Width of the files": "Ancho de los archivos",
+  "Width of the emulator": "Ancho del emulador",
+- "Height of the output": "Alto de la salida"
++ "Height of the output": "Alto de la salida",
 + "several .pic files: call the one to build main.pic": "varios archivos .pic: llama main.pic al que hay que compilar",
 + "v32pic: a moving picture": "v32pic: una imagen en movimiento",
 + "the sun rises, and sets": "el sol sale y se pone"
  }
 diff --git a/lang/ide.fr.json b/lang/ide.fr.json
-index 03b4061..6be8aba 100644
+index 649a631..ecf065f 100644
 --- a/lang/ide.fr.json
 +++ b/lang/ide.fr.json
-@@ -536,5 +536,8 @@
-  "the tiles, by their numbers in the picture: 0 is empty, 1 grass, 2 brick": "les tuiles, par leurs numéros dans l’image : 0 est vide, 1 herbe, 2 brique",
-  "is there brick at this pixel?": "y a-t-il de la brique à ce pixel ?",
-  "a step only where all four corners stay out of the brick": "un pas seulement là où les quatre coins restent hors de la brique",
-- "This page has a mistake": "Cette page contient une erreur"
-+ "This page has a mistake": "Cette page contient une erreur",
+@@ -542,5 +542,8 @@
+  "Size of the list": "Taille de la liste",
+  "Width of the files": "Largeur des fichiers",
+  "Width of the emulator": "Largeur de l’émulateur",
+- "Height of the output": "Hauteur de la sortie"
++ "Height of the output": "Hauteur de la sortie",
 + "several .pic files: call the one to build main.pic": "plusieurs fichiers .pic : appelez main.pic celui qu’il faut construire",
 + "v32pic: a moving picture": "v32pic : une image animée",
 + "the sun rises, and sets": "le soleil se lève, et se couche"
  }
 diff --git a/tools/ide.py b/tools/ide.py
-index d30be94..ebb853a 100644
+index 9aedae4..864741c 100644
 --- a/tools/ide.py
 +++ b/tools/ide.py
 @@ -10,7 +10,7 @@ for l in langs:

@@ -38,19 +38,38 @@ const char *files_home(const char *folder)
 
 // ---- the BIOS ----
 
+// What the user has in his own folder for them, by name. StandardBios.v32 is among the places below
+static const char *own_bios(int i)
+{
+    static char **list, path[1300];
+    static int count;
+    if (!i) {
+        SDL_free(list);
+        list = SDL_GlobDirectory(files_home("bios/"), "*.v32", SDL_GLOB_CASEINSENSITIVE, &count);
+        if (!list) count = 0;
+        int n = 0;
+        for (int k = 0; k < count; k++) if (SDL_strcmp(list[k], "StandardBios.v32") && !SDL_strchr(list[k], '/')) list[n++] = list[k];
+        count = n;
+    }
+    if (i >= count) return NULL;
+    SDL_snprintf(path, sizeof path, "%s%s", files_home("bios/"), list[i]);
+    return path;
+}
+
 // The places where a BIOS may be, one after the other. false: no more; *path NULL: nothing is there
 bool files_bios_at(int i, const char **path)
 {
     static const struct { char from; const char *name; } place[] = {
         { 'p', "StandardBios.v32" },                                  // beside the program
-        { 'h', "StandardBios.v32" }, { 'h', "bios/StandardBios.v32" },
+        { 'h', "bios/StandardBios.v32" },                             // the user's
         { 'v', "/Emulator/Bios/StandardBios.v32" },                   // the stock emulator's
         { 'p', "../Vircon32/Emulator/Bios/StandardBios.v32" },
         { 'd', "/StubBios.v32" },                                     // what came with v32emu
         { 'p', "../Vircon32/v32tools/v32emu/StubBios.v32" }, { 'u', "/.local/lib/v32emu/StubBios.v32" } };
     static char p[1300], seen[SDL_arraysize(place)][1300];
     *path = NULL;
-    if (i < 0 || i >= (int)SDL_arraysize(place)) return false;
+    if (i < 0) return false;
+    if (i >= (int)SDL_arraysize(place)) return (*path = own_bios(i - (int)SDL_arraysize(place))) != NULL;
     char k = place[i].from;
     const char *from = k == 'p' ? SDL_GetBasePath() : k == 'h' ? home() : k == 'u' ? SDL_getenv("HOME") : k == 'd' ? V32EMU_DATA : VIRCON32_ROOT, *name = place[i].name;
     if (!from) return true;
@@ -72,7 +91,7 @@ char *files_bios(void)
 {
     const char *path = setting("bios", "");
     if (*path && SDL_GetPathInfo(path, NULL)) return SDL_strdup(path);
-    for (int i = 0; files_bios_at(i, &path); i++) if (path) return SDL_strdup(path);
+    for (int i = 0; files_bios_at(i, &path); i++) if (path) return SDL_strdup(path);      // the user's others too, if there is nothing else
     return NULL;
 }
 

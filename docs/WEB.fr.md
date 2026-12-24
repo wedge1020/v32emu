@@ -59,6 +59,7 @@ Les attributs de l’élément `data-v32emu` :
 | `data-card="FILE"` | la carte mémoire avec laquelle commencer, la première fois |
 | `data-fixed-rng[="N"]` | les mêmes nombres aléatoires (graine N, sinon 1) et la même horloge à chaque exécution |
 | `data-host-math` | les instructions flottantes comme les calcule l’ordinateur du visiteur |
+| `data-turbo` | jusqu’à 500000 cycles par trame, le double de la console |
 | `data-lang="LL"` | la langue de la page, `en`, `es` ou `fr`, sans le menu qui permet au visiteur de choisir. Sinon, c’est celle que le visiteur a choisie, ou celle du navigateur |
 | `data-whole` | l’émulateur remplit la page et fixe son titre (`data-title="..."` le choisit) |
 | `data-keyboard="N"`, `data-mouse="N"` | le clavier est un v32kbd, la souris un v32mouse (v32io), sur la manette N, de 1 à 4 (sans numéro : 3 et 4) |

@@ -1038,6 +1038,8 @@ function make(parent, on = {}) {
   });
   root.addEventListener('keyup', e => { if (e.key === ' ' && !e.target.matches('textarea, input[type=text], input[type=number]')) e.preventDefault(); });
 
+  const middle = root.querySelector('.tn-middle'), split = V32PANES.side({ root, middle, pane: root.querySelector('.tn-list'), key: 'tone', narrow: 'tn-narrow', label: tr('Size of the list'), first: true, least: 90 });
+  new ResizeObserver(() => { if (root.clientWidth) split.place(); }).observe(middle);
   new ResizeObserver(() => { const w = root.clientWidth, h = root.clientHeight; if (w) { root.classList.toggle('tn-narrow', w < 520); root.classList.toggle('tn-mid', w < 760); root.classList.toggle('tn-short', h < 560); } for (const t of $('mml').querySelectorAll('textarea')) grow(t); redraw(); }).observe(root);
   new ResizeObserver(() => { if (!geo || S.follow) centre(); redraw(); }).observe(scroll);
 

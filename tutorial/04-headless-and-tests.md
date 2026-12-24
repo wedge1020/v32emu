@@ -71,6 +71,8 @@ cartridge executes `HLT`, which most games never do.
 | `--seed=N` | initial seed of the random generator |
 | `--fixed-rng[=N]` | seed `N` whatever seed the program sets |
 | `--host-math` | float results as this computer gives them |
+| `--turbo` | up to 500000 cycles a frame, twice what the console has |
+| `--version` | print the version and end |
 | `--paint` | finish every frame's picture, as a window would |
 | `--debug=COMMANDS`, `--debug-from=N` | run v32sim's debugger with commands from a file, from power-on or after `N` frames |
 | `--v32kbd[=PORT]`, `--v32mouse[=PORT]`, `--v32dev-host=N=SPEC` | the devices, as in the window program |
@@ -442,6 +444,7 @@ These are not part of `make test`. The `.js` files run under Node against `build
 | `ide_page.py WEB` | the IDE in Chromium |
 | `ide_firefox.py WEB FIREFOX GECKODRIVER` | the IDE in Firefox (needs Selenium) |
 | `tiles_page.py WEB` | the tile map editor, the optimizer and what a page can decide, in Chromium |
+| `panes_page.py WEB` | the borders between the panes, in Chromium |
 | `menu/menu.py V32EMU BIOS TC` | the window program: the menu, save states, settings, the folders and memory cards |
 
 `TOOLS` is `build/ide` and `WEB` is `build/web`. Some of the Python tests look for the tool projects in the directory named

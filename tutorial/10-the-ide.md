@@ -307,7 +307,7 @@ Natively you would first run `png2vircon` and `wav2vircon`. In the IDE the defin
 
 Textures are at most 1024 x 1024 pixels, a title at most 63 characters, and a BIOS has exactly one texture and one sound. A file that is not found gives an error that names it and says that no build file explains where it comes from.
 
-The texture, tile map, music and sound editors open when you click a `.png`, `.tmx`, `.tone` or sound file. Chapters [13](13-textures.md), [20](20-tile-maps.md) and [14](14-sound.md) are about them. **Wide** puts the emulator away to give them room.
+The texture, tile map, music and sound editors open when you click a `.png`, `.tmx`, `.tone` or sound file. Chapters [13](13-textures.md), [20](20-tile-maps.md) and [14](14-sound.md) are about them. **Wide** puts the emulator away to give them room, and the borders between the panes, inside the editors too, can be dragged; a double-click gives the usual size back.
 
 ## Open folder, Import and Export
 

@@ -81,10 +81,18 @@ Si un fichier `.c` porte le nom du programme (`main.c`) et qu’aucun fichier `.
 
 Le débogueur connaît les fichiers par leur nom sans leur dossier : deux fichiers de même nom dans des dossiers différents n’en font qu’un pour lui.
 
+## Les volets
+
+Faites glisser les bords pour donner plus ou moins de place à un volet : entre les fichiers, l’éditeur, la sortie et l’émulateur, et dans les éditeurs de
+textures, de cartes de tuiles et de musique entre le travail et ses outils (à côté, ou dessous quand l’éditeur est étroit). Un double-clic rend la taille
+habituelle. Au clavier : Tab jusqu’à un bord, puis les flèches (avec Maj, par plus grands pas), et Entrée pour la taille habituelle. Le navigateur retient
+les tailles, pour tous les projets. Dans une fenêtre de moins de 1000 pixels de large, les volets sont l’un sous l’autre, et il ne reste que les bords
+à l’intérieur des éditeurs.
+
 ## Les images et leurs régions
 
 Un clic sur un fichier `.png` l’ouvre dans l’éditeur de textures ; **+** avec un nom finissant par `.png` en crée un nouveau. **Élargir** range
-l’émulateur pour faire de la place, jusqu’au prochain Exécuter. Les images sont enregistrées à l’identique, couleur des pixels transparents comprise.
+l’émulateur pour faire de la place, jusqu’au prochain Exécuter. Les bords entre les volets se [déplacent](#les-volets). Les images sont enregistrées à l’identique, couleur des pixels transparents comprise.
 
 | outil | touche | |
 |---|---|---|
@@ -224,6 +232,6 @@ votre côté.
 ## À l’intérieur
 
 `ide/build.js` fabrique une cartouche à partir d’un ensemble de fichiers et ne connaît aucune page (`tests/ide.js` l’exécute dans Node) ; `ide/worker.js` l’exécute hors du thread de la page ;
-`ide/pixels.js`, `ide/tiles.js`, `ide/tone.js` et `ide/wave.js` sont les éditeurs de textures, de cartes de tuiles, de musique et de sons, sans dépendances ; `ide/tmx.js` lit et écrit les fichiers de Tiled ; `ide/audio.js` et
+`ide/panes.js` contient les bords qui se déplacent ; `ide/pixels.js`, `ide/tiles.js`, `ide/tone.js` et `ide/wave.js` sont les éditeurs de textures, de cartes de tuiles, de musique et de sons, sans dépendances ; `ide/tmx.js` lit et écrit les fichiers de Tiled ; `ide/audio.js` et
 `ide/audio/` décodent les sons et exécutent V32SYNTH en WebAssembly ; `ide/editor.mjs` est CodeMirror 6, assemblé par `tools/editor.sh` dans le `editor.js` versionné ; `ide/ide.js` est la page. Elle pilote l’émulateur par
 `window.v32emu` (fin de `web/page.js`), que d’autres pages peuvent aussi utiliser.

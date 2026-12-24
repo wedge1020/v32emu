@@ -143,6 +143,7 @@ reserved by HTML for a page's own use: they are the command-line options of this
 | `data-card="FILE"` | the memory card to start with, the first time |
 | `data-fixed-rng[="N"]` | the same random numbers (seed N, else 1) and clock in every run |
 | `data-host-math` | float instructions as the visitor's computer does them |
+| `data-turbo` | up to 500000 cycles a frame, twice what the console has |
 | `data-keyboard="N"`, `data-mouse="N"` | the keyboard is a v32kbd, the mouse a v32mouse, on gamepad N, 1 to 4 (without a number: 3 and 4) |
 | `data-dev-0="SPEC"` to `data-dev-3` | what is on that v32dev channel: `storage:FILE[,bytes][,ro][,sector=N]`, `storage:NAME,create=SECTORS`, `serial:host`, `serial:echo` |
 | `data-debug="FILES"` | files the debugger reads, beside the page, separated by commas |

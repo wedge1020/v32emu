@@ -39,7 +39,7 @@ const V32IDE_WORKER = %s;
 %s
 %s
 ''' % (', '.join({'v32cxx': 'v32c++', 'v32basic': 'V32BASIC'}.get(t[0], t[0]) for t in mine.values()), text(here, 'editor.js'), json.dumps(''.join(text(here, f) for f in ('ide.css', 'pixels.css', 'tiles.css', 'tone.css', 'wave.css'))), json.dumps(worker),
-       lang + text(here, 'tmx.js') + '\n' + text(here, 'build.js'), '\n'.join([text(here, 'pixels.js'), text(here, 'tiles.js'), text(here, 'tone.js'), text(here, 'wave.js'),
+       lang + text(here, 'tmx.js') + '\n' + text(here, 'build.js'), '\n'.join([text(here, 'panes.js'), text(here, 'pixels.js'), text(here, 'tiles.js'), text(here, 'tone.js'), text(here, 'wave.js'),
        'const V32IDE_HAS = %s;' % json.dumps(langs), 'const V32IDE_SOUND = %s;' % json.dumps(packed(read(tools, 'v32sound.wasm'))), text(tools, 'v32sound.js'), text(here, 'audio.js'), text(here, 'templates.js')]), text(here, 'ide.js'))
 page = '''<!DOCTYPE html>
 <html lang="en">

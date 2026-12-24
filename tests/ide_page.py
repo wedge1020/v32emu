@@ -82,7 +82,7 @@ with sync_playwright() as pw:
     p.evaluate('n => window.v32ide.editor.go(n)', n); p.wait_for_timeout(200); b = p.locator('.cm-lineNumbers .cm-gutterElement', has_text=str(n)).first.bounding_box(); p.mouse.click(b['x'] - 9, b['y'] + 8)
     by('run').click(); check('... and breakpoints stop it', until(lambda: stopped() and stopped()['file'].endswith('main.cs') and stopped()['line'] == n), stopped())
     # music and sounds in editors of their own; what is written there is what is built
-    p.locator('[data-file="tunes.tone"]').click(); check('.tone opens in the music editor', until(lambda: p.locator('[data-studio=tone]').is_visible())); p.wait_for_timeout(1200); picture(p, 'ide-tone')
+    p.wait_for_timeout(400); p.locator('[data-file="tunes.tone"]').click(); check('.tone opens in the music editor', until(lambda: p.locator('[data-studio=tone]').is_visible())); p.wait_for_timeout(1200); picture(p, 'ide-tone')
     p.locator('[data-file="bounce.wav"]').click(); check('.wav opens in the sound editor', until(lambda: p.locator('[data-studio=wave]').is_visible() and p.evaluate('window.v32ide.studio("wave").samples()?.length ?? 0') == 2 * 5292), p.evaluate('window.v32ide.studio("wave").samples()?.length ?? 0')); p.wait_for_timeout(300); picture(p, 'ide-wave')
     if len(sys.argv) > 3:                               # tests/sounds.sh's files: every kind builds, or says why not
         def with_sound(f):

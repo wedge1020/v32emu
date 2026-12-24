@@ -42,6 +42,7 @@ drag and drop, sound and Windows were not tried.
 - [Runs that repeat](#runs-that-repeat)
   - [Fixed random numbers and clock](#fixed-random-numbers-and-clock)
   - [Host math](#host-math)
+  - [Turbo](#turbo)
 - [The debugger in the window](#the-debugger-in-the-window)
 - [V32TRACE recording](#v32trace-recording)
 - [Inside: the menu and the files](#inside-the-menu-and-the-files)
@@ -70,7 +71,7 @@ Vircon32 does nothing without a BIOS. The program takes the first of:
 2. the environment variable `V32BIOS`
 3. the one in the [settings](#the-settings-file), `bios=`: chosen in the menu, or the first `StandardBios.v32` that was found
 4. `StandardBios.v32` in the directory of the program itself (not the current directory)
-5. `StandardBios.v32` in `~/.local/v32emu/`, or in `~/.local/v32emu/bios/`
+5. `StandardBios.v32` in `~/.local/v32emu/bios/`, the place for BIOSes of your own; the menu lists every `.v32` there
 6. where the stock emulator has it: `/usr/local/Vircon32/Emulator/Bios/StandardBios.v32` (with another `PREFIX` at build
    time, under that), or the same relative to the program, `../Vircon32/Emulator/Bios/`
 7. the StubBios that was installed with v32emu
@@ -100,6 +101,8 @@ line is discarded in that case: drop the BIOS, then the cartridge.
 | `--features=LIST` | allow only some things ([below](#restricting-features)) |
 | `--fixed-rng[=N]` | the same random numbers (seed `N`, default 1) and clock in every run |
 | `--host-math` | float instructions as this computer does them |
+| `--turbo` | up to 500000 cycles a frame, twice what the console has ([turbo](#turbo)) |
+| `--version` | print the version and end |
 | `--v32kbd[=PORT]` | a v32io keyboard on gamepad port `PORT`, 0 to 3, default 2 |
 | `--v32mouse[=PORT]` | a v32io mouse on port `PORT`, default 3 |
 | `--mouse-counts=N` | how far the real mouse moves for one step of the v32mouse, 1 to 16, default 2 |
@@ -197,7 +200,7 @@ chose **Go on playing** does not press Start.
 | **Memory card** | **Now:** the file in use; **Each game its own card, made by itself**; **Another card**; **A new, empty card**; **No card** |
 | **Controls** | which gamepad the keyboard plays; which controller is on which gamepad ([kept](#gamepads)); **Keys** and **Controller buttons** (choose a line, then press the new one); **Keys and buttons as they were at first**; the v32io keyboard and mouse, and how far the mouse moves for one step |
 | **Picture and sound** | full screen, size of the window, smooth picture, sound, volume |
-| **Options** | language, [BIOS](#the-bios), [CPU and GPU over the picture](#cpu-and-gpu-over-the-picture), debug panel, **Stop in the debugger**, fixed random numbers, this computer's float arithmetic, record a V32TRACE; the folder of your files and the version |
+| **Options** | language, [BIOS](#the-bios), [CPU and GPU over the picture](#cpu-and-gpu-over-the-picture), debug panel, **Stop in the debugger**, fixed random numbers, this computer's float arithmetic, [turbo](#turbo), record a V32TRACE; the folder of your files and the version |
 
 A key or button that another function already has changes places with it. Esc, F1 to F12 and the key left of `1` stay
 v32emu's own, and Back and Guide stay the menu's. The list of files shows folders and the files of the wanted kind (`.v32`,
@@ -221,6 +224,7 @@ or the folder named by the environment variable `V32EMU_HOME`. It is made when n
 
 | in it | what |
 |---|---|
+| `~/.local/v32emu/bios/` | BIOSes of your own; the menu lists them |
 | `~/.local/v32emu/cards/` | memory cards |
 | `~/.local/v32emu/states/` | save states |
 | `~/.local/v32emu/screenshots/` | pictures saved from the menu (`.png`; `.bmp` with an SDL older than 3.4) |
@@ -476,6 +480,16 @@ second 0).
 By default float results and rotated drawing are the same on every computer and browser ([chapter
 2](02-building.md#compile-flags-and-determinism)). `--host-math` computes them with your system's math library and compiler
 behaviour, as the stock ConsoleLogic does. Use it to compare with a ConsoleLogic built on the same machine.
+
+### Turbo
+
+The console runs at most 250000 instructions a frame. With `--turbo`, or **Turbo** in the menu's Options, it is up to 500000, and nothing else
+changes: 60 frames a second, the same sound, the same limit for the GPU. A program that does not need more behaves the same, unless it counts
+cycles itself. It is for trying out whether a game that stutters only lacks cycles, and for programs that are not (yet) meant for a real console.
+
+A program that needs turbo does not run as well on a real console or in the stock emulator. So that nobody forgets it, turbo is not kept for the
+next time, the corner of the picture shows `TURBO`, and percentages still mean a real console's 250000: above 100 %, the program needs turbo.
+Switching it starts the measurements again. v32sim's option `--turbo` is something else: it only gets to the same result faster.
 
 ## The debugger in the window
 

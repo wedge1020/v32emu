@@ -143,6 +143,7 @@ para el uso propio de una página: son las opciones de línea de órdenes de est
 | `data-card="FILE"` | la tarjeta de memoria con la que empezar, la primera vez |
 | `data-fixed-rng[="N"]` | los mismos números aleatorios (semilla N, si no 1) y el mismo reloj en cada ejecución |
 | `data-host-math` | instrucciones de coma flotante como las hace el ordenador del visitante |
+| `data-turbo` | hasta 500000 ciclos por fotograma, el doble que la consola |
 | `data-keyboard="N"`, `data-mouse="N"` | el teclado es un v32kbd, el ratón un v32mouse, en el mando N, de 1 a 4 (sin número: 3 y 4) |
 | `data-dev-0="SPEC"` a `data-dev-3` | qué hay en ese canal de v32dev: `storage:FILE[,bytes][,ro][,sector=N]`, `storage:NAME,create=SECTORS`, `serial:host`, `serial:echo` |
 | `data-debug="FILES"` | archivos que lee el depurador, junto a la página, separados por comas |

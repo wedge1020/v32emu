@@ -33,7 +33,7 @@ def midi():          # two tracks and drums: chords, a tempo, notes of awkward l
 css = read(os.path.join(ide, 'ide.css')) + read(os.path.join(ide, 'tone.css'))
 page = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{margin:0}%s</style>' % css
 page += '<div class="v32ide"><div id="box" style="height:100vh;flex:none"></div></div>'
-page += '<script src="lang.js"></script><script src="audio.js"></script><script src="v32sound.js"></script><script src="tone.js"></script>'
+page += '<script src="lang.js"></script><script src="panes.js"></script><script src="audio.js"></script><script src="v32sound.js"></script><script src="tone.js"></script>'
 page += '''<script>
 window.got = { changed: [], wav: [], errors: [], edit: [] };
 let made;
@@ -42,7 +42,7 @@ window.editor = V32TONE.make(document.getElementById('box'), { audio, changed: (
   wav: (b, n) => got.wav.push([n, b.length, String.fromCharCode(...b.slice(0, 4)), Array.from(b.slice(44, 4044))]), edit: (n, l) => got.edit.push([n, l]) });
 window.outside = []; document.addEventListener('keydown', e => outside.push((e.ctrlKey ? 'ctrl+' : '') + e.key));
 </script>'''
-files = {'/': ('text/html', page), '/lang.js': ('text/javascript', read(os.path.join(ide, '..', 'lang', 'lang.js'))), '/audio.js': ('text/javascript', read(os.path.join(ide, 'audio.js'))), '/tone.js': ('text/javascript', read(os.path.join(ide, 'tone.js'))),
+files = {'/': ('text/html', page), '/lang.js': ('text/javascript', read(os.path.join(ide, '..', 'lang', 'lang.js'))), '/panes.js': ('text/javascript', read(os.path.join(ide, 'panes.js'))), '/audio.js': ('text/javascript', read(os.path.join(ide, 'audio.js'))), '/tone.js': ('text/javascript', read(os.path.join(ide, 'tone.js'))),
          '/v32sound.js': ('text/javascript', read(os.path.join(built, 'v32sound.js'))), '/v32sound.wasm': ('application/wasm', open(os.path.join(built, 'v32sound.wasm'), 'rb').read())}
 
 with sync_playwright() as pw:
