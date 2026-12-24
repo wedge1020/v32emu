@@ -4,7 +4,7 @@ const unpack = async s => new Uint8Array(await new Response(new Blob([Uint8Array
 let tools, waiting = {};
 const ready = (async () => {
   const module = async s => WebAssembly.compile(await unpack(s));
-  const [cc, as, lua, cs, snd, pack] = await Promise.all([module(V32IDE_TOOLS.cc), module(V32IDE_TOOLS.as), module(V32IDE_TOOLS.lua), module(V32IDE_TOOLS.cs), module(V32IDE_TOOLS.sound), unpack(V32IDE_TOOLS.sdk)]);
+  const [cc, as, lua, cs, cxx, bas, snd, pack] = await Promise.all([module(V32IDE_TOOLS.cc), module(V32IDE_TOOLS.as), module(V32IDE_TOOLS.lua), module(V32IDE_TOOLS.cs), module(V32IDE_TOOLS.cxx), module(V32IDE_TOOLS.bas), module(V32IDE_TOOLS.sound), unpack(V32IDE_TOOLS.sdk)]);
   const sdk = {}, list = JSON.parse(new TextDecoder().decode(pack.subarray(4, 4 + new DataView(pack.buffer).getUint32(0, true))));
   let at = 4 + new DataView(pack.buffer).getUint32(0, true);
   for (const [name, size] of list) { sdk[name] = pack.subarray(at, at + size); at += size; }
@@ -12,7 +12,7 @@ const ready = (async () => {
   let audio;
   // MEDIAtoVIRCON is a file of its own, which the page fetches when the first file needs it
   let media; const ask = () => new Promise((ok, no) => { const id = Math.random(); waiting[id] = { ok, no }; postMessage({ audio: id, media: true }); });
-  tools = { media: () => media = media || ask().then(async m => { importScripts(URL.createObjectURL(new Blob([m.js], { type: 'text/javascript' }))); return tool(V32MEDIA, await module(m.wasm)); }), audio: () => audio = audio || V32AUDIO.make(tool(V32SOUND, snd)), cc: tool(V32CC, cc), as: tool(V32AS, as), lua: tool(V32LUA, lua), cs: tool(V32CS, cs), sdk };
+  tools = { media: () => media = media || ask().then(async m => { importScripts(URL.createObjectURL(new Blob([m.js], { type: 'text/javascript' }))); return tool(V32MEDIA, await module(m.wasm)); }), audio: () => audio = audio || V32AUDIO.make(tool(V32SOUND, snd)), cc: tool(V32CC, cc), as: tool(V32AS, as), lua: tool(V32LUA, lua), cs: tool(V32CS, cs), cxx: tool(V32CXX, cxx), bas: tool(V32BASIC, bas), sdk };
 })();
 const decodeAudio = data => new Promise((ok, no) => { const id = Math.random(); waiting[id] = { ok, no }; postMessage({ audio: id, data }); });
 // C#: what the console's library and the usual classes offer, from the library's own source
@@ -32,6 +32,16 @@ function csharp(read) {
   }
   return out;
 }
+// C++: the console's headers for it, by their qualified names. BASIC: the words of the language, from the translator's own table
+function cplusplus(sdk) {
+  const out = 'auto bool break case catch char class const continue default delete do double else enum explicit extern false float for friend goto if inline int long namespace new nullptr operator private protected public return short signed sizeof static struct switch template this true typedef union unsigned using virtual void while'.split(' ').map(label => ({ label, type: 'keyword' }));
+  for (const p in sdk) if (/^cxx\/v32\/\w+\.hpp$/.test(p)) {
+    const from = '<' + p.slice(4) + '>', t = new TextDecoder().decode(sdk[p]).replace(/\/\*[^]*?\*\/|\/\/.*/g, ''), space = (/^namespace (\w+)/m.exec(t) || [])[1];
+    if (!space) continue;
+    for (const m of t.matchAll(/^    (?:(class|struct|enum) (\w+)\s*(?=[{:\n])|(?:static |inline )*([\w:]+[ *&]+)(\w+)\(([^)]*)\)\s*\{?)/gm)) if (m[2] || m[4]) out.push(m[2] ? { label: m[2], type: 'class', info: from + ' ' + space + '::' + m[2] } : { label: m[4], detail: `(${m[5].trim().replace(/\s+/g, ' ')}) ${m[3].trim()}`, info: from + ' ' + space + '::' + m[4], type: 'function' });
+  }
+  return out;
+}
 onmessage = async e => {
   const m = e.data;
   if (m.audio) { const w = waiting[m.audio]; delete waiting[m.audio]; m.error ? w.no(new Error(m.error)) : w.ok(m); return; }
@@ -45,7 +55,7 @@ onmessage = async e => {
         for (const f of t.matchAll(/^((?:int|float|void|bool|\w+)\*?)\s+(\w+)\(([^)]*)\)/gm)) out.push({ label: f[2], detail: `(${f[3].trim().replace(/\s+/g, ' ')}) ${f[1]}`, info: from, type: 'function' });
         for (const f of t.matchAll(/^\s*#define\s+(\w+)\s+\S/gm)) out.push({ label: f[1], info: from, type: 'constant' });
       }
-      return postMessage({ id: m.id, result: { c: out, lua: JSON.parse(new TextDecoder().decode(tools.sdk['lua/words.json'])), cs: csharp(n => new TextDecoder().decode(tools.sdk['cs/' + n])) } });
+      return postMessage({ id: m.id, result: { c: out, lua: JSON.parse(new TextDecoder().decode(tools.sdk['lua/words.json'])), cxx: cplusplus(tools.sdk), bas: JSON.parse(new TextDecoder().decode(tools.sdk['basic/words.json'])), cs: csharp(n => new TextDecoder().decode(tools.sdk['cs/' + n])) } });
     }
     const r = await V32BUILD.build(m.build, tools, decodeAudio);
     postMessage({ id: m.id, result: r }, r.rom ? [r.rom.buffer] : []);

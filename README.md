@@ -4,7 +4,7 @@ A Vircon32 emulator for the desktop (Linux, macOS, Windows, OpenBSD) and the web
 The console itself is `v32core`, the library in v32sim's `core/`, so it behaves as v32sim does.
 
 **State: phases 1 to 4 and 6 of the plan.** It plays cartridges natively and in a browser, with v32io's keyboard and mouse,
-v32dev's storage and serial devices, and v32sim's debugger. An **IDE** runs in the browser, for C, C#, Lua and assembly, with editors for textures, music and sounds:
+v32dev's storage and serial devices, and v32sim's debugger. An **IDE** runs in the browser, for C, C++, C#, BASIC, Lua and assembly, with editors for textures, music and sounds:
 [docs/IDE.md](docs/IDE.md). Missing so far: the IDE in the desktop program, a Windows build. See "Tested" for what was run where.
 
 ## Build
@@ -29,7 +29,7 @@ web server. **Pages for one cartridge, pages with fewer controls, one emulator f
 [docs/WEB.md](docs/WEB.md)**, and `tools/v32page.py` makes them.
 
 ```
-make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs     # with the same options: ide.html, ide.js, v32ide.html (all in one file)
+make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC     # with the same options: ide.html, ide.js, v32ide.html (all in one file)
 ```
 
 Use Emscripten 4.0 or later (tried: 4.0.9). Ubuntu's 3.1.6 is too old for SDL3.
@@ -68,8 +68,8 @@ For programs written with the libraries of the v32io project. The devices are v3
 same names, and nothing needs a patched emulator or an adapter.
 
 **Keyboard and mouse.** `Ctrl+Alt+K` puts a `v32kbd` on gamepad 3, and pressed again on 4, 1, 2 and none in turn; `Ctrl+Alt+M` puts a
-`v32mouse` on gamepad 4, then 1, 2, 3 and none. Or start with `--v32kbd` and `--v32mouse`. Their ports count from 0: the v32io demos
-look at gamepad 4, which is `--v32kbd=3`.
+`v32mouse` on gamepad 4, then 1, 2, 3 and none. Or start with `--v32kbd` and `--v32mouse`. Their ports count from 0:
+`--v32kbd` alone is `--v32kbd=2`, the third gamepad. (The keyboard demo of a v32io before 20261223 looks at the fourth.)
 
 - With a v32kbd every key goes to the program, F2 and Esc included. v32emu's own keys then need Ctrl and Alt, the left ones,
   held (`Ctrl+Alt+F2`, `` Ctrl+Alt+` ``, `Ctrl+Alt+P` ...), or a pause. The keyboard layout is your system's: `ñ`, `é` and dead keys arrive as
@@ -158,6 +158,8 @@ by `tests/baseline.sh V32SIM_BINARY DIR` from two games.
 - `tests/ide.js`: a folder of projects built by the IDE's builder and by the native tools: the same cartridges
 - `tests/ide_lua.js`: v32lua's tests and demos, compiled by the IDE and natively: the same assembly and `.vbin`
 - `tests/ide_cs.js`: the same for v32cs
+- `tests/ide_cxx.js`: v32c++'s demos and tests, V32BASIC's samples and tests, likewise
+- `tests/ide_paths.js`: which picture or sound a build file converts into which `.vtex` or `.vsnd`
 - `tests/audio.js`, `tests/sounds.sh`: every kind of sound file the IDE reads, and `.tone` songs against `v32tone`
 - `tests/pixels_page.py`, `tests/tone_page.py`, `tests/wave_page.py`: the texture, music and sound editors in Chromium
 - `tests/ide_page.py`: the IDE in Chromium: writing, errors, breakpoints, projects, folders

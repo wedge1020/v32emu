@@ -54,12 +54,12 @@ function write(list) {
     list.map(r => `${r.name.padEnd(wide)}  ${r.x0} ${r.y0} ${r.x1} ${r.y1}  ${r.hx} ${r.hy}\n`).join('');
 }
 const identifier = s => String(s).replace(/\W/g, '_').replace(/^(?=\d|$)/, '_');
-function code(list, base, language) {
+function code(list, base, language, from = 0) {
   const file = String(base).replace(/^.*\//, ''), id = identifier(file.replace(/\.[^.]*$/, '')), up = id.toUpperCase(), used = new Set([up + '_REGIONS_H']);
   const names = list.map(r => { const want = up + '_' + identifier(r.name).toUpperCase(); let n = want, k = 2; while (used.has(n)) n = want + '_' + k++; used.add(n); return n; });
   const note = `made from ${file.replace(/\.(png|regions)$/i, '')}.regions by the IDE: changes made here will be lost`;
   const out = [];
-  if (language === 'c') {
+  if (language === 'c' || language === 'cpp') {
     out.push('// ' + note, `#ifndef ${up}_REGIONS_H`, `#define ${up}_REGIONS_H`, '', '#include "video.h"', '', ...names.map((n, i) => `#define ${n} ${i}`), '',
       '#ifdef __V32CC__              // several source files may include this; the stock compiler has one, and no static', 'static', '#endif', `void define_regions_${id}( int texture )`, '{', '    select_texture( texture );',
       ...list.flatMap((r, i) => [`    select_region( ${names[i]} );`, `    define_region( ${r.x0},${r.y0}, ${r.x1},${r.y1}, ${r.hx},${r.hy} );`]), '}', '', '#endif');
@@ -73,6 +73,9 @@ function code(list, base, language) {
     out.push('-- ' + note, ...names.map((n, i) => `${n} = ${i}`), '', `function define_regions_${id}(texture)`, '    ioports.gpu.texture = texture');
     list.forEach((r, i) => out.push(`    ioports.gpu.region = ${names[i]}`, ...[['minX', 'x0'], ['minY', 'y0'], ['maxX', 'x1'], ['maxY', 'y1'], ['hotX', 'hx'], ['hotY', 'hy']].map(([p, f]) => `    ioports.gpu.${p} = ${r[f]}`)));
     out.push('end');
+  } else if (language === 'bas') {
+    out.push("' " + note, `' ${"'$INCLUDE"} this file, and call define_regions_${id} TEXTURE("${file.replace(/\.(png|regions)$/i, '')}.png") before the first SPRITE`, ...names.map((n, i) => `CONST ${n} = ${from + i}`), '', `SUB define_regions_${id} (picture)`,
+      ...list.map((r, i) => `    SPRITEDEF ${names[i]}, picture, (${r.x0}, ${r.y0})-(${r.x1}, ${r.y1}), (${r.hx}, ${r.hy})`), 'END SUB');
   } else if (language === 'asm') {
     out.push('; ' + note, ...names.map((n, i) => `%define ${n} ${i}`), '', '; call with the texture number in R0; no register is changed, so nothing needs saving', `_define_regions_${id}:`, '  out GPU_SelectedTexture, R0');
     list.forEach((r, i) => out.push(`  out GPU_SelectedRegion, ${names[i]}`, ...[['MinX', 'x0'], ['MinY', 'y0'], ['MaxX', 'x1'], ['MaxY', 'y1'], ['HotSpotX', 'hx'], ['HotSpotY', 'hy']].map(([p, f]) => `  out GPU_Region${p}, ${r[f]}`)));
