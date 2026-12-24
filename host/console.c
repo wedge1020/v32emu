@@ -1,6 +1,7 @@
 #include "console.h"
 #include "v32core.h"
 #include "v32debug.h"
+#include "lang.h"
 
 #define ROW 10
 #define LINES 1000
@@ -84,7 +85,7 @@ void console_draw(SDL_Renderer *ren, float width)
         SDL_snprintf(t, sizeof t, "v32sim> %s%s", tail, SDL_GetTicks() / 500 % 2 ? "_" : "");
         SDL_SetRenderDrawColor(ren, 255, 208, 96, 255);
     } else {
-        SDL_strlcpy(t, "running: F9 stops", sizeof t);
+        SDL_strlcpy(t, T("running: F9 stops"), sizeof t);
         SDL_SetRenderDrawColor(ren, 0x7A, 0x87, 0x94, 255);
     }
     SDL_RenderDebugText(ren, 4, y, t);

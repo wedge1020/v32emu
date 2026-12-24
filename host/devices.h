@@ -12,5 +12,5 @@ int  devices_keyboard_port(void);
 int  devices_mouse_port(void);
 bool devices_on(int port);                      // is there one on this gamepad port?
 const char *devices_channel(int channel, const char *spec);   // "" or NULL: none; what is wrong, or NULL
-extern const char devices_help[];
+const char *devices_help(void);                  // the options, for --help
 #endif

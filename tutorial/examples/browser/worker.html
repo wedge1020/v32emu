@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>a worker</title>
+<p>Ticks in the page: <b id="ticks">0</b></p>
+<pre id="log"></pre>
+<script>
+const say = t => { document.getElementById('log').textContent += t + '\n'; };
+let ticks = 0;
+setInterval(() => { document.getElementById('ticks').textContent = ++ticks; }, 100);
+
+const worker = new Worker('worker.js');              // fork + exec, with a pipe each way
+worker.onmessage = e => say('page got: ' + JSON.stringify(e.data));
+worker.onerror = e => say('the worker failed: ' + (e.message || 'could not be started'));
+
+const data = new Uint8Array(1 << 20).fill(1);
+worker.postMessage({ id: 1, data });                                  // copied
+say('after a copy:      the page still has ' + data.length + ' bytes');
+worker.postMessage({ id: 2, data }, [data.buffer]);                   // moved
+say('after a transfer:  the page has ' + data.length + ' bytes');
+</script>

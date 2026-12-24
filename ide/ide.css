@@ -13,6 +13,7 @@
 .v32ide button.main { background: var(--mark); color: #1a1400; border-color: var(--mark); font-weight: 600; }
 .v32ide button.danger { background: #8f2f27; border-color: #b8453a; }
 .v32ide header select { min-width: 9em; max-width: 16em; font-weight: 600; }
+.v32ide header select[data-id=language] { min-width: 0; font-weight: 400; }
 .v32ide main { flex: 1; min-height: 0; display: grid; grid-template: "files edit machine" minmax(0, 1fr) "files output machine" minmax(90px, 26%) / 170px minmax(320px, 1fr) minmax(360px, max(44%, min(641px, 50%))); }
 .v32ide aside { grid-area: files; border-right: 1px solid var(--line); overflow: auto; }
 .v32ide .title, .v32ide .name { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 4px 12px; color: var(--dim); font-size: 13px; }

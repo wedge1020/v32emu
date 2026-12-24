@@ -1,0 +1,17 @@
+# the sun rises, and sets
+let height = 300
+let step = 1
+
+frame
+background 20 30 80
+color 255 200 40
+box 290, height, 60, 60
+
+color 30 90 40
+box 0, 260, 640, 100
+color 255 255 255
+text 20, 20, "v32pic"
+
+let height = height - step
+when height < 60: let step = 0 - 1
+when height > 300: let step = 1

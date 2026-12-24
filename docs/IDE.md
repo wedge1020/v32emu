@@ -1,3 +1,5 @@
+**English** | [Español](IDE.es.md) | [Français](IDE.fr.md)
+
 # The IDE
 
 An editor, `v32cc`, `v32c++`, `v32cs`, `V32BASIC`, `v32lua` and `v32as`, editors for textures, music and sounds, a cartridge packer, the emulator and its debugger in one web page. Everything runs in the browser: no
@@ -63,6 +65,8 @@ every browser. Changes stay in the browser until you **Export**.
   converted from (`png2vircon art\ship\all.png -o obj\ship_all.vtex`), and whether C is compiled with the stock `compile`, whose dialect is then used,
   or through `v32c`; and the folders given with `-I`.
 
+If a `.c` file is called like the program (`main.c`) and no `.cpp` file is, the project is a C project, and its `.cpp` files are not built.
+
 The debugger knows files by name without their folder: two files of one name in different folders are the same to it.
 
 ## Pictures and their regions
@@ -82,7 +86,7 @@ emulator away for more room, until the next Run. Pictures are saved exactly, the
 **Find sprites** makes one for each separate drawing, **Cut into tiles** one for each tile. The list's order gives the numbers, and the small picture
 plays an animation from the selected region on.
 
-They are kept in `NAME.regions`, a text file with one region a line. From it comes `NAME_regions.h` (`.cs` in a C# project, `.lua` in a Lua one, `.inc` in an assembly one),
+They are kept in `NAME.regions`, a text file with one region a line. From it comes `NAME_regions.h` (`.hpp` in a C++ project, `.cs` in a C# one, `.bi` in a BASIC one, `.lua` in a Lua one, `.inc` in an assembly one),
 written anew with each change:
 
 ```c
@@ -97,7 +101,7 @@ These are ordinary files of the project, so the command line builds it just the 
 ## Music and effects: `.tone` files
 
 A click on a `.tone` file opens the music editor; **+** with a name that ends in `.tone` makes a small song to begin with. These are V32SYNTH files, for `#tone`, `--#tone`
-and `%tone`, and what is heard is what the console plays, sample for sample.
+and `%tone`, and what is heard is what `v32tone render` makes; on the console the same notes differ from it by a few steps of 65,536 at most.
 
 - Songs, effects and instruments are listed at the left. An instrument has its wave, envelope, vibrato, slide and arpeggio, and a keyboard to try it (also Z S X D C... and Q 2 W 3 E...).
 - A song is a **piano roll** or the **MML** text of its channels. In the roll, click to add a note, drag to move it, drag its end for its length. A channel with repeats or
@@ -131,7 +135,7 @@ is opened. Deleting the project (Options) and reloading the page starts over. Th
 | `data-stock` | that project is compiled in the stock compiler's dialect |
 | `data-storage="NAME"` | pages with the same name share their projects, instead of those in the same folder |
 | `data-features="LIST"` | the emulator's controls, as in [WEB.md](WEB.md) (default `-open,-reload`) |
-| `data-bios="FILE"`, `data-fixed-rng[="N"]` | as in WEB.md |
+| `data-bios="FILE"`, `data-fixed-rng[="N"]`, `data-lang="LL"` | as in WEB.md |
 
 `ide.js` finds `embed.js` in its own folder. Projects belong to the web address the *page* is on. On one server, pages of different people
 share that address, so a script in one page could read the projects made in another, as with every kind of browser storage.

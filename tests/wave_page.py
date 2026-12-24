@@ -5,8 +5,8 @@ import base64, io, os, subprocess, sys, tempfile, wave
 import numpy as np
 from playwright.sync_api import sync_playwright
 here = os.path.dirname(os.path.abspath(__file__)); ide = os.path.join(here, '..', 'ide'); built = os.path.join(here, '..', 'build', 'ide')
-tools = os.environ.get('V32_TOOLS_SRC', '/home/claude/tools-src')
-v32cs = os.environ.get('V32CS', '/home/claude/in/v32cs'); v32sim = os.environ.get('V32SIM', '/home/claude/v32sim')
+tools = os.environ.get('V32_TOOLS_SRC', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+v32cs = os.environ.get('V32CS', os.path.join(tools, 'v32cs')); v32sim = os.environ.get('V32SIM', os.path.join(tools, 'v32sim'))
 sounds = os.environ.get('V32_SOUNDS', '/tmp/sounds')
 shots = sys.argv[1] if len(sys.argv) > 1 else None
 if shots: os.makedirs(shots, exist_ok=True)
@@ -28,7 +28,7 @@ const node = AudioContext.prototype.createBufferSource;
 AudioContext.prototype.createBufferSource = function () { const n = node.call(this), stop = n.stop.bind(n); n.stop = () => { n.stopped = true; stop(); }; sources.push(n); return n; };
 window.AudioContext = class extends AudioContext { constructor(o) { super(o); contexts++; } };
 if (navigator.mediaDevices) { const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = async c => { const s = await gum(c); streams.push(s); return s; }; }
-</script><script src="wave.js"></script><script>
+</script><script src="lang.js"></script><script src="wave.js"></script><script>
 window.got = { changed: [], errors: [] }; window.language = undefined;
 const b64 = b => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -37,7 +37,7 @@ window.editor = V32WAVE.make(document.getElementById('box'), { audio: () => audi
 window.open_ = (name, data) => editor.show(name, unb64(data));
 window.outside = []; document.addEventListener('keydown', e => outside.push((e.ctrlKey ? 'ctrl+' : '') + e.key));
 </script>'''
-FILES = {'': ('text/html', PAGE.encode()), 'audio.js': ('text/javascript', read(os.path.join(ide, 'audio.js'))), 'wave.js': ('text/javascript', read(os.path.join(ide, 'wave.js'))),
+FILES = {'': ('text/html', PAGE.encode()), 'lang.js': ('text/javascript', read(os.path.join(ide, '..', 'lang', 'lang.js'))), 'audio.js': ('text/javascript', read(os.path.join(ide, 'audio.js'))), 'wave.js': ('text/javascript', read(os.path.join(ide, 'wave.js'))),
          'v32sound.js': ('text/javascript', read(os.path.join(built, 'v32sound.js'))), 'v32sound.wasm': ('application/wasm', read(os.path.join(built, 'v32sound.wasm')))}
 def serve(route):
     name = route.request.url.split('/', 3)[3].split('?')[0]

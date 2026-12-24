@@ -5,7 +5,9 @@
 //
 // The text is the truth. Every operation below is "text in, text out" and rewrites only the lines it has to, so comments,
 // spacing and everything not touched stay byte for byte. The pure half (no DOM) is first.
+if (typeof V32LANG === 'undefined') globalThis.V32LANG = require('../lang/lang.js');
 const V32TONE = (() => {
+const { tr, many } = V32LANG;
 
 const WHOLE = 322560, KEYS = { wave: 'square', vol: '0.5', adsr: '0,0,1,4', vibrato: '0,0,0', slide: '0', detune: '0', pitch: '', arp: '', arpspeed: '2' };
 const WAVES = 'sine triangle nestri saw square pulse25 pulse12 noise pnoise epiano organ strings reed flute brass marimba choir'.split(' ');
@@ -62,16 +64,16 @@ function expand(s, depth = 0) {          // [ ]N, with the compiler's care that 
   for (let i = 0; i < s.length;) {
     if (s[i] === '[') {
       let level = 1, j = i + 1; while (j < s.length && level) { if (s[j] === '[') level++; else if (s[j] === ']') level--; j++; }
-      if (level) throw new Error("'[' without its ']'");
+      if (level) throw new Error(tr("'[' without its ']'"));
       const inner = s.slice(i + 1, j - 1); let times = 2;
       const m = /^\d+/.exec(s.slice(j)); if (m) { times = +m[0]; j += m[0].length; }
-      if (times < 1 || times > 256) throw new Error('repeat count must be 1..256');
-      if (depth >= 16) throw new Error('repeats nested too deep');
+      if (times < 1 || times > 256) throw new Error(tr('repeat count must be 1..256'));
+      if (depth >= 16) throw new Error(tr('repeats nested too deep'));
       const once = expand(inner, depth + 1);
       for (let t = 0; t < times; t++) out += (/^\w/.test(once) && /@\w+$/.test(out) ? ' ' : '') + once;
-      if (out.length > 4e5) throw new Error('the repeats make this channel too long');
+      if (out.length > 4e5) throw new Error(tr('the repeats make this channel too long'));
       i = j; bracket = true;
-    } else if (s[i] === ']') throw new Error("']' without its '['");
+    } else if (s[i] === ']') throw new Error(tr("']' without its '['"));
     else { if (bracket && /\w/.test(s[i]) && /@\w+$/.test(out)) out += ' '; out += s[i++]; bracket = false; }
   }
   return out;
@@ -80,7 +82,7 @@ const value = (n, dots = 0) => { let w = 1 / n, add = w; while (dots--) { add /=
 
 // -> { items: [{ note (0 rest), inst, vol, dur, gate, parts: [{ w, q, t }] }], loop, frames, error }
 function mml(source, { tempo = 120, insts = [] } = {}) {
-  const items = []; let loop = -1, oct = 4, vol = 15, q = 8, inst = 0, len = 0.25, tr = 0, t = 0, tie = false, p = 0, s = '';
+  const items = []; let loop = -1, oct = 4, vol = 15, q = 8, inst = 0, len = 0.25, transpose = 0, t = 0, tie = false, p = 0, s = '';
   const eat = re => { re.lastIndex = p; const m = re.exec(s); if (!m) return null; p = re.lastIndex; return m[0]; };
   const int = d => { const m = eat(/\d+/y); return m === null ? d : +m; };
   const length = d => { const m = eat(/\d+/y); let w = m === null ? d : 1 / Math.max(1, +m), add = w; while (s[p] === '.') { add /= 2; w += add; p++; } return w; };
@@ -105,27 +107,27 @@ function mml(source, { tempo = 120, insts = [] } = {}) {
       if (c >= 'a' && c <= 'g') {
         let n = (oct + 1) * 12 + SEMI[c.charCodeAt(0) - 97];
         while (p < s.length && '+#-'.includes(s[p])) n += s[p++] === '-' ? -1 : 1;
-        const w = length(len); n += tr; if (n < 1 || n > 127) fail('note out of range (MIDI 1..127)');
+        const w = length(len); n += transpose; if (n < 1 || n > 127) fail(tr('note out of range (MIDI 1..127)'));
         emit(n, w, tie); tie = false;
       } else if (c === 'r' || c === 'p') { emit(0, length(len), false); tie = false; }
-      else if (c === 'n') { const n = int(-1); let w = len; if (s[p] === ',') { p++; w = length(len); } if (n < 0 || n > 127) fail('n takes a MIDI note 0..127'); emit(n, w, tie); tie = false; }
+      else if (c === 'n') { const n = int(-1); let w = len; if (s[p] === ',') { p++; w = length(len); } if (n < 0 || n > 127) fail(tr('n takes a MIDI note 0..127')); emit(n, w, tie); tie = false; }
       else if (c === '&') tie = true;
       else if (c === '^') { const w = length(len); if (items.length) emit(items[items.length - 1].note, w, true); tie = false; }
-      else if (c === 'o') { oct = int(4); if (oct > 9) fail('octave must be 0..9'); }
+      else if (c === 'o') { oct = int(4); if (oct > 9) fail(tr('octave must be 0..9')); }
       else if (c === '>') oct++;
       else if (c === '<') oct--;
       else if (c === 'l') len = length(len);
-      else if (c === 'v') { vol = int(15); if (vol > 15) fail('v takes 0..15'); }
-      else if (c === 'q') { q = int(8); if (q < 1 || q > 8) fail('q takes 1..8 (eighths of each note that sound)'); }
-      else if (c === 't') { tempo = int(120); if (tempo < 1 || tempo > 999) fail('t takes 1..999 BPM'); }
-      else if (c === 'k') { const neg = s[p] === '-'; if (neg) p++; tr = int(0) * (neg ? -1 : 1); }
-      else if (c === 'm') { const m = (s[p] || '').toLowerCase(); if (m === 'n') q = 7; else if (m === 'l') q = 8; else if (m === 's') q = 6; else if (m !== 'f' && m !== 'b') fail(`unknown 'm${s[p] || ''}' (MN, ML, MS)`); p++; }
+      else if (c === 'v') { vol = int(15); if (vol > 15) fail(tr('v takes 0..15')); }
+      else if (c === 'q') { q = int(8); if (q < 1 || q > 8) fail(tr('q takes 1..8 (eighths of each note that sound)')); }
+      else if (c === 't') { tempo = int(120); if (tempo < 1 || tempo > 999) fail(tr('t takes 1..999 BPM')); }
+      else if (c === 'k') { const neg = s[p] === '-'; if (neg) p++; transpose = int(0) * (neg ? -1 : 1); }
+      else if (c === 'm') { const m = (s[p] || '').toLowerCase(); if (m === 'n') q = 7; else if (m === 'l') q = 8; else if (m === 's') q = 6; else if (m !== 'f' && m !== 'b') fail(tr("unknown 'm{0}' (MN, ML, MS)", s[p] || '')); p++; }
       else if (c === '@') {
         const name = eat(/\w{0,31}/y); let i = insts.indexOf(name);
         if (i < 0 && /^\d/.test(name)) { const n = parseInt(name, 10); i = n < insts.length ? n : -1; }
-        if (i < 0) fail(`unknown instrument '@${name}'`); inst = i;
+        if (i < 0) fail(tr("unknown instrument '@{0}'", name)); inst = i;
       } else if (c === '$') loop = items.length;
-      else fail(`unexpected '${raw}' in MML`);
+      else fail(tr("unexpected '{0}' in MML", raw));
     }
   } catch (e) { return { items, loop, frames: Math.round(t), error: e.message }; }
   return { items, loop, frames: Math.round(t), error: null };
@@ -200,9 +202,9 @@ function setChannel(text, si, k, body) {
 }
 const needsAsking = s => /[\[\]tkqn&^|m]/i.test(s.replace(/@\w+/g, ''));
 const canonical = (doc, si, k) => { const s = doc.songs[si], m = read(doc, s, k); return !m.error && write(m.items, m.loop, { tempo: s.tempo, insts: doc.insts.map(i => i.name) }).join('\n') === bodies(doc, s.ch[k]).join('\n'); };
-function why(body) {
+function why(body, label) {
   const s = body.replace(/@\w+/g, '');
-  return /[\[\]]/.test(s) ? 'has repeats' : /t/i.test(s) ? 'changes tempo' : /[&^]/.test(s) ? 'has ties' : /q|m/i.test(s) ? 'sets note gates' : /[kn]/i.test(s) ? 'has transposed or numbered notes' : 'has bar lines laid out by hand';
+  return /[\[\]]/.test(s) ? tr('Channel {0} has repeats.', label) : /t/i.test(s) ? tr('Channel {0} changes tempo.', label) : /[&^]/.test(s) ? tr('Channel {0} has ties.', label) : /q|m/i.test(s) ? tr('Channel {0} sets note gates.', label) : /[kn]/i.test(s) ? tr('Channel {0} has transposed or numbered notes.', label) : tr('Channel {0} has bar lines laid out by hand.', label);
 }
 
 // ---- editing notes: in ticks (note values), never in frames ----
@@ -312,9 +314,9 @@ function mapRefs(text, f) {          // every "@x" on a channel line becomes f(x
 const refersTo = (doc, x) => /^\d/.test(x) ? doc.insts[parseInt(x, 10)]?.name : x;
 function usedBy(text, name) {
   const doc = lines(text), out = [];
-  for (const s of doc.songs) for (const c of s.ch) if (c && [...bodies(doc, c).join(' ').matchAll(/@(\w+)/g)].some(m => refersTo(doc, m[1]) === name)) out.push(`${s.name} channel ${c.label}`);
+  for (const s of doc.songs) for (const c of s.ch) if (c && [...bodies(doc, c).join(' ').matchAll(/@(\w+)/g)].some(m => refersTo(doc, m[1]) === name)) out.push(tr('{0} channel {1}', s.name, c.label));
   // a channel that never says "@" plays instrument 0
-  if (doc.insts[0]?.name === name) for (const s of doc.songs) for (const c of s.ch) if (c) { const m = read(doc, s, c.k), label = `${s.name} channel ${c.label}`; if (!out.includes(label) && m.items.some(e => e.note && e.inst === 0)) out.push(label); }
+  if (doc.insts[0]?.name === name) for (const s of doc.songs) for (const c of s.ch) if (c) { const m = read(doc, s, c.k), label = tr('{0} channel {1}', s.name, c.label); if (!out.includes(label) && m.items.some(e => e.note && e.inst === 0)) out.push(label); }
   return out;
 }
 const unique = (doc, want, extra = []) => {
@@ -387,8 +389,10 @@ function addSong(text, sfx) {
   return { name, text: append(text, sfx ? `sfx ${name}\n1: @${inst} o5 l16 c e g\nend\n` : `song ${name} loop\n1: @${inst} l4 o4 c e g e\nend\n`) };
 }
 // an imported song, its names changed where this file already has them
+// the file that blank() makes, also if it was made in another language: its comments do not count
+const bare = t => t.replace(/^[ \t]*[;#].*$/gm, '').replace(/[ \t]+[;#] .*$/gm, '').replace(/\s+/g, ' '), untouched = t => bare(t) === bare(blank());
 function addImport(text, made) {
-  if (!text.trim() || text === blank()) return made;
+  if (!text.trim() || untouched(text)) return made;
   const have = lines(text), got = lines(made), taken = [], names = new Map();
   for (const x of [...got.insts, ...got.songs]) { const n = unique(have, x.name, taken); taken.push(n); names.set(x.name, n); }
   let out = mapRefs(made, x => names.get(x) || x);
@@ -396,17 +400,17 @@ function addImport(text, made) {
   for (const x of [...got.insts, ...got.songs]) { const l = L[x.line ?? x.head]; l.s = l.s.replace(/^(\s*\S+\s+)(\S+)/, (a, pre) => pre + names.get(x.name)); }
   return append(text, join(L));
 }
-const blank = () => `# A starter tune. Instruments first, then songs and sound effects.
+const blank = () => `# ${tr('A starter tune. Instruments first, then songs and sound effects.')}
 tempo 112
 
-#             wave           volume   attack,decay,sustain,release (frames)
+#             ${tr('wave           volume   attack,decay,sustain,release (frames)')}
 instrument lead wave=pulse25 vol=0.35 adsr=1,8,0.6,10 vibrato=0.12,5.5,16
 instrument bass wave=nestri  vol=0.55 adsr=0,4,0.8,4
 instrument kick wave=sine    vol=0.6  adsr=0,7,0,0 slide=-1.6 pitch=c3
 instrument hat  wave=noise   vol=0.14 adsr=0,3,0,0 pitch=c8
 instrument zap  wave=saw     vol=0.35 adsr=0,12,0,0 slide=-1.5
 
-# four bars: C, Am, F, G
+# ${tr('four bars: C, Am, F, G')}
 song theme loop
 1: @lead l8 o5 q7 e g >c< g e4 g4 | a >c e c< a4 >c4< | f a >c< a f4 a4 | g b >d< b g4 d4
 2: @bass o2 q6 c4 g4 >c4< g4 | <a4 >e4 a4 e4 | <f4 >c4 f4 c4 | <g4 >d4 g4 d4
@@ -432,46 +436,46 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 function make(parent, on = {}) {
   const button = (act, label, inside = label, more = '') => `<button type="button" data-tn="${act}" aria-label="${label}" title="${label}" ${more}>${inside}</button>`;
-  const slider = (key, label, lo, hi, step) => `<div class="tn-slide"><span>${label}</span><input type="range" data-key="${key}" aria-label="${label}" min="${lo}" max="${hi}" step="${step}"><input type="number" data-key="${key}" aria-label="${label}, number" step="${step}"></div>`;
+  const slider = (key, label, lo, hi, step) => `<div class="tn-slide"><span>${label}</span><input type="range" data-key="${key}" aria-label="${label}" min="${lo}" max="${hi}" step="${step}"><input type="number" data-key="${key}" aria-label="${tr('{0}, number', label)}" step="${step}"></div>`;
   const select = (key, label, list, at) => `<label><span${key === 'len' ? ' class="tn-long"' : ''}>${label}</span> <select title="${label}" data-tn="${key}" aria-label="${label}">${list.map(([v, t]) => `<option value="${v}"${v === at ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
   const root = document.createElement('div');
   root.className = 'tn-root';
   root.innerHTML = `
-<div class="tn-bar" role="toolbar" aria-label="Transport">
-  <span class="tn-group">${button('play', 'Play', '&#9654; Play')}${button('stop', 'Stop', '&#9632; Stop')}<label><input type="checkbox" data-tn="loop" aria-label="Loop playback"> Loop</label><output data-tn="pos" aria-label="Position">0.00 s</output></span>
-  <span class="tn-group tn-right">${button('undo', 'Undo')}${button('redo', 'Redo')}${button('import', 'Import MIDI', 'Import MIDI…')}${button('wav', 'Save as WAV')}${on.edit ? button('text', 'Open as text', 'Text') : ''}</span>
-  <input type="file" data-tn="file" accept=".mid,.midi,audio/midi" aria-label="MIDI file" hidden>
+<div class="tn-bar" role="toolbar" aria-label="${tr('Transport')}">
+  <span class="tn-group">${button('play', tr('Play'), `&#9654; ${tr('Play')}`)}${button('stop', tr('Stop'), `&#9632; ${tr('Stop')}`)}<label><input type="checkbox" data-tn="loop" aria-label="${tr('Loop playback')}"> ${tr('Loop')}</label><output data-tn="pos" aria-label="${tr('Position')}">0.00 s</output></span>
+  <span class="tn-group tn-right">${button('undo', tr('Undo'))}${button('redo', tr('Redo'))}${button('import', tr('Import MIDI'), tr('Import MIDI…'))}${button('wav', tr('Save as WAV'))}${on.edit ? button('text', tr('Open as text'), tr('Text')) : ''}</span>
+  <input type="file" data-tn="file" accept=".mid,.midi,audio/midi" aria-label="${tr('MIDI file')}" hidden>
 </div>
 <div class="tn-info"><span data-tn="info"></span><span data-tn="warn" role="status"></span></div>
 <div class="tn-middle">
   <div class="tn-message" data-tn="message" role="alert" hidden></div>
-  <nav class="tn-list" aria-label="Songs, effects and instruments">${[['song', 'Songs'], ['sfx', 'Effects'], ['inst', 'Instruments']].map(([k, t]) => `<section><h3>${t}${button('add-' + k, 'Add ' + { song: 'song', sfx: 'effect', inst: 'instrument' }[k], '+')}</h3><ul data-tn="list-${k}"></ul></section>`).join('')}</nav>
+  <nav class="tn-list" aria-label="${tr('Songs, effects and instruments')}">${[['song', tr('Songs'), tr('Add song')], ['sfx', tr('Effects'), tr('Add effect')], ['inst', tr('Instruments'), tr('Add instrument')]].map(([k, t, add]) => `<section><h3>${t}${button('add-' + k, add, '+')}</h3><ul data-tn="list-${k}"></ul></section>`).join('')}</nav>
   <div class="tn-main">
-    <div class="tn-head" data-tn="head"><label>Name <input type="text" data-tn="name" aria-label="Name" spellcheck="false"></label>
-      <span class="tn-group" data-tn="songopts"><label data-tn="songloopbox"><input type="checkbox" data-tn="songloop" aria-label="Song loops"> Loops</label><label>Tempo <input type="number" data-tn="tempo" aria-label="Tempo" min="1" max="999"></label></span>
-      <span class="tn-group">${button('dup', 'Duplicate')}${button('del', 'Delete')}</span></div>
+    <div class="tn-head" data-tn="head"><label>${tr('Name')} <input type="text" data-tn="name" aria-label="${tr('Name')}" spellcheck="false"></label>
+      <span class="tn-group" data-tn="songopts"><label data-tn="songloopbox"><input type="checkbox" data-tn="songloop" aria-label="${tr('Song loops')}"> ${tr('Loops')}</label><label>${tr('Tempo')} <input type="number" data-tn="tempo" aria-label="${tr('Tempo')}" min="1" max="999"></label></span>
+      <span class="tn-group">${button('dup', tr('Duplicate'))}${button('del', tr('Delete'))}</span></div>
     <div class="tn-song" data-tn="song">
-      <div class="tn-strip"><div class="tn-views"><span role="tablist" aria-label="Views of the channels">${button('v-roll', 'Piano roll', 'Piano roll', 'role="tab"')}${button('v-mml', 'MML', 'MML', 'role="tab"')}</span>${button('addch', 'Add channel', '+ Channel')}</div>
-      <div class="tn-chips" data-tn="chips" role="group" aria-label="Channels"></div></div>
+      <div class="tn-strip"><div class="tn-views"><span role="tablist" aria-label="${tr('Views of the channels')}">${button('v-roll', tr('Piano roll'), tr('Piano roll'), 'role="tab"')}${button('v-mml', 'MML', 'MML', 'role="tab"')}</span>${button('addch', tr('Add channel'), tr('+ Channel'))}</div>
+      <div class="tn-chips" data-tn="chips" role="group" aria-label="${tr('Channels')}"></div></div>
       <div class="tn-rollview" data-tn="rollview">
-        <div class="tn-tools">${select('len', 'Note', [['1', 'Whole'], ['2', 'Half'], ['4', 'Quarter'], ['8', 'Eighth'], ['16', '1/16'], ['32', '1/32']], '8')}<label><input type="checkbox" data-tn="dotted" aria-label="Dotted"> Dotted</label>${select('snap', 'Snap', [['4', '1/4'], ['8', '1/8'], ['12', '1/8 triplet'], ['16', '1/16'], ['32', '1/32']], '16')}<label><span class="tn-long">For new notes</span> <select data-tn="newinst" aria-label="Instrument for new notes" title="Instrument for new notes"></select></label><span class="tn-group">${button('zout', 'Zoom out', '−')}${button('zin', 'Zoom in', '+')}</span></div>
-        <div class="tn-ask" data-tn="ask" role="alertdialog" aria-label="Write out the channel" hidden><span data-tn="asktext"></span><button type="button" data-tn="yes">Write out</button><button type="button" data-tn="no">Cancel</button></div>
-        <div class="tn-scroll" data-tn="scroll"><div data-tn="space"><canvas tabindex="0" data-tn="roll" aria-label="Piano roll"></canvas></div></div>
-        <div class="tn-status" data-tn="status">Click to add a note, drag to move or select, drag a right edge to resize</div>
+        <div class="tn-tools">${select('len', tr('Note'), [['1', tr('Whole')], ['2', tr('Half')], ['4', tr('Quarter')], ['8', tr('Eighth')], ['16', '1/16'], ['32', '1/32']], '8')}<label><input type="checkbox" data-tn="dotted" aria-label="${tr('Dotted')}"> ${tr('Dotted')}</label>${select('snap', tr('Snap'), [['4', '1/4'], ['8', '1/8'], ['12', tr('1/8 triplet')], ['16', '1/16'], ['32', '1/32']], '16')}<label><span class="tn-long">${tr('For new notes')}</span> <select data-tn="newinst" aria-label="${tr('Instrument for new notes')}" title="${tr('Instrument for new notes')}"></select></label><span class="tn-group">${button('zout', tr('Zoom out'), '−')}${button('zin', tr('Zoom in'), '+')}</span></div>
+        <div class="tn-ask" data-tn="ask" role="alertdialog" aria-label="${tr('Write out the channel')}" hidden><span data-tn="asktext"></span><button type="button" data-tn="yes">${tr('Write out')}</button><button type="button" data-tn="no">${tr('Cancel')}</button></div>
+        <div class="tn-scroll" data-tn="scroll"><div data-tn="space"><canvas tabindex="0" data-tn="roll" aria-label="${tr('Piano roll')}"></canvas></div></div>
+        <div class="tn-status" data-tn="status">${tr('Click to add a note, drag to move or select, drag a right edge to resize')}</div>
       </div>
       <div class="tn-mml" data-tn="mml" hidden></div>
     </div>
     <div class="tn-inst" data-tn="inst">
-      <div class="tn-wave"><label>Wave <select data-key="wave" aria-label="Wave">${WAVES.map(w => `<option>${w}</option>`).join('')}</select></label><canvas data-tn="shape" width="160" height="48" role="img" aria-label="Wave shape"></canvas></div>
+      <div class="tn-wave"><label>${tr('Wave')} <select data-key="wave" aria-label="${tr('Wave')}">${WAVES.map(w => `<option>${w}</option>`).join('')}</select></label><canvas data-tn="shape" width="160" height="48" role="img" aria-label="${tr('Wave shape')}"></canvas></div>
       <div class="tn-groups">
-        <fieldset><legend>Volume and envelope (frames, 60 a second)</legend>${slider('vol', 'Volume', 0, 1, .01)}${slider('a', 'Attack', 0, 120, 1)}${slider('d', 'Decay', 0, 120, 1)}${slider('s', 'Sustain', 0, 1, .01)}${slider('r', 'Release', 0, 120, 1)}<canvas data-tn="env" width="300" height="64" role="img" aria-label="Envelope shape"></canvas></fieldset>
-        <fieldset><legend>Pitch</legend>${slider('vd', 'Vibrato depth', 0, 2, .01)}${slider('vr', 'Vibrato rate (Hz)', 0, 20, .1)}${slider('vw', 'Vibrato delay', 0, 120, 1)}${slider('slide', 'Slide', -4, 4, .05)}${slider('detune', 'Detune', -12, 12, .01)}
-          <label class="tn-field">Fixed pitch <input type="text" data-key="pitch" aria-label="Fixed pitch" placeholder="none, or c3" spellcheck="false"></label>
-          <label class="tn-field">Arpeggio <input type="text" data-key="arp" aria-label="Arpeggio offsets" placeholder="none, or 0,4,7" spellcheck="false"></label>${slider('arpspeed', 'Arpeggio speed', 1, 30, 1)}</fieldset>
+        <fieldset><legend>${tr('Volume and envelope (frames, 60 a second)')}</legend>${slider('vol', tr('Volume'), 0, 1, .01)}${slider('a', tr('Attack'), 0, 120, 1)}${slider('d', tr('Decay'), 0, 120, 1)}${slider('s', tr('Sustain'), 0, 1, .01)}${slider('r', tr('Release'), 0, 120, 1)}<canvas data-tn="env" width="300" height="64" role="img" aria-label="${tr('Envelope shape')}"></canvas></fieldset>
+        <fieldset><legend>${tr('Pitch')}</legend>${slider('vd', tr('Vibrato depth'), 0, 2, .01)}${slider('vr', tr('Vibrato rate (Hz)'), 0, 20, .1)}${slider('vw', tr('Vibrato delay'), 0, 120, 1)}${slider('slide', tr('Slide'), -4, 4, .05)}${slider('detune', tr('Detune'), -12, 12, .01)}
+          <label class="tn-field">${tr('Fixed pitch')} <input type="text" data-key="pitch" aria-label="${tr('Fixed pitch')}" placeholder="${tr('none, or c3')}" spellcheck="false"></label>
+          <label class="tn-field">${tr('Arpeggio')} <input type="text" data-key="arp" aria-label="${tr('Arpeggio offsets')}" placeholder="${tr('none, or 0,4,7')}" spellcheck="false"></label>${slider('arpspeed', tr('Arpeggio speed'), 1, 30, 1)}</fieldset>
       </div>
-      <div class="tn-piano"><span class="tn-group">${button('odown', 'Octave down', '−')}<span data-tn="oct"></span>${button('oup', 'Octave up', '+')}<span class="tn-dim">Keys Z to , and Q to I play</span></span><div class="tn-keys" data-tn="keys"></div></div>
+      <div class="tn-piano"><span class="tn-group">${button('odown', tr('Octave down'), '−')}<span data-tn="oct"></span>${button('oup', tr('Octave up'), '+')}<span class="tn-dim">${tr('Keys Z to , and Q to I play')}</span></span><div class="tn-keys" data-tn="keys"></div></div>
     </div>
-    <p class="tn-empty" data-tn="empty" hidden>Nothing here yet: add a song, an effect or an instrument, or import a MIDI file.</p>
+    <p class="tn-empty" data-tn="empty" hidden>${tr('Nothing here yet: add a song, an effect or an instrument, or import a MIDI file.')}</p>
   </div>
 </div>`;
   parent.append(root);
@@ -480,7 +484,7 @@ function make(parent, on = {}) {
   let hidden = true, delivered = '', timer = 0, renderTimer = 0, frame = 0, drag = null, pending = null, clip = null, ctx = null, audioAsked = null, source = null, raf = 0, word = 0, lastTag = null, lastTime = 0, added = new Set(), geo = null, playSerial = 0;
 
   // ---- audio, the text and telling the IDE ----
-  const audio = () => audioAsked ||= Promise.resolve(on.audio()).then(a => (S.audio = a, check(), info(), shapes(), a)).catch(e => { audioAsked = null; on.error?.('sound: ' + (e.message || e)); throw e; });
+  const audio = () => audioAsked ||= Promise.resolve(on.audio()).then(a => (S.audio = a, check(), info(), shapes(), a)).catch(e => { audioAsked = null; on.error?.(tr('sound: {0}', e.message || e)); throw e; });
   const context = () => { if (!ctx) ctx = new AudioContext({ sampleRate: 44100 }); if (ctx.state === 'suspended') ctx.resume(); return ctx; };
   const message = t => { $('message').textContent = t; $('message').hidden = !t; };
   function deliver() {
@@ -541,7 +545,7 @@ function make(parent, on = {}) {
     const d = S.doc, p = S.pick;
     for (const kind of ['song', 'sfx', 'inst']) {
       const list = kind === 'inst' ? d.insts : d.songs.filter(s => s.sfx === (kind === 'sfx'));
-      const html = list.map(x => `<li><button type="button" data-pick="${kind}" data-name="${esc(x.name)}" aria-current="${p?.kind === kind && p.name === x.name}"><span>${esc(x.name)}</span><small>${kind === 'inst' ? esc(x.values.wave) : x.loop ? 'loop' : ''}</small></button></li>`).join('');
+      const html = list.map(x => `<li><button type="button" data-pick="${kind}" data-name="${esc(x.name)}" aria-current="${p?.kind === kind && p.name === x.name}"><span>${esc(x.name)}</span><small>${kind === 'inst' ? esc(x.values.wave) : x.loop ? tr('loop') : ''}</small></button></li>`).join('');
       const ul = $('list-' + kind); if (ul.shown !== html) { const had = ul.contains(document.activeElement) && document.activeElement.dataset.name; ul.innerHTML = ul.shown = html; if (had) [...ul.querySelectorAll('button')].find(b => b.dataset.name === had)?.focus(); }
     }
     const isInst = p?.kind === 'inst', s = !isInst && p ? song() : null;
@@ -573,14 +577,14 @@ function make(parent, on = {}) {
   }
   const mask = () => S.solo || 255 & ~S.mute;
   function chips() {
-    const html = S.channels.map((c, k) => c ? `<span class="tn-chip" style="--ch:${COLORS[k]}"><button type="button" data-chan="${k}" aria-label="Edit channel ${c.label}" aria-pressed="${k === S.ch}">${c.label}</button>${[['mute', 'M', 'Mute'], ['solo', 'S', 'Solo']].map(([a, t, n]) => `<button type="button" data-${a}="${k}" aria-label="${n} channel ${c.label}" title="${n} channel ${c.label}" aria-pressed="${!!(S[a] >> k & 1)}">${t}</button>`).join('')}</span>` : '').join('');
+    const html = S.channels.map((c, k) => c ? `<span class="tn-chip" style="--ch:${COLORS[k]}"><button type="button" data-chan="${k}" aria-label="${tr('Edit channel {0}', c.label)}" aria-pressed="${k === S.ch}">${c.label}</button>${[['mute', 'M', tr('Mute channel {0}', c.label)], ['solo', 'S', tr('Solo channel {0}', c.label)]].map(([a, t, n]) => `<button type="button" data-${a}="${k}" aria-label="${n}" title="${n}" aria-pressed="${!!(S[a] >> k & 1)}">${t}</button>`).join('')}</span>` : '').join('');
     const box = $('chips'); if (box.shown !== html) { const a = box.contains(document.activeElement) && document.activeElement.getAttribute('aria-label'); box.innerHTML = box.shown = html; if (a) box.querySelector(`[aria-label="${a}"]`)?.focus(); }
   }
   function mmlView() {
     const s = song(), box = $('mml'), have = S.channels.filter(Boolean).map(c => c.k).join() + ':' + s.name;
     if (box.dataset.have !== have) {
       box.dataset.have = have;
-      box.innerHTML = S.channels.filter(Boolean).map(c => `<div class="tn-line" style="--ch:${COLORS[c.k]}"><b>${c.label}</b><textarea data-mml="${c.k}" rows="1" spellcheck="false" aria-label="MML of channel ${c.label}"></textarea>${button('rmch', 'Remove channel ' + c.label, '×', `data-k="${c.k}"`)}<p class="tn-error" data-error="${c.k}" role="alert" hidden></p></div>`).join('');
+      box.innerHTML = S.channels.filter(Boolean).map(c => `<div class="tn-line" style="--ch:${COLORS[c.k]}"><b>${c.label}</b><textarea data-mml="${c.k}" rows="1" spellcheck="false" aria-label="${tr('MML of channel {0}', c.label)}"></textarea>${button('rmch', tr('Remove channel {0}', c.label), '×', `data-k="${c.k}"`)}<p class="tn-error" data-error="${c.k}" role="alert" hidden></p></div>`).join('');
     }
     for (const t of box.querySelectorAll('textarea')) {
       const text = bodies(S.doc, s.ch[+t.dataset.mml]).join('\n');
@@ -597,19 +601,19 @@ function make(parent, on = {}) {
       const k = +p.dataset.error, mine = s && e && s.ch[k]?.segs.some(g => g.line === e.line - 1), text = mine ? e.text : S.channels[k]?.m.error || '';
       shown ||= mine; p.textContent = text; p.hidden = !text;
     }
-    if (e && !(shown && S.view === 'mml')) message(`Line ${e.line}: ${e.text}`); else if ($('message').textContent.startsWith('Line ')) message('');
+    if (e && !(shown && S.view === 'mml')) message(tr('Line {0}: {1}', e.line, e.text)); else if ($('message').textContent.startsWith(tr('Line {0}: {1}').split('{0}')[0])) message('');
   }
   function newInsts() {
-    const list = S.doc.insts.slice(0, song().ninst), sel = $('newinst'), html = '<option value="">Same instrument</option>' + list.map((i, n) => `<option value="${n}">${esc(i.name)}</option>`).join('');
+    const list = S.doc.insts.slice(0, song().ninst), sel = $('newinst'), html = `<option value="">${tr('Same instrument')}</option>` + list.map((i, n) => `<option value="${n}">${esc(i.name)}</option>`).join('');
     if (sel.shown !== html) { const v = sel.value; sel.innerHTML = sel.shown = html; sel.value = v; if (sel.selectedIndex < 0) sel.value = ''; }
   }
   function info() {
     const s = S.pick && song(), warn = [];
     if (!s) { $('info').textContent = ''; $('warn').textContent = ''; return; }
     const chans = s.ch.map((c, k) => c && { label: c.label, frames: (S.pick.kind === 'inst' ? read(S.doc, s, k) : S.channels[k]?.m)?.frames || 0 }).filter(Boolean), long = Math.max(0, ...chans.map(c => c.frames));
-    if (S.wraps > 0 && S.wrapsOf === S.text + S.song) warn.push(`Too loud: the mix wraps in ${S.wraps} samples, turn some volumes down`);
-    if (s.loop) for (const c of chans) if (c.frames !== long && c.frames) warn.push(`Channel ${c.label} is ${secs(c.frames)} s of ${secs(long)} s: it drifts as the song loops`);
-    $('info').textContent = `${s.name}: ${secs(long)} s` + (S.bytes != null ? `, ${S.bytes.toLocaleString('en-US')} bytes in the cartridge` : '');
+    if (S.wraps > 0 && S.wrapsOf === S.text + S.song) warn.push(many(S.wraps, 'Too loud: the mix wraps in {0} sample, turn some volumes down', 'Too loud: the mix wraps in {0} samples, turn some volumes down'));
+    if (s.loop) for (const c of chans) if (c.frames !== long && c.frames) warn.push(tr('Channel {0} is {1} s of {2} s: it drifts as the song loops', c.label, secs(c.frames), secs(long)));
+    $('info').textContent = `${s.name}: ${secs(long)} s` + (S.bytes != null ? tr(', {0} bytes in the cartridge', S.bytes.toLocaleString(V32LANG.now() === 'en' ? 'en-US' : V32LANG.now())) : '');
     $('warn').textContent = warn.join('. ');
   }
 
@@ -631,8 +635,8 @@ function make(parent, on = {}) {
       line = 'vibrato'; v[key] = val; if (key === 'vd' && +val && !+v.vr) v.vr = '6';
       val = `${v.vd},${v.vr}` + (+v.vw ? `,${v.vw}` : ''); if (!+v.vd && added.has(it.name + '.vibrato')) val = '';
     }
-    if (key === 'pitch' && val && !/^([a-g][#+-]?-?\d|\d{1,3})$/i.test(val)) return final && message('Fixed pitch is a note like c3 or f#5, or empty');
-    if (key === 'arp' && val && !/^-?\d+(,-?\d+){0,3}$/.test(val)) return final && message('Arpeggio is 1 to 4 semitone offsets, like 0,4,7');
+    if (key === 'pitch' && val && !/^([a-g][#+-]?-?\d|\d{1,3})$/i.test(val)) return final && message(tr('Fixed pitch is a note like c3 or f#5, or empty'));
+    if (key === 'arp' && val && !/^-?\d+(,-?\d+){0,3}$/.test(val)) return final && message(tr('Arpeggio is 1 to 4 semitone offsets, like 0,4,7'));
     const tag = it.name + '.' + line;
     if (!it.keys[line] && val !== '' && val !== KEYS[line]) added.add(tag);
     set(setKey(S.text, it.name, line, val, added.has(tag)), 'inst ' + tag);
@@ -655,12 +659,12 @@ function make(parent, on = {}) {
   }
   function piano() {
     const base = (S.oct + 1) * 12;
-    $('oct').textContent = `Octave ${S.oct}`;
+    $('oct').textContent = tr('Octave {0}', S.oct);
     if ($('keys').dataset.base == base) return;
     $('keys').dataset.base = base;
     const black = n => [1, 3, 6, 8, 10].includes(n % 12), whites = Array.from({ length: 18 }, (_, i) => base + i).filter(n => !black(n)).length;
     let w = 0;
-    $('keys').innerHTML = Array.from({ length: 18 }, (_, i) => { const n = base + i, b = black(n), at = b ? w : w++; return `<button type="button" data-note="${n}" class="${b ? 'tn-black' : 'tn-white'}" style="left:${(at - (b ? .32 : 0)) * 100 / whites}%;width:${(b ? .64 : 1) * 100 / whites}%" aria-label="Play ${noteName(n)}">${b ? '' : noteName(n)}</button>`; }).join('');
+    $('keys').innerHTML = Array.from({ length: 18 }, (_, i) => { const n = base + i, b = black(n), at = b ? w : w++; return `<button type="button" data-note="${n}" class="${b ? 'tn-black' : 'tn-white'}" style="left:${(at - (b ? .32 : 0)) * 100 / whites}%;width:${(b ? .64 : 1) * 100 / whites}%" aria-label="${tr('Play {0}', noteName(n))}">${b ? '' : noteName(n)}</button>`; }).join('');
   }
   async function playNote(note) {
     const it = played(); if (!it || note < 1 || note > 127) return;
@@ -706,7 +710,7 @@ function make(parent, on = {}) {
     if (!S.doc.songs.length) return;
     const c = context(), serial = ++playSerial; await audio();
     if (serial !== playSerial || hidden || !c) return;
-    const snd = sound(); if (!snd || !snd.samples.length) return message(S.error ? `Line ${S.error.line}: ${S.error.text}` : 'There is nothing to play');
+    const snd = sound(); if (!snd || !snd.samples.length) return message(S.error ? tr('Line {0}: {1}', S.error.line, S.error.text) : tr('There is nothing to play'));
     begin(snd, S.head / 60 < snd.length ? S.head / 60 : 0); $('play').setAttribute('aria-pressed', 'true'); info(); tick();
   }
   function stop() {
@@ -827,7 +831,7 @@ function make(parent, on = {}) {
   function edit(changes, after) {
     const doc = S.doc, s = song(), ask = [];
     for (const [k] of changes) {
-      const m = S.channels[k].m; if (m.error) return message(`Channel ${s.ch[k].label} has an error: fix its MML first`);
+      const m = S.channels[k].m; if (m.error) return message(tr('Channel {0} has an error: fix its MML first', s.ch[k].label));
       const body = bodies(doc, s.ch[k]).join('\n');
       if (needsAsking(body) && !canonical(doc, S.song, k)) ask.push(k);
     }
@@ -838,7 +842,7 @@ function make(parent, on = {}) {
     };
     if (!ask.length) return run();
     pending = run; const k = ask[0];
-    $('asktext').textContent = `Channel ${s.ch[k].label} ${why(bodies(doc, s.ch[k]).join(' '))}. Editing notes here writes ${ask.length > 1 ? 'those channels' : 'it'} out in full.`;
+    $('asktext').textContent = why(bodies(doc, s.ch[k]).join(' '), s.ch[k].label) + ' ' + (ask.length > 1 ? tr('Editing notes here writes those channels out in full.') : tr('Editing notes here writes it out in full.'));
     $('ask').hidden = false; $('yes').focus();
   }
   const chosen = () => [...S.sel].map(key => { const [k, t] = key.split(':').map(Number); return { k, n: S.channels[k]?.notes.find(n => n.start === t) }; }).filter(x => x.n);
@@ -875,12 +879,12 @@ function make(parent, on = {}) {
   function addNote(p) {
     const G = geo, strip = p.y >= G.h - G.bottom, c = strip ? G.strips[Math.floor((p.y - G.h + G.bottom) / STRIP)] : S.channels[S.ch];
     if (!c) return;
-    if (!strip && c.drum) return message('The chosen channel is a drum strip at the bottom: click there, or choose another channel');
+    if (!strip && c.drum) return message(tr('The chosen channel is a drum strip at the bottom: click there, or choose another channel'));
     if (strip) S.ch = c.k;
     const s = snap(), start = Math.max(0, Math.floor(c.M.tickOf(G.f(p.x)) / s + 1e-6) * s), len = Math.round(value(+$('len').value, $('dotted').checked ? 1 : 0) * WHOLE);
     const before = [...c.notes].reverse().find(n => n.start <= start) || c.notes[0], want = $('newinst').value;
     const note = strip ? before?.note || 60 : clamp(G.n(p.y), 12, 127), insts = S.doc.insts.slice(0, song().ninst);
-    if (!insts.length) return message('Define an instrument above this song first');
+    if (!insts.length) return message(tr('Define an instrument above this song first'));
     const i = want !== '' ? +want : before ? before.inst : Math.max(0, insts.findIndex(x => x.name === S.lastInst));
     edit(new Map([[c.k, { remove: new Set(), add: [{ start, len, note, inst: i, vol: before?.vol ?? 15, q: before?.parts[0].q ?? 8 }] }]]), [c.k + ':' + start]);
     if (!pending && i !== undefined) preview(note, insts[i].name);
@@ -922,8 +926,8 @@ function make(parent, on = {}) {
     const p = point(e); if (drag) return drag.move(p);
     const h = p.x >= LEFT && p.y >= TOP ? hit(p) : null;
     roll.style.cursor = p.y < TOP ? 'col-resize' : h ? h.edge ? 'ew-resize' : 'move' : 'crosshair';
-    const text = h ? `Channel ${h.c.label}: ${h.c.drum ? '' : noteName(h.n.note) + ', '}${S.doc.insts[h.n.inst]?.name}, volume ${h.n.vol}, at ${secs(h.n.frame)} s for ${h.n.dur} frames`
-      : p.y >= TOP && p.x >= LEFT && p.y < geo.h - geo.bottom ? `${noteName(clamp(geo.n(p.y), 0, 127))} at ${secs(Math.max(0, geo.f(p.x)))} s` : 'Click to add a note, drag to move or select, drag a right edge to resize';
+    const text = h ? tr('Channel {0}: {1}, volume {2}, at {3} s for {4} frames', h.c.label, (h.c.drum ? '' : noteName(h.n.note) + ', ') + S.doc.insts[h.n.inst]?.name, h.n.vol, secs(h.n.frame), h.n.dur)
+      : p.y >= TOP && p.x >= LEFT && p.y < geo.h - geo.bottom ? tr('{0} at {1} s', noteName(clamp(geo.n(p.y), 0, 127)), secs(Math.max(0, geo.f(p.x)))) : tr('Click to add a note, drag to move or select, drag a right edge to resize');
     $('status').textContent = text; roll.title = h ? text : '';
   });
   const up = () => { if (drag) { const d = drag; drag = null; d.up(); redraw(); } };
@@ -942,21 +946,21 @@ function make(parent, on = {}) {
       const a = await audio(), r = a.midi(new Uint8Array(await file.arrayBuffer()), file.name.replace(/[^\w.-]/g, '_'), { grid: 16, channels: 8 });
       if (r.error) throw new Error(r.error);
       const have = new Set(S.doc.songs.map(s => s.name)), text = addImport(S.text, r.text);
-      if (lines(text).insts.length > 64) throw new Error('that would make more than 64 instruments');
-      const fresh = S.text.trim() && S.text !== blank() ? lines(text).songs.find(s => !have.has(s.name)) : lines(text).songs[0];
+      if (lines(text).insts.length > 64) throw new Error(tr('that would make more than 64 instruments'));
+      const fresh = S.text.trim() && !untouched(S.text) ? lines(text).songs.find(s => !have.has(s.name)) : lines(text).songs[0];
       S.pick = null; set(text); if (fresh) pick('song', fresh.name);
     } catch (e) { message(`${file.name}: ${e.message || e}`); }
   }
   async function saveWav() {
     const a = await audio(), s = song(); if (!s) return;
     const r = a.render(S.text, s.name, { loops: 1, channels: 255 });
-    if (r.error) return message(`Line ${r.error.line}: ${r.error.text}`);
+    if (r.error) return message(tr('Line {0}: {1}', r.error.line, r.error.text));
     const wav = typeof V32AUDIO !== 'undefined' ? V32AUDIO.wav : a.wav;
     on.wav?.(wav(r.samples), s.name + '.wav');
   }
   const addKind = kind => {
     if (kind === 'inst') {
-      if (S.doc.insts.length >= 64) return message('A program can have 64 instruments at most');
+      if (S.doc.insts.length >= 64) return message(tr('A program can have 64 instruments at most'));
       const name = unique(S.doc, 'inst'); set(addInstrument(S.text, `instrument ${name} wave=square vol=0.4 adsr=1,8,0.6,8`)); pick('inst', name);
     } else { const r = addSong(S.text, kind === 'sfx'); set(r.text); pick(kind, r.name); }
   };
@@ -970,7 +974,7 @@ function make(parent, on = {}) {
     del: () => {
       if (!S.pick) return;
       const { kind, name } = S.pick;
-      if (kind === 'inst') { const u = usedBy(S.text, name); if (u.length) return message(`${name} is used by ${u.join(', ')}: change those channels first`); }
+      if (kind === 'inst') { const u = usedBy(S.text, name); if (u.length) return message(tr('{0} is used by {1}: change those channels first', name, u.join(', '))); }
       else stop();
       S.pick = null; set(remove(S.text, name)); refresh();
     },
@@ -1006,7 +1010,7 @@ function make(parent, on = {}) {
     else if (d.tn === 'name' && S.pick) {
       const old = S.pick.name, name = t.value.trim();
       if (name === old) return;
-      if (!/^[A-Za-z_]\w{0,30}$/.test(name) || [...S.doc.insts, ...S.doc.songs].some(x => x.name === name)) { t.value = old; return message(`'${name}' cannot be the name: use letters, digits and _, not starting with a digit, and not a name already in the file`); }
+      if (!/^[A-Za-z_]\w{0,30}$/.test(name) || [...S.doc.insts, ...S.doc.songs].some(x => x.name === name)) { t.value = old; return message(tr("'{0}' cannot be the name: use letters, digits and _, not starting with a digit, and not a name already in the file", name)); }
       if (S.lastInst === old) S.lastInst = name;
       for (const a of [...added]) if (a.startsWith(old + '.')) added.add(name + a.slice(old.length));
       const next = rename(S.text, old, name); S.pick.name = name; set(next);

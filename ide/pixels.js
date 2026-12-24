@@ -5,7 +5,9 @@
 //
 // The pixels live in one plain array that always holds what will be saved (a moved selection is already written into it);
 // the canvases only show it, because a canvas would spoil the colour of see-through pixels.
+if (typeof V32LANG === 'undefined') globalThis.V32LANG = require('../lang/lang.js');
 const V32PIXELS = (() => {
+const { tr, many } = V32LANG;
 
 // ---- PNG, written here so that every byte of every pixel survives ----
 const crcs = new Uint32Array(256).map((_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ n >>> 1 : n >>> 1; return n; });
@@ -50,18 +52,18 @@ function parse(text) {
 }
 function write(list) {
   const wide = Math.max(4, ...list.map(r => r.name.length));
-  return '# name  minx miny maxx maxy  hotx hoty   (the order of the lines numbers the regions, from 0)\n' +
+  return '# ' + tr('name  minx miny maxx maxy  hotx hoty   (the order of the lines numbers the regions, from 0)') + '\n' +
     list.map(r => `${r.name.padEnd(wide)}  ${r.x0} ${r.y0} ${r.x1} ${r.y1}  ${r.hx} ${r.hy}\n`).join('');
 }
 const identifier = s => String(s).replace(/\W/g, '_').replace(/^(?=\d|$)/, '_');
 function code(list, base, language, from = 0) {
   const file = String(base).replace(/^.*\//, ''), id = identifier(file.replace(/\.[^.]*$/, '')), up = id.toUpperCase(), used = new Set([up + '_REGIONS_H']);
   const names = list.map(r => { const want = up + '_' + identifier(r.name).toUpperCase(); let n = want, k = 2; while (used.has(n)) n = want + '_' + k++; used.add(n); return n; });
-  const note = `made from ${file.replace(/\.(png|regions)$/i, '')}.regions by the IDE: changes made here will be lost`;
+  const note = tr('made from {0}.regions by the IDE: changes made here will be lost', file.replace(/\.(png|regions)$/i, ''));
   const out = [];
   if (language === 'c' || language === 'cpp') {
     out.push('// ' + note, `#ifndef ${up}_REGIONS_H`, `#define ${up}_REGIONS_H`, '', '#include "video.h"', '', ...names.map((n, i) => `#define ${n} ${i}`), '',
-      '#ifdef __V32CC__              // several source files may include this; the stock compiler has one, and no static', 'static', '#endif', `void define_regions_${id}( int texture )`, '{', '    select_texture( texture );',
+      '#ifdef __V32CC__              // ' + tr('several source files may include this; the stock compiler has one, and no static'), 'static', '#endif', `void define_regions_${id}( int texture )`, '{', '    select_texture( texture );',
       ...list.flatMap((r, i) => [`    select_region( ${names[i]} );`, `    define_region( ${r.x0},${r.y0}, ${r.x1},${r.y1}, ${r.hx},${r.hy} );`]), '}', '', '#endif');
   } else if (language === 'cs') {
     const type = id.split('_').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('') + 'Regions', used = new Set(['Define', type]);
@@ -74,10 +76,10 @@ function code(list, base, language, from = 0) {
     list.forEach((r, i) => out.push(`    ioports.gpu.region = ${names[i]}`, ...[['minX', 'x0'], ['minY', 'y0'], ['maxX', 'x1'], ['maxY', 'y1'], ['hotX', 'hx'], ['hotY', 'hy']].map(([p, f]) => `    ioports.gpu.${p} = ${r[f]}`)));
     out.push('end');
   } else if (language === 'bas') {
-    out.push("' " + note, `' ${"'$INCLUDE"} this file, and call define_regions_${id} TEXTURE("${file.replace(/\.(png|regions)$/i, '')}.png") before the first SPRITE`, ...names.map((n, i) => `CONST ${n} = ${from + i}`), '', `SUB define_regions_${id} (picture)`,
+    out.push("' " + note, "' " + tr('{0} this file, and call {1} before the first SPRITE', "'$INCLUDE", `define_regions_${id} TEXTURE("${file.replace(/\.(png|regions)$/i, '')}.png")`), ...names.map((n, i) => `CONST ${n} = ${from + i}`), '', `SUB define_regions_${id} (picture)`,
       ...list.map((r, i) => `    SPRITEDEF ${names[i]}, picture, (${r.x0}, ${r.y0})-(${r.x1}, ${r.y1}), (${r.hx}, ${r.hy})`), 'END SUB');
   } else if (language === 'asm') {
-    out.push('; ' + note, ...names.map((n, i) => `%define ${n} ${i}`), '', '; call with the texture number in R0; no register is changed, so nothing needs saving', `_define_regions_${id}:`, '  out GPU_SelectedTexture, R0');
+    out.push('; ' + note, ...names.map((n, i) => `%define ${n} ${i}`), '', '; ' + tr('call with the texture number in R0; no register is changed, so nothing needs saving'), `_define_regions_${id}:`, '  out GPU_SelectedTexture, R0');
     list.forEach((r, i) => out.push(`  out GPU_SelectedRegion, ${names[i]}`, ...[['MinX', 'x0'], ['MinY', 'y0'], ['MaxX', 'x1'], ['MaxY', 'y1'], ['HotSpotX', 'hx'], ['HotSpotY', 'hy']].map(([p, f]) => `  out GPU_Region${p}, ${r[f]}`)));
     out.push('  ret');
   } else throw new Error('no such language: ' + language);
@@ -155,10 +157,10 @@ const PALETTE = ('#000000 #222034 #45283c #663931 #8f563b #df7126 #d9a066 #eec39
   '#306082 #5b6ee1 #639bff #5fcde4 #cbdbfc #ffffff #9badb7 #847e87 #696a6a #595652 #76428a #ac3232 #d95763 #d77bba #8f974a #8a6f30').split(' ');
 const icon = d => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">${d}</svg>`;
 const TOOLS = [
-  ['pencil', 'B', 'Pencil', '<path d="M2 14l1-4 8-8 3 3-8 8z"/>'], ['eraser', 'E', 'Eraser', '<path d="M2 11l7-8 5 4-6 7H5zM6 7l5 5"/>'],
-  ['line', 'L', 'Line', '<path d="M3 13L13 3"/>'], ['rect', 'R', 'Rectangle', '<path d="M2 3h12v10H2z"/>'], ['ellipse', 'O', 'Ellipse', '<ellipse cx="8" cy="8" rx="6" ry="5"/>'],
-  ['fill', 'F', 'Fill', '<path d="M3 8l5-6 5 6-5 5zM3 8h10M14 11v3"/>'], ['pick', 'I', 'Pick a colour', '<path d="M2 14l1-3 6-6 2 2-6 6zM8 3l5 5M10 5l3-3 1 1-3 3"/>'],
-  ['select', 'S', 'Select', '<path stroke-dasharray="3 2" d="M2 3h12v10H2z"/>'], ['regions', 'G', 'Regions', '<path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/>']];
+  ['pencil', 'B', () => tr('Pencil'), '<path d="M2 14l1-4 8-8 3 3-8 8z"/>'], ['eraser', 'E', () => tr('Eraser'), '<path d="M2 11l7-8 5 4-6 7H5zM6 7l5 5"/>'],
+  ['line', 'L', () => tr('Line'), '<path d="M3 13L13 3"/>'], ['rect', 'R', () => tr('Rectangle'), '<path d="M2 3h12v10H2z"/>'], ['ellipse', 'O', () => tr('Ellipse'), '<ellipse cx="8" cy="8" rx="6" ry="5"/>'],
+  ['fill', 'F', () => tr('Fill'), '<path d="M3 8l5-6 5 6-5 5zM3 8h10M14 11v3"/>'], ['pick', 'I', () => tr('Pick a colour'), '<path d="M2 14l1-3 6-6 2 2-6 6zM8 3l5 5M10 5l3-3 1 1-3 3"/>'],
+  ['select', 'S', () => tr('Select'), '<path stroke-dasharray="3 2" d="M2 3h12v10H2z"/>'], ['regions', 'G', () => tr('Regions'), '<path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/>']];
 const hex = c => '#' + c.slice(0, c[3] === 255 ? 3 : 4).map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
 const unhex = s => { const m = /^#?([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(s.trim()); return m && [0, 2, 4, 6].map(i => i < 6 ? parseInt(m[1].slice(i, i + 2), 16) : m[2] ? parseInt(m[2], 16) : 255); };
 const word = c => (c[3] << 24 | c[2] << 16 | c[1] << 8 | c[0]) >>> 0;
@@ -171,43 +173,43 @@ function make(parent, on = {}) {
   const root = document.createElement('div');
   root.className = 'px-root';
   root.innerHTML = `
-<div class="px-bar" role="toolbar" aria-label="Picture tools">
-  <span class="px-group">${TOOLS.map(([t, k, label, d]) => `<button type="button" data-tool="${t}" title="${label} (${k})" aria-label="${label}" aria-pressed="false">${icon(d)}</button>`).join('')}</span>
-  <span class="px-group"><label>Brush ${number('brush', 'Brush size', 1, 1, 16)}</label><label><input type="checkbox" data-px="filled"> Filled</label></span>
-  <span class="px-group">${button('undo', 'Undo', icon('<path d="M6 3L3 6l3 3M3 6h6a4 4 0 010 8H6"/>'), 'Undo (Ctrl+Z)')}${button('redo', 'Redo', icon('<path d="M10 3l3 3-3 3M13 6H7a4 4 0 000 8h3"/>'), 'Redo (Ctrl+Y)')}</span>
-  <span class="px-group">${button('fliph', 'Flip horizontally', icon('<path d="M8 2v12M6 5L2 11h4zM10 5l4 6h-4z"/>'))}${button('flipv', 'Flip vertically', icon('<path d="M2 8h12M5 6l6-4v4zM5 10l6 4v-4z"/>'))}${button('rotate', 'Rotate 90 degrees', icon('<path d="M13 8a5 5 0 11-2-4M11 1v3.5H7.500"/>'))}</span>
-  <span class="px-group">${button('out', 'Zoom out', '−', 'Zoom out (-)')}${button('in', 'Zoom in', '+', 'Zoom in (+)')}${button('fit', 'Fit', 'Fit', 'Show the whole picture')}</span>
-  <span class="px-group"><label><input type="checkbox" data-px="tiles"> Tiles</label>${number('tw', 'Tile width', 16, 1, 1024)}×${number('th', 'Tile height', 16, 1, 1024)}</span>
-  <span class="px-group">${button('size', 'Picture size', 'Size…', 'Change the picture size')}</span>
+<div class="px-bar" role="toolbar" aria-label="${tr('Picture tools')}">
+  <span class="px-group">${TOOLS.map(([t, k, name, d]) => { const label = name(); return `<button type="button" data-tool="${t}" title="${label} (${k})" aria-label="${label}" aria-pressed="false">${icon(d)}</button>`; }).join('')}</span>
+  <span class="px-group"><label>${tr('Brush')} ${number('brush', tr('Brush size'), 1, 1, 16)}</label><label><input type="checkbox" data-px="filled"> ${tr('Filled')}</label></span>
+  <span class="px-group">${button('undo', tr('Undo'), icon('<path d="M6 3L3 6l3 3M3 6h6a4 4 0 010 8H6"/>'), tr('Undo (Ctrl+Z)'))}${button('redo', tr('Redo'), icon('<path d="M10 3l3 3-3 3M13 6H7a4 4 0 000 8h3"/>'), tr('Redo (Ctrl+Y)'))}</span>
+  <span class="px-group">${button('fliph', tr('Flip horizontally'), icon('<path d="M8 2v12M6 5L2 11h4zM10 5l4 6h-4z"/>'))}${button('flipv', tr('Flip vertically'), icon('<path d="M2 8h12M5 6l6-4v4zM5 10l6 4v-4z"/>'))}${button('rotate', tr('Rotate 90 degrees'), icon('<path d="M13 8a5 5 0 11-2-4M11 1v3.5H7.500"/>'))}</span>
+  <span class="px-group">${button('out', tr('Zoom out'), '−', tr('Zoom out (-)'))}${button('in', tr('Zoom in'), '+', tr('Zoom in (+)'))}${button('fit', tr('Fit'), tr('Fit'), tr('Show the whole picture'))}</span>
+  <span class="px-group"><label><input type="checkbox" data-px="tiles"> ${tr('Tiles')}</label>${number('tw', tr('Tile width'), 16, 1, 1024)}×${number('th', tr('Tile height'), 16, 1, 1024)}</span>
+  <span class="px-group">${button('size', tr('Picture size'), tr('Size…'), tr('Change the picture size'))}</span>
 </div>
-<form class="px-size" hidden aria-label="Picture size">
-  <label>Width ${number('w', 'Width', 16, 1, 1024)}</label><label>Height ${number('h', 'Height', 16, 1, 1024)}</label>
-  <label><input type="radio" name="px-how" value="keep" checked> Keep the pixels at the top left</label><label><input type="radio" name="px-how" value="scale"> Scale (nearest)</label>
-  <span class="px-group"><button type="submit">Apply</button><button type="button" data-px="nosize">Cancel</button></span>
+<form class="px-size" hidden aria-label="${tr('Picture size')}">
+  <label>${tr('Width')} ${number('w', tr('Width'), 16, 1, 1024)}</label><label>${tr('Height')} ${number('h', tr('Height'), 16, 1, 1024)}</label>
+  <label><input type="radio" name="px-how" value="keep" checked> ${tr('Keep the pixels at the top left')}</label><label><input type="radio" name="px-how" value="scale"> ${tr('Scale (nearest)')}</label>
+  <span class="px-group"><button type="submit">${tr('Apply')}</button><button type="button" data-px="nosize">${tr('Cancel')}</button></span>
 </form>
 <div class="px-middle">
-  <div class="px-stage"><canvas tabindex="0" aria-label="Picture"></canvas><p class="px-message" role="alert" hidden></p></div>
+  <div class="px-stage"><canvas tabindex="0" aria-label="${tr('Picture')}"></canvas><p class="px-message" role="alert" hidden></p></div>
   <div class="px-side">
     <div class="px-colours">
-      <div class="px-row"><button type="button" class="px-swatch" data-px="first" aria-label="First colour" title="First colour (left button)"><i></i></button><button type="button" class="px-swatch" data-px="second" aria-label="Second colour, click to swap" title="Second colour (right button); click to swap (X)"><i></i></button>${button('swap', 'Swap colours', '⇄', 'Swap colours (X)')}</div>
-      <div class="px-row"><input type="color" data-px="colour" aria-label="Colour"><input type="text" data-px="hex" aria-label="Colour as hex" spellcheck="false" maxlength="9"></div>
-      <label class="px-row">Alpha <input type="range" data-px="alpha" aria-label="Alpha" min="0" max="255"><output data-px="alphaout"></output></label>
-      <h3>In this picture</h3><div class="px-palette" data-px="used"></div>
-      <h3>General</h3><div class="px-palette" data-px="general"></div>
+      <div class="px-row"><button type="button" class="px-swatch" data-px="first" aria-label="${tr('First colour')}" title="${tr('First colour (left button)')}"><i></i></button><button type="button" class="px-swatch" data-px="second" aria-label="${tr('Second colour, click to swap')}" title="${tr('Second colour (right button); click to swap (X)')}"><i></i></button>${button('swap', tr('Swap colours'), '⇄', tr('Swap colours (X)'))}</div>
+      <div class="px-row"><input type="color" data-px="colour" aria-label="${tr('Colour')}"><input type="text" data-px="hex" aria-label="${tr('Colour as hex')}" spellcheck="false" maxlength="9"></div>
+      <label class="px-row">${tr('Alpha')} <input type="range" data-px="alpha" aria-label="${tr('Alpha')}" min="0" max="255"><output data-px="alphaout"></output></label>
+      <h3>${tr('In this picture')}</h3><div class="px-palette" data-px="used"></div>
+      <h3>${tr('General')}</h3><div class="px-palette" data-px="general"></div>
     </div>
     <div class="px-regions" hidden>
-      <div class="px-row"><button type="button" data-px="find">Find sprites</button><button type="button" data-px="cut" title="One region for each tile that is not empty">Cut into tiles</button></div>
-      <div class="px-ask" data-px="ask" role="alert" hidden><span>Replace the regions that are there?</span><button type="button" data-px="yes">Replace</button><button type="button" data-px="no">Keep them</button></div>
-      <p class="px-hint">Drag on the picture to make a region. Shift+drag makes one inside another.</p>
-      <ol data-px="list" aria-label="Regions"></ol>
+      <div class="px-row"><button type="button" data-px="find">${tr('Find sprites')}</button><button type="button" data-px="cut" title="${tr('One region for each tile that is not empty')}">${tr('Cut into tiles')}</button></div>
+      <div class="px-ask" data-px="ask" role="alert" hidden><span>${tr('Replace the regions that are there?')}</span><button type="button" data-px="yes">${tr('Replace')}</button><button type="button" data-px="no">${tr('Keep them')}</button></div>
+      <p class="px-hint">${tr('Drag on the picture to make a region. Shift+drag makes one inside another.')}</p>
+      <ol data-px="list" aria-label="${tr('Regions')}"></ol>
       <div data-px="one" hidden>
-        <label class="px-field">Name <input type="text" data-px="name" aria-label="Region name" spellcheck="false"></label>
-        <div class="px-numbers">${[['x0', 'Min x'], ['y0', 'Min y'], ['x1', 'Max x'], ['y1', 'Max y'], ['hx', 'Hot x'], ['hy', 'Hot y']].map(([f, l]) => `<label>${l} <input type="number" data-field="${f}" aria-label="${l}"></label>`).join('')}</div>
-        <h3>Hotspot</h3><div class="px-row"><button type="button" data-hot="tl">Top left</button><button type="button" data-hot="c">Center</button><button type="button" data-hot="bc">Bottom center</button></div>
-        <div class="px-row"><button type="button" data-px="up" title="Earlier in the order, a lower number">Move up</button><button type="button" data-px="down" title="Later in the order, a higher number">Move down</button><button type="button" data-px="drop">Delete</button></div>
-        <h3>Animation</h3>
-        <div class="px-numbers"><label>Pictures ${number('count', 'Number of animation pictures', 4, 1, 4096)}</label><label>Frames each ${number('speed', 'Console frames per picture', 8, 1, 600)}</label></div>
-        <canvas class="px-preview" data-px="preview" width="160" height="112" role="img" aria-label="Animation preview"></canvas>
+        <label class="px-field">${tr('Name')} <input type="text" data-px="name" aria-label="${tr('Region name')}" spellcheck="false"></label>
+        <div class="px-numbers">${[['x0', tr('Min x')], ['y0', tr('Min y')], ['x1', tr('Max x')], ['y1', tr('Max y')], ['hx', tr('Hot x')], ['hy', tr('Hot y')]].map(([f, l]) => `<label>${l} <input type="number" data-field="${f}" aria-label="${l}"></label>`).join('')}</div>
+        <h3>${tr('Hotspot')}</h3><div class="px-row"><button type="button" data-hot="tl">${tr('Top left')}</button><button type="button" data-hot="c">${tr('Center')}</button><button type="button" data-hot="bc">${tr('Bottom center')}</button></div>
+        <div class="px-row"><button type="button" data-px="up" title="${tr('Earlier in the order, a lower number')}">${tr('Move up')}</button><button type="button" data-px="down" title="${tr('Later in the order, a higher number')}">${tr('Move down')}</button><button type="button" data-px="drop">${tr('Delete')}</button></div>
+        <h3>${tr('Animation')}</h3>
+        <div class="px-numbers"><label>${tr('Pictures')} ${number('count', tr('Number of animation pictures'), 4, 1, 4096)}</label><label>${tr('Frames each')} ${number('speed', tr('Console frames per picture'), 8, 1, 600)}</label></div>
+        <canvas class="px-preview" data-px="preview" width="160" height="112" role="img" aria-label="${tr('Animation preview')}"></canvas>
       </div>
     </div>
   </div>
@@ -581,8 +583,8 @@ function make(parent, on = {}) {
     const p = hover && S.data && hover.x >= 0 && hover.y >= 0 && hover.x < S.w && hover.y < S.h ? hover : null;
     $('at').textContent = p ? `${p.x}, ${p.y}` : '';
     $('under').textContent = p ? hex([...S.data.subarray((p.y * S.w + p.x) * 4, (p.y * S.w + p.x) * 4 + 4)]) : '';
-    $('selsize').textContent = S.sel ? `Selection ${S.sel.w} × ${S.sel.h}` : '';
-    $('picsize').textContent = S.data ? `Picture ${S.w} × ${S.h}` : '';
+    $('selsize').textContent = S.sel ? tr('Selection {0} × {1}', S.sel.w, S.sel.h) : '';
+    $('picsize').textContent = S.data ? tr('Picture {0} × {1}', S.w, S.h) : '';
     $('zoom').textContent = S.data ? `${S.zoom}×` : '';
   }
   function buttons() { $('undo').disabled = !S.undo.length; $('redo').disabled = !S.redo.length; }
@@ -770,8 +772,8 @@ function make(parent, on = {}) {
       regionPanel(); redraw(); return;
     }
     let picture = null, failure = '';
-    try { picture = await V32BUILD.png(pngBytes); if (!picture.width || !picture.height) throw new Error('the picture is empty'); }
-    catch (e) { failure = `${name} cannot be shown: ${e.message || e}`; }
+    try { picture = await V32BUILD.png(pngBytes); if (!picture.width || !picture.height) throw new Error(tr('the picture is empty')); }
+    catch (e) { failure = tr('{0} cannot be shown: {1}', name, e.message || e); }
     if (ticket !== tickets) return;
     up(); emit(); shows++;          // what was drawn while this one was being read still belongs to the last one
     floatless(); S.name = name; S.undo = []; S.redo = []; S.regions = parse(regionsText); S.at = S.regions.length ? 0 : -1;

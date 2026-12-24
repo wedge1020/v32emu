@@ -21,8 +21,8 @@ INC     = -I$(V32SIM)/inc -I$(V32SIM)/core
 
 N = build/native
 W = build/web
-HEAD    = headless.o devices.o
-APP     = main.o devices.o panel.o console.o trace.o
+HEAD    = headless.o devices.o lang.o
+APP     = main.o devices.o panel.o console.o trace.o lang.o
 DEPH    = $(wildcard host/*.h $(V32SIM)/inc/*.h $(V32SIM)/core/*.h) Makefile
 CORE    = lib/libv32core.a
 DEVS    = lib/libv32debug.a lib/libv32devices.a
@@ -55,7 +55,7 @@ PAGEL   = $(EMCC) $(WEBL) -sENVIRONMENT=web -lidbfs.js -sFORCE_FILESYSTEM -sEXPO
 PAGEO   = $(APP:%=$(W)/%) $(DEVS:%=$(W)/%) $(W)/$(CORE)
 $(W)/single.js: $(PAGEO)
 	$(PAGEL) -sSINGLE_FILE -o $@ $^ $(SDL3_WEB)/lib/libSDL3.a
-$(W)/embed.js: web/embed.sh web/page.js web/page.css $(W)/single.js $(V32SIM)/bios/StubBios.v32
+$(W)/embed.js: web/embed.sh web/page.js web/page.css tools/lang.py lang/lang.js $(wildcard lang/page.*) $(W)/single.js $(V32SIM)/bios/StubBios.v32
 	sh web/embed.sh $(W)/single.js $(V32SIM)/bios/StubBios.v32 > $@
 $(W)/index.html: web/index.html | $(W)
 	cp $< $@
@@ -77,7 +77,7 @@ V32BASIC ?= ../V32BASIC
 MEDIACONV  ?= ../MEDIAtoVIRCON
 FFMPEG_WEB ?=
 ide: $(W)/ide.js
-$(W)/ide.js: $(I)/v32cc.js $(I)/v32as.js $(I)/v32lua.js $(I)/v32cs.js $(I)/v32cxx.js $(I)/v32basic.js $(I)/v32sound.js $(if $(FFMPEG_WEB),$(I)/v32media.js) $(I)/sdk.made $(W)/embed.js tools/ide.py $(wildcard ide/*)
+$(W)/ide.js: $(I)/v32cc.js $(I)/v32as.js $(I)/v32lua.js $(I)/v32cs.js $(I)/v32cxx.js $(I)/v32basic.js $(I)/v32sound.js $(if $(FFMPEG_WEB),$(I)/v32media.js) $(I)/sdk.made $(W)/embed.js tools/ide.py $(wildcard ide/*) tools/lang.py lang/lang.js $(wildcard lang/ide.*)
 	python3 -I tools/ide.py $(I) $(W)
 $(I)/v32cc.js: $(wildcard $(V32CC)/src/*.c $(V32CC)/inc/v32cc.h) | $(I)
 	@test -f $(V32CC)/src/link.c || { echo "make ide: no v32cc at V32CC=$(V32CC)"; exit 2; }
@@ -128,7 +128,7 @@ $(W)/$(CORE): FORCE
 	@$(MAKE) --no-print-directory -s -C $(V32SIM) core CC="$(EMCC)" AR="$(EMAR)" OPT="$(OPT)" CORE_CFLAGS="-mno-nontrapping-fptoint -msimd128" LIBDIR=$(CURDIR)/$(W)/lib
 
 define rules
-$(1)/headless.o $(1)/devices.o: $(1)/%.o: host/%.c $(DEPH) | $(1)
+$(1)/headless.o $(1)/devices.o $(1)/lang.o: $(1)/%.o: host/%.c $(DEPH) | $(1)
 	$(2) $(3) -Wall -Wno-pointer-sign $(INC) -c $$< -o $$@
 $(1):
 	mkdir -p $$@
@@ -151,7 +151,7 @@ test: $(if $(WEB),web-headless,headless)
 	bash tests/cpu.sh $(V32SIM_BUILT) $(ORACLE) -- $(RUN)
 	bash tests/gpu.sh $(V32SIM_BUILT) $(ORACLE) -- $(RUN)
 	bash tests/trace.sh $(V32SIM_BUILT) -- $(RUN)
-	$(if $(TC),$(if $(BASELINE),bash tests/debug.sh $(V32SIM) $(TC) $(BASELINE) -- $(RUN)))
+	$(if $(TC),$(if $(BASELINE),bash tests/debug.sh $(V32SIM_BUILT) $(TC) $(BASELINE) -- $(RUN)))
 	$(if $(V32IO),bash tests/v32io.sh $(TC) $(V32IO) $(V32SIM) -- $(RUN))
 	$(if $(BASELINE),bash tests/compare.sh $(BASELINE) -- $(RUN) --paint)
 	$(if $(BASELINE),bash tests/compare.sh $(BASELINE) -- $(RUN) --paint --late-cart=@100)
@@ -161,13 +161,19 @@ VERSION_NOW = $(shell sed -n 's/.*VERSION "\(.*\)".*/\1/p' host/version.h)
 version:
 	$(if $(filter command line,$(origin VERSION)),@echo '#define VERSION "$(VERSION)"' > host/version.h; echo "v32emu $(VERSION)",@echo "v32emu $(VERSION_NOW)")
 
+# the translations: each text of the pages and the program in each language, and each .md file beside its .es.md and .fr.md
+langcheck:
+	python3 -I tools/lang.py check
+	python3 -I tools/checki18n.py
+	python3 -I tools/checklinks.py
+
 ARCHIVE = ../v32emu-project-$(shell echo $(VERSION_NOW) | cut -c1-8).zip
 archive: clean
 	@rm -f $(ARCHIVE)
-	@zip -qr $(ARCHIVE) * $(wildcard .gitignore) -x 'v32sim/*' '*.zip' '*.patch' '*~'
+	@zip -qr $(ARCHIVE) * $(wildcard .gitignore) -x 'v32sim/*' '*.zip' '*.patch' '*~' '*/__pycache__/*' '*/__pycache__/'
 	@echo "wrote $(ARCHIVE)"
 
 clean:
 	rm -rf build tests/build
 
-.PHONY: ide all headless web web-headless test version archive clean
+.PHONY: ide all headless web web-headless test langcheck version archive clean

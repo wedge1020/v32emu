@@ -2,12 +2,15 @@
 #include "memc.h"
 #include "devhost.h"
 #include "devices.h"
+#include "lang.h"
 
-const char devices_help[] =
-    "  --v32kbd[=PORT]       a v32io keyboard on gamepad port PORT (0-3, default 2: gamepad 3): Ctrl+Alt+K\n"
+const char *devices_help(void)
+{
+    return T("  --v32kbd[=PORT]       a v32io keyboard on gamepad port PORT (0-3, default 2: gamepad 3): Ctrl+Alt+K\n"
     "  --v32mouse[=PORT]     a v32io mouse on port PORT (default 3: gamepad 4): Ctrl+Alt+M\n"
     "  --v32dev-host=N=SPEC  channel N (0-3) of v32dev in the memory card: storage:FILE[,bytes][,ro][,sector=N][,create=N],\n"
-    "                        serial:stdio, serial:echo, serial:tcp=PORT. Also $V32DEV_SERVER and $V32DEV_CH0 to _CH3\n";
+    "                        serial:stdio, serial:echo, serial:tcp=PORT. Also $V32DEV_SERVER and $V32DEV_CH0 to _CH3\n");
+}
 
 static int  kbd_port = -1, mouse_port = -1;
 static bool powered;
@@ -49,8 +52,8 @@ void devices_mouse(int port)
 static const char *served(void)
 {
     if (memc_mailbox()) return devhost_ok() ? NULL : devhost_error();
-    return memc_attached() ? "v32dev: the last 64 KiB of this memory card hold data, so it cannot carry the devices"
-                           : "v32dev needs a memory card";
+    return memc_attached() ? T("v32dev: the last 64 KiB of this memory card hold data, so it cannot carry the devices")
+                           : T("v32dev needs a memory card");
 }
 
 void devices_start(void)
@@ -74,7 +77,7 @@ const char *devices_power_on(bool ok)
 const char *devices_channel(int n, const char *spec)
 {
     char arg[1100], was[256];
-    if (n < 0 || n >= DEV_CHANNELS) return "v32dev has channels 0 to 3";
+    if (n < 0 || n >= DEV_CHANNELS) return T("v32dev has channels 0 to 3");
     devhost_describe(n, was, sizeof was);
     if (was[0]) devhost_detach(n);
     if (!spec || !*spec) return NULL;

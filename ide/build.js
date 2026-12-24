@@ -4,7 +4,9 @@
 //   build({ name, files: { 'main.c': Uint8Array, ... }, options: { cc: '', as: '', lua: '', cs: '', cxx: '', bas: '', stock: false, hosted: false, v32c: false } }, tools, decodeAudio)
 //     -> { ok, log, messages: [{ file, line, col, kind, text }], rom, debug: { name: Uint8Array }, words, title }
 //   tools: { cc: () => instance, as: () => instance, lua: () => instance, cs: () => instance, cxx: () => instance, bas: () => instance, audio: () => V32AUDIO's object, media: () => MEDIAtoVIRCON, or null, sdk: { path: Uint8Array } }, the instances fresh ones each time
+if (typeof V32LANG === 'undefined') globalThis.V32LANG = require('../lang/lang.js');         // in Node, for the tests
 const V32BUILD = (() => {
+const { tr, many } = V32LANG;
 const text = b => new TextDecoder().decode(b), bytes = s => new TextEncoder().encode(s);
 const nameOf = p => p.replace(/^.*\//, ''), stem = p => p.replace(/\.[^./]*$/, ''), extension = p => (/\.([^./]*)$/.exec(p) || ['', ''])[1].toLowerCase();
 class Wrong extends Error { constructor(text, file) { super(text); this.file = file; } }
@@ -19,7 +21,7 @@ function run(tool, args, files, sdk) {
     for (const p in files) put('/p/' + p, files[p]);
     M.FS.chdir('/p');
     let status;
-    try { status = M.callMain(args); } catch (e) { if (e && e.name === 'ExitStatus') status = e.status; else { status = 99; said.push(args[0] + ' stopped: ' + e); } }
+    try { status = M.callMain(args); } catch (e) { if (e && e.name === 'ExitStatus') status = e.status; else { status = 99; said.push(tr('{0} stopped: {1}', args[0], e)); } }
     const out = {};
     const walk = d => { for (const n of M.FS.readdir(d)) if (n !== '.' && n !== '..') { const p = d + '/' + n; if (M.FS.isDir(M.FS.stat(p).mode)) walk(p); else out[p.slice(3)] = M.FS.readFile(p); } };
     walk('/p');
@@ -45,7 +47,7 @@ async function inflate(data) {
 }
 async function png(data) {
   const v = new DataView(data.buffer, data.byteOffset, data.length);
-  if (data.length < 33 || v.getUint32(0) !== 0x89504E47) throw new Wrong('not a PNG picture');
+  if (data.length < 33 || v.getUint32(0) !== 0x89504E47) throw new Wrong(tr('not a PNG picture'));
   let at = 8, w, h, depth, type, interlaced, palette, clear; const parts = [];
   while (at + 8 <= data.length) {
     const n = v.getUint32(at), kind = String.fromCharCode(...data.subarray(at + 4, at + 8)), d = data.subarray(at + 8, at + 8 + n);
@@ -56,7 +58,7 @@ async function png(data) {
     if (kind === 'IEND') break;
     at += 12 + n;
   }
-  if (w > 1024 || h > 1024) throw new Wrong(`the picture is ${w} x ${h}: a texture has at most 1024 x 1024 pixels`);
+  if (w > 1024 || h > 1024) throw new Wrong(tr('the picture is {0} x {1}: a texture has at most 1024 x 1024 pixels', w, h));
   const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[type], all = new Uint8Array(parts.reduce((s, p) => s + p.length, 0));
   let k = 0; for (const p of parts) { all.set(p, k); k += p.length; }
   const raw = await inflate(all), out = new Uint8Array(w * h * 4), step = Math.max(1, channels * depth >> 3);
@@ -107,14 +109,14 @@ async function convert(tools, data, name, to) {
   const said = [], M = await make({ print: t => said.push(t), printErr: t => said.push(t) }), from = 'in.' + (extension(name || '') || 'dat');
   M.FS.writeFile('/' + from, data); M.FS.chdir('/');
   let status; try { status = M.callMain([from, '-o', 'out.' + to]); } catch (e) { status = e && e.name === 'ExitStatus' ? e.status : 99; }
-  if (status !== 0) throw new Wrong((/error: (.*)/.exec(said.join('\n')) || [0, 'MEDIAtoVIRCON cannot read it'])[1].replace(`"${from}"`, 'the file'));
+  if (status !== 0) throw new Wrong((/error: (.*)/.exec(said.join('\n')) || [0, tr('MEDIAtoVIRCON cannot read it')])[1].replace(`"${from}"`, 'the file'));
   return new Uint8Array(M.FS.readFile('/out.' + to));
 }
 
 // other pictures with it, or else the way the browser reads them
 async function drawn(data) {
-  let b; try { b = await createImageBitmap(new Blob([data]), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch (e) { throw new Wrong('neither the IDE nor this browser can read the picture. Save it as PNG'); }
-  if (b.width > 1024 || b.height > 1024) throw new Wrong(`the picture is ${b.width} x ${b.height}: a texture has at most 1024 x 1024 pixels`);
+  let b; try { b = await createImageBitmap(new Blob([data]), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch (e) { throw new Wrong(tr('neither the IDE nor this browser can read the picture. Save it as PNG')); }
+  if (b.width > 1024 || b.height > 1024) throw new Wrong(tr('the picture is {0} x {1}: a texture has at most 1024 x 1024 pixels', b.width, b.height));
   const g = new OffscreenCanvas(b.width, b.height).getContext('2d'); g.drawImage(b, 0, 0);
   return { width: b.width, height: b.height, data: new Uint8Array(g.getImageData(0, 0, b.width, b.height).data.buffer) };
 }
@@ -130,6 +132,8 @@ function soundKind(d) {
   const at = (i, s) => [...s].every((c, k) => d[i + k] === c.charCodeAt(0));
   return at(0, 'OggS') ? 'an Ogg file that is not Vorbis (Opus?)' : at(4, 'ftyp') ? 'an MP4 / M4A file (AAC)' : d[0] === 0x30 && d[1] === 0x26 && d[2] === 0xB2 ? 'a Windows Media file' : at(0, '<') ? 'a web page, not a sound' : 'a file of an unknown kind';
 }
+// soundKind() answers in English, which ide.js compares: this is what is shown
+const kindShown = k => ({ 'an Ogg file that is not Vorbis (Opus?)': tr('an Ogg file that is not Vorbis (Opus?)'), 'an MP4 / M4A file (AAC)': tr('an MP4 / M4A file (AAC)'), 'a Windows Media file': tr('a Windows Media file'), 'a web page, not a sound': tr('a web page, not a sound'), 'a file of an unknown kind': tr('a file of an unknown kind') })[k];
 async function sound(data, tools, decodeAudio, name) {
   const v = new DataView(data.buffer, data.byteOffset, data.length), tag = at => String.fromCharCode(...data.subarray(at, at + 4));
   if (data.length > 44 && tag(0) === 'RIFF' && tag(8) === 'WAVE') {
@@ -150,15 +154,15 @@ async function sound(data, tools, decodeAudio, name) {
       at = d + n + (n & 1);
     }
   }
-  if (data.length && text(data.subarray(0, 40)).startsWith('version https://git-lfs')) throw new Wrong('this is not the sound but a note from Git LFS that stands for it. Get the real file first (git lfs pull)');
+  if (data.length && text(data.subarray(0, 40)).startsWith('version https://git-lfs')) throw new Wrong(tr('this is not the sound but a note from Git LFS that stands for it. Get the real file first (git lfs pull)'));
   const r = tools.audio ? (await tools.audio()).decode(data) : { error: '' };
   if (!r.error && r.samples) return container('V32-VSND', [r.samples.length / 2], new Uint8Array(r.samples.buffer));
   if (r.error) throw new Wrong(r.error);
-  if (!data.length) throw new Wrong('the file is empty');
+  if (!data.length) throw new Wrong(tr('the file is empty'));
   const made = await convert(tools, data, name, 'vsnd');
   if (made) return made;
-  if (!decodeAudio) throw new Wrong('a kind of sound file that is not known here');
-  const heard = await decodeAudio(data).catch(() => { throw new Wrong(`${soundKind(data)}: neither the IDE nor this browser can read it. Save it as WAV, FLAC, Ogg Vorbis or MP3`); });
+  if (!decodeAudio) throw new Wrong(tr('a kind of sound file that is not known here'));
+  const heard = await decodeAudio(data).catch(() => { throw new Wrong(tr('{0}: neither the IDE nor this browser can read it. Save it as WAV, FLAC, Ogg Vorbis or MP3', kindShown(soundKind(data)))); });
   const { left, right } = heard, out = new DataView(new ArrayBuffer(left.length * 4));
   const word = x => Math.max(-32768, Math.min(32767, Math.round(x * 32768)));
   for (let i = 0; i < left.length; i++) { out.setInt16(4 * i, word(left[i]), true); out.setInt16(4 * i + 2, word(right[i]), true); }
@@ -171,14 +175,14 @@ function definition(xml) {
   const plain = s => s.replace(/&(lt|gt|quot|apos|amp|#x?[0-9a-f]+);/gi, (m, e) => ({ lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' }[e] || String.fromCodePoint(e[1] === 'x' ? parseInt(e.slice(2), 16) : +e.slice(1))));
   const tags = [...xml.replace(/<!--[^]*?-->/g, '').matchAll(/<(\w[\w-]*)([^>]*?)\/?>/g)].map(m => ({ name: m[1], a: Object.fromEntries([...m[2].matchAll(/([\w-]+)\s*=\s*("([^"]*)"|'([^']*)')/g)].map(a => [a[1], plain(a[3] === undefined ? a[4] : a[3])])) }));
   const rom = tags.find(t => t.name === 'rom'), binary = tags.find(t => t.name === 'binary');
-  if (!tags.some(t => t.name === 'rom-definition') || !rom || !binary) throw new Wrong('not a ROM definition: it needs <rom-definition> with <rom> and <binary>');
+  if (!tags.some(t => t.name === 'rom-definition') || !rom || !binary) throw new Wrong(tr('not a ROM definition: it needs <rom-definition> with <rom> and <binary>'));
   const paths = n => tags.filter(t => t.name === n).map(t => t.a.path || '');
   return { title: rom.a.title || '', bios: /^bios$/i.test(rom.a.type), version: rom.a.version || '1.0', binary: binary.a.path, textures: paths('texture').map(inProject), sounds: paths('sound').map(inProject) };
 }
 function pack(def, vbin, textures, sounds) {
   const title = bytes(def.title), version = def.version.split('.').map(Number);
-  if (title.length > 63) throw new Wrong('the title has more than 63 characters');
-  if (def.bios && (textures.length !== 1 || sounds.length !== 1)) throw new Wrong('a BIOS has exactly one texture and one sound');
+  if (title.length > 63) throw new Wrong(tr('the title has more than 63 characters'));
+  if (def.bios && (textures.length !== 1 || sounds.length !== 1)) throw new Wrong(tr('a BIOS has exactly one texture and one sound'));
   const parts = [vbin, ...textures, ...sounds], size = l => l.reduce((s, b) => s + b.length, 0);
   const rom = new Uint8Array(128 + size(parts)), v = new DataView(rom.buffer), word = (at, w) => v.setUint32(at, w, true);
   rom.set(bytes(def.bios ? 'V32-BIOS' : 'V32-CART')); word(8, 1); word(12, 0);
@@ -196,7 +200,7 @@ function maps(tmx) {
   const x = text(tmx), first = +(/<tileset[^>]*\bfirstgid="(\d+)"/.exec(x) || [0, 1])[1], out = {};
   for (const m of x.matchAll(/<layer([^>]*)>([^]*?)<\/layer>/g)) {
     const layer = /\bname="([^"]*)"/.exec(m[1])[1], d = /<data([^>]*)>([^]*?)<\/data>/.exec(m[2]);
-    if (!d || !/encoding="csv"/.test(d[1])) throw new Wrong(`layer ${layer}: in Tiled, set the map's tile layer format to CSV`);
+    if (!d || !/encoding="csv"/.test(d[1])) throw new Wrong(tr("layer {0}: in Tiled, set the map's tile layer format to CSV", layer));
     const v = d[2].split(',').map(t => Math.max(first, parseInt(t, 10) || 0) - first), b = new DataView(new ArrayBuffer(v.length * 4));
     v.forEach((t, i) => b.setUint32(4 * i, t, true));
     out[`obj/${layer}.vmap`] = new Uint8Array(b.buffer);
@@ -251,6 +255,19 @@ function find(files, path, folder, kinds, made = {}) {
   return joined.length === 1 ? joined[0] : undefined;
 }
 
+// What there is to build, and in which language: the first of these that has files
+function sources(files, name) {
+  const all = Object.keys(files).filter(f => !/^obj\//.test(f)), kind = e => all.filter(f => extension(f) === e).sort();
+  const given = kind('xml').map(f => ({ f, x: text(files[f]) })).filter(d => /<rom-definition/.test(d.x));
+  const own = given.find(d => stem(nameOf(d.f)) === name) || given[0], binary = own && stem(nameOf(definition(own.x).binary)).toLowerCase(),
+    main = f => { const s = stem(nameOf(f)).toLowerCase(); return s === binary ? 0 : s === 'main' ? 1 : s === name.toLowerCase() ? 2 : 3; };
+  // the language: C# before C++ before BASIC before C before Lua before assembly. But C, if a .c file is called like the program and no .cpp file is
+  const cs = kind('cs'), plusplus = [...kind('cpp'), ...kind('cc'), ...kind('cxx')], first = l => Math.min(...l.map(main), 3);
+  const cxx = cs.length || first(kind('c')) < first(plusplus) ? [] : plusplus, bas = cs.length || cxx.length ? [] : kind('bas'), c = cs.length || cxx.length || bas.length ? [] : kind('c');
+  const lua = cs.length || cxx.length || bas.length || c.length ? [] : [...kind('lua'), ...kind('p8'), ...kind('tic')];
+  return { all, kind, own, main, plusplus, cs, cxx, bas, c, lua, language: cs.length ? 'cs' : cxx.length ? 'cpp' : bas.length ? 'bas' : c.length ? 'c' : lua.length ? 'lua' : kind('asm').length ? 'asm' : '' };
+}
+
 async function build({ name, files, options: chosen = {} }, tools, decodeAudio) {
   const options = { ...chosen, stock: chosen.stock ?? forStock(files), v32c: chosen.v32c ?? forV32c(files) };
   const log = [], messages = [], started = Date.now();
@@ -258,48 +275,43 @@ async function build({ name, files, options: chosen = {} }, tools, decodeAudio) 
   const result = { ok: false, log, messages, debug: {} };
   const words = s => (s || '').match(/"[^"]*"|\S+/g)?.map(w => w.replace(/^"(.*)"$/, '$1')) || [];
   try {
-    const all = Object.keys(files).filter(f => !/^obj\//.test(f)), kind = e => all.filter(f => extension(f) === e).sort();
-    const given = kind('xml').map(f => ({ f, x: text(files[f]) })).filter(d => /<rom-definition/.test(d.x));
-    const own = given.find(d => stem(nameOf(d.f)) === name) || given[0], binary = own && stem(nameOf(definition(own.x).binary)).toLowerCase(),
-      main = f => { const s = stem(nameOf(f)).toLowerCase(); return s === binary ? 0 : s === 'main' ? 1 : s === name.toLowerCase() ? 2 : 3; };
-    // the language: C# before C++ before BASIC before C before Lua before assembly. But C, if a .c file is called like the program and no .cpp file is
-    const cs = kind('cs'), plusplus = [...kind('cpp'), ...kind('cc'), ...kind('cxx')], first = l => Math.min(...l.map(main), 3);
-    const cxx = cs.length || first(kind('c')) < first(plusplus) ? [] : plusplus, bas = cs.length || cxx.length ? [] : kind('bas'), c = cs.length || cxx.length || bas.length ? [] : kind('c');
+    const { all, kind, own, main, plusplus, cs, cxx, bas, c, lua } = sources(files, name);
+    if (plusplus.length && c.length) log.push(tr('(a .c file is the program here, so this is a C project: {0} not built)', plusplus.join(', ')));
     c.sort((a, b) => main(a) - main(b) || (a < b ? -1 : 1));
     const base = own ? stem(nameOf(definition(own.x).binary)) : name, input = Object.fromEntries(Object.keys(files).map(f => [f, files[f]]));
     const layers = {};
     for (const f of kind('tmx')) try {
       for (const [m, data] of Object.entries(maps(files[f]))) {
-        if (layers[m]) log.push(`(${layers[m].f} and ${f} both have the layer ${nameOf(stem(m))}: the second is used)`);
+        if (layers[m]) log.push(tr('({0} and {1} both have the layer {2}: the second is used)', layers[m].f, f, nameOf(stem(m))));
         layers[m] = { f, data };
       }
     } catch (e) { throw new Wrong(`${f}: ${e.message}`, f); }
     for (const m in layers) if (!files[m]) input[m] = layers[m].data;
     const bios = own && definition(own.x).bios ? ['-b'] : [];
     let made = input, xml = null, assembly;
-    const lua = [...kind('lua'), ...kind('p8'), ...kind('tic')], byLua = !cs.length && !cxx.length && !bas.length && !c.length && lua.length > 0, byCxx = cxx.length > 0 || c.length > 0 && options.v32c;
+    const byLua = lua.length > 0, byCxx = cxx.length > 0 || c.length > 0 && options.v32c;
     if (cs.length) {
       cs.sort((a, b) => main(a) - main(b) || (a < b ? -1 : 1));
       const more = words(options.cs), plain = more.filter(o => !/^-O[1-3s]?$/.test(o));
-      if (plain.length < more.length) log.push('(there is no v32opt here: built without ' + more.filter(o => !plain.includes(o)).join(' ') + ')');
+      if (plain.length < more.length) log.push(tr('(there is no v32opt here: built without {0})', more.filter(o => !plain.includes(o)).join(' ')));
       const args = ['-g', '--no-build-scripts', '--keep-c', ...plain, ...cs, '-o', `obj/${base}.asm`, `--rom-xml=obj/${base}.xml`];
       log.push('v32cs ' + args.join(' '));
       let r = await run(tools.cs, args, input, tools.sdk);
       log.push(...r.said); messages.push(...understand(r.said));
       const next = r.files['obj/next'];                              // see ide/handover.c
-      if (r.status !== 0 || !next) { if (!messages.some(m => m.kind === 'error')) fail(`v32cs failed (${r.status})`); return result; }
+      if (r.status !== 0 || !next) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', 'v32cs', r.status)); return result; }
       const then = text(next).split('\n').slice(0, -1);
       delete r.files['obj/next'];
       log.push('v32cc ' + then.join(' '));
       r = await run(tools.cc, then, r.files, tools.sdk);
       log.push(...r.said); messages.push(...understand(r.said));
-      if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(`v32cc failed (${r.status})`); return result; }
+      if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', 'v32cc', r.status)); return result; }
       made = r.files; assembly = `obj/${base}.asm`;
     } else if (cxx.length || c.length && options.v32c) {
       // v32c++ (v32c for C) to the C that v32cc takes, as in the Make.sh that v32c++ writes. All files at once are one program
       const inside = (f, others) => others.some(g => g !== f && new RegExp('^[ \\t]*#[ \\t]*include[ \\t]*"[^"]*' + nameOf(f).replace(/[.+]/g, '\\$&') + '"', 'm').test(text(files[g])));
       const sources = all.filter(f => /\.(c|cc|cpp|cxx|h|hh|hpp|hxx)$/i.test(f)), apart = kind('c').filter(f => cxx.length && !inside(f, sources) && !cxx.some(g => stem(g) === stem(f)));      // game.c beside game.cpp is what v32c++ made
-      if (apart.length) log.push(`(C++ project: v32c++ does not join C and C++, so only #include brings in ${apart.join(', ')})`);
+      if (apart.length) log.push(tr('(C++ project: v32c++ does not join C and C++, so only #include brings in {0})', apart.join(', ')));
       const units = (cxx.length ? cxx : c).filter(f => !inside(f, sources)).sort((a, b) => main(a) - main(b) || (a < b ? -1 : 1));
       const headers = headerFolders(files); for (const d of ['inc', 'include', 'src']) if (!headers.includes(d) && all.some(f => f.startsWith(d + '/'))) headers.push(d);
       const more = words(options.cxx), args = ['-g', '--compiler=v32cc', '--no-build-scripts', '--xml-preserve-paths', ...bios, ...headers.flatMap(d => ['-I', d]), ...more, ...units, '-o', `obj/${base}.c`];
@@ -307,62 +319,62 @@ async function build({ name, files, options: chosen = {} }, tools, decodeAudio) 
       log.push(by + ' ' + args.join(' '));
       let r = await run(tools.cxx, args, input, tools.sdk);
       log.push(...r.said); messages.push(...understand(r.said));
-      if (r.status !== 0 || !r.files[`obj/${base}.c`]) { if (!messages.some(m => m.kind === 'error')) fail(`${by} failed (${r.status})`); return result; }
+      if (r.status !== 0 || !r.files[`obj/${base}.c`]) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', by, r.status)); return result; }
       const then = ['-g', '--target-compat=v32cxx', ...words(options.cc), `obj/${base}.c`, '-o', `obj/${base}.asm`, '--no-build-scripts'];
       log.push('v32cc ' + then.join(' '));
       r = await run(tools.cc, then, r.files, tools.sdk);
       log.push(...r.said); messages.push(...understand(r.said));
-      if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(`v32cc failed (${r.status})`); return result; }
+      if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', 'v32cc', r.status)); return result; }
       made = r.files; assembly = `obj/${base}.asm`;
     } else if (bas.length) {
       const basic = all.filter(f => /\.(bas|bi)$/i.test(f)), top = bas.filter(f => !basic.some(g => g !== f && new RegExp("\\$include[ \\t]*:[ \\t]*'[^'\\n]*" + nameOf(f).replace(/[.+]/g, '\\$&') + "'", 'i').test(text(files[g])))).sort((a, b) => main(a) - main(b) || (a < b ? -1 : 1));
-      if (!top.length || top.length > 1 && main(top[0]) === 3) throw new Wrong(`which file is the program? Call it main.bas, or '$INCLUDE the others (${top.join(', ')})`);
+      if (!top.length || top.length > 1 && main(top[0]) === 3) throw new Wrong(tr("which file is the program? Call it main.bas, or '$INCLUDE the others ({0})", top.join(', ')));
       const args = ['-g', '--no-build-scripts', '--keep-c', ...words(options.bas), ...words(options.cc).map(o => '--cc-opt=' + o), top[0], '-o', `obj/${base}.asm`, `--rom-xml=obj/${base}.xml`];
       log.push('V32BASIC ' + args.join(' '));
       let r = await run(tools.bas, args, input, tools.sdk);
       log.push(...r.said); messages.push(...understand(r.said));
       const next = r.files['obj/next'];
-      if (r.status !== 0 || !next) { if (!messages.some(m => m.kind === 'error')) fail(`V32BASIC failed (${r.status})`); return result; }
+      if (r.status !== 0 || !next) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', 'V32BASIC', r.status)); return result; }
       const then = text(next).split('\n').slice(0, -1);
       then.splice(then.indexOf('--rom-xml') + 2, 0, '--rom-xml-ext');
       delete r.files['obj/next'];
       log.push('v32cc ' + then.join(' '));
       r = await run(tools.cc, then, r.files, tools.sdk);
       log.push(...r.said); messages.push(...understand(r.said));
-      if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(`v32cc failed (${r.status})`); return result; }
+      if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', 'v32cc', r.status)); return result; }
       made = r.files; assembly = `obj/${base}.asm`;
     } else if (c.length) {
-      if (kind('asm').length) log.push('(C project: the .asm files are not built by themselves)');
-      if (options.stock && chosen.stock === undefined) log.push('(the build file here calls the stock compiler, so this is compiled in its dialect: see Options)');
+      if (kind('asm').length) log.push(tr('(C project: the .asm files are not built by themselves)'));
+      if (options.stock && chosen.stock === undefined) log.push(tr('(the build file here calls the stock compiler, so this is compiled in its dialect: see Options)'));
       const units = options.stock ? c.slice(0, 1) : c.filter(f => !c.some(g => g !== f && new RegExp('^[ \\t]*#[ \\t]*include[ \\t]*"[^"]*' + nameOf(f).replace(/[.+]/g, '\\$&') + '"', 'm').test(text(files[g]))));    // one that another includes is part of it; and the stock compiler takes one file
       const args = [...(options.stock ? ['--stock-mode'] : []), ...(options.hosted ? ['--hosted'] : []), ...bios, '-g', '-Wall', ...headerFolders(files).flatMap(d => ['-I', d]), ...words(options.cc), ...units, '-o', `obj/${base}.asm`,
                     '--rom-xml', `obj/${base}.xml`, '--rom-xml-ext', '--no-build-scripts'];
       log.push('v32cc ' + args.join(' '));
       const r = await run(tools.cc, args, input, tools.sdk);
       log.push(...r.said); messages.push(...understand(r.said));
-      if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(`v32cc failed (${r.status})`); return result; }
+      if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', 'v32cc', r.status)); return result; }
       made = r.files; assembly = `obj/${base}.asm`;
     } else if (byLua) {
       const included = f => lua.some(g => g !== f && extension(g) === 'lua' && new RegExp('^[ \\t]*--#include[ \\t]+"[^"]*' + nameOf(f).replace(/[.+]/g, '\\$&') + '"', 'm').test(text(files[g])));
       const top = lua.filter(f => !included(f)).sort((a, b) => main(a) - main(b) || (a < b ? -1 : 1));
-      if (top.length > 1 && main(top[0]) === 3) throw new Wrong(`which file is the program? Call it main.lua, or --#include the others (${top.join(', ')})`);
+      if (top.length > 1 && main(top[0]) === 3) throw new Wrong(tr('which file is the program? Call it main.lua, or --#include the others ({0})', top.join(', ')));
       const args = [...bios, '-g', '--no-build-scripts', '--xml-preserve-paths', ...words(options.lua), top[0], '-o', `obj/${base}.asm`];
       log.push('v32lua ' + args.join(' '));
       const r = await run(tools.lua, args, input, tools.sdk);
       log.push(...r.said.filter(l => l)); messages.push(...understand(r.said, top[0]));
-      if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(`v32lua failed (${r.status})`); return result; }
+      if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', 'v32lua', r.status)); return result; }
       made = r.files; assembly = `obj/${base}.asm`;
     } else {
       const a = kind('asm');
-      if (!a.length) throw new Wrong('nothing to build: the project has no .c, .cpp, .cs, .bas, .lua or .asm file');
+      if (!a.length) throw new Wrong(tr('nothing to build: the project has no .c, .cpp, .cs, .bas, .lua or .asm file'));
       assembly = a.length === 1 ? a[0] : a.find(f => /^main\.asm$/i.test(nameOf(f))) || a.find(f => stem(nameOf(f)) === base);
-      if (!assembly) throw new Wrong('several .asm files: call the one to build main.asm');
+      if (!assembly) throw new Wrong(tr('several .asm files: call the one to build main.asm'));
     }
     const args = ['-g', ...bios, ...words(options.as), assembly, '-o', `obj/${base}.vbin`, ...(made !== input ? [] : [`--rom-xml=obj/${base}.xml`]), '--no-build-scripts'];
     log.push('v32as ' + args.join(' '));
     const r = await run(tools.as, args, made, tools.sdk);
     log.push(...r.said); messages.push(...understand(r.said));
-    if (r.status !== 0 || !r.files[`obj/${base}.vbin`]) { if (!messages.some(m => m.kind === 'error')) fail(`v32as failed (${r.status})`); return result; }
+    if (r.status !== 0 || !r.files[`obj/${base}.vbin`]) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', 'v32as', r.status)); return result; }
     // v32lua names the definition after the source and puts it in the project's folder, with the paths as they were written
     const at = own ? own.f : byLua || byCxx ? Object.keys(made).find(f => extension(f) === 'xml' && !files[f] && !/Opt\.xml$/.test(f) && /<rom-definition/.test(text(made[f]))) : `obj/${base}.xml`;
     made = r.files; xml = own ? own.x : at && made[at] && text(made[at]);
@@ -375,20 +387,20 @@ async function build({ name, files, options: chosen = {} }, tools, decodeAudio) 
       const out = [];
       for (const path of list) {
         const f = find(there, path, folder, kinds, recipes);
-        if (!f) throw new Wrong(`${what} ${path} is not in the project, nor a file it could be made from: the ROM definition names it, and no Make.bat, Make.sh or Makefile here says which file is converted into it`);
+        if (!f) throw new Wrong(tr('{0} {1} is not in the project, nor a file it could be made from: the ROM definition names it, and no Make.bat, Make.sh or Makefile here says which file is converted into it', what, path));
         try { out.push(extension(f) === ready ? there[f] : await make(there[f], tools, decodeAudio, f)); } catch (e) { throw new Wrong(`${f}: ${e.message || e}`, f); }
       }
       return out;
     };
-    const textures = await resources(def.textures, ['vtex', 'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'tga', 'tif', 'tiff', 'pcx', 'ppm', 'pgm', 'pbm', 'xpm', 'ico'], 'vtex', texture, 'texture'), sounds = await resources(def.sounds, ['vsnd', 'wav', 'ogg', 'mp3', 'flac', 'aiff', 'aif', 'opus', 'm4a', 'mp4', 'aac', 'wma', 'au', 'voc'], 'vsnd', sound, 'sound');
+    const textures = await resources(def.textures, ['vtex', 'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'tga', 'tif', 'tiff', 'pcx', 'ppm', 'pgm', 'pbm', 'xpm', 'ico'], 'vtex', texture, tr('texture')), sounds = await resources(def.sounds, ['vsnd', 'wav', 'ogg', 'mp3', 'flac', 'aiff', 'aif', 'opus', 'm4a', 'mp4', 'aac', 'wma', 'au', 'voc'], 'vsnd', sound, tr('sound'));
     result.rom = pack(def, made[`obj/${base}.vbin`], textures, sounds);
     result.title = def.title; result.base = base; result.words = made[`obj/${base}.vbin`].length / 4 - 3;
     for (const f in made) if (/^obj\/.*\.(debug|vars|sym)$/.test(f)) result.debug[nameOf(f)] = made[f];
     result.ok = true;
-    log.push(`${base}.v32: ${result.words} words of program, ${textures.length} texture${textures.length === 1 ? '' : 's'}, ${sounds.length} sound${sounds.length === 1 ? '' : 's'}, ${Math.ceil(result.rom.length / 1024)} KB, in ${((Date.now() - started) / 1000).toFixed(1)} s`);
+    log.push(tr('{0}.v32: {1} words of program, {2}, {3}, {4} KB, in {5} s', base, result.words, many(textures.length, '{0} texture', '{0} textures'), many(sounds.length, '{0} sound', '{0} sounds'), Math.ceil(result.rom.length / 1024), ((Date.now() - started) / 1000).toFixed(1)));
   } catch (e) { fail(e.message || String(e), e.file); if (!(e instanceof Wrong)) console.error(e); }
   return result;
 }
-return { build, png, texture, sound, maps, definition, pack, extension, nameOf, stem, soundKind, convert, forStock, forV32c };
+return { build, png, texture, sound, maps, definition, pack, extension, nameOf, stem, soundKind, convert, forStock, forV32c, sources };
 })();
 if (typeof module !== 'undefined') module.exports = V32BUILD;

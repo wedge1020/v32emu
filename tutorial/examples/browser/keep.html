@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>what a page can keep</title>
+<pre id="log"></pre>
+<script>
+const say = t => { document.getElementById('log').textContent += t + '\n'; };
+
+const visits = +(localStorage.getItem('demo:visits') || 0) + 1;      // strings only, synchronous
+localStorage.setItem('demo:visits', visits);
+say('localStorage: visit ' + visits);
+
+const request = indexedDB.open('demo', 1);                          // a database: keys and values, asynchronous
+request.onupgradeneeded = () => request.result.createObjectStore('files');     // first time: the schema
+request.onsuccess = () => {
+  const db = request.result;
+  const t = db.transaction('files', 'readwrite'), files = t.objectStore('files');
+  const old = files.get('card');
+  old.onsuccess = () => {
+    const card = old.result || new Uint8Array(4);                   // bytes go in as bytes
+    card[0]++;
+    files.put(card, 'card');
+    t.oncomplete = () => say('IndexedDB:    the card says ' + card[0]);
+  };
+};
+navigator.storage?.estimate().then(e => say('quota: about ' + (e.quota / 2 ** 30).toFixed(1) + ' GiB'));
+</script>

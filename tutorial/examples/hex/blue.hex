@@ -1,0 +1,8 @@
+; A blue screen, written as the words that the CPU reads.
+; A word is: opcode (6 bits), immediate bit, R1 (4), R2 (4), mode (3), port (14)
+
+4E000000 FF803000       ; mov  R0, 0xFF803000   (alpha, blue, green, red)
+60000202                ; out  GPU_ClearColor, R0
+62000200 00000010       ; out  GPU_Command, GPUCommand_ClearScreen
+04000000                ; wait                  for the next frame
+0A000000 20000003       ; jmp  0x20000003       back to the third instruction: the program begins at 0x20000000

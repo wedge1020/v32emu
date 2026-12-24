@@ -5,7 +5,9 @@
 //
 // The samples live in one Int16Array (left, right, left...) that always holds what will be saved. Positions are counted in
 // frames (one left and right pair); a selection is [a, b), b being the first frame after it.
+if (typeof V32LANG === 'undefined') globalThis.V32LANG = require('../lang/lang.js');
 const V32WAVE = (() => {
+const { tr, many } = V32LANG;
 const RATE = 44100;
 
 // ---- edits: pure functions, each gives a new array and leaves what it was given alone ----
@@ -55,13 +57,13 @@ const edit = {
 // ---- what a file that cannot be read seems to be ----
 function seems(b) {
   const text = (at, n) => String.fromCharCode(...b.subarray(at, at + n));
-  if (!b.length) return 'The file is empty.';
-  if (text(0, 23) === 'version https://git-lfs') return 'It is a Git LFS pointer, a small text file: the real sound was never downloaded (try "git lfs pull").';
-  if (b[0] === 0x30 && b[1] === 0x26 && b[2] === 0xB2 && b[3] === 0x75) return 'It is a Windows Media (WMA/ASF) file.';
-  if (text(4, 4) === 'ftyp') return 'It is an MP4 (M4A) file.';
-  if (/^(\xEF\xBB\xBF)?\s*</.test(text(0, 64))) return 'It is a web page, not a sound.';
-  if (text(0, 4) === 'RIFF') return 'It starts like a WAV file but is damaged or cut short.';
-  return 'Its format is unknown.';
+  if (!b.length) return tr('The file is empty.');
+  if (text(0, 23) === 'version https://git-lfs') return tr('It is a Git LFS pointer, a small text file: the real sound was never downloaded (try "git lfs pull").');
+  if (b[0] === 0x30 && b[1] === 0x26 && b[2] === 0xB2 && b[3] === 0x75) return tr('It is a Windows Media (WMA/ASF) file.');
+  if (text(4, 4) === 'ftyp') return tr('It is an MP4 (M4A) file.');
+  if (/^(\xEF\xBB\xBF)?\s*</.test(text(0, 64))) return tr('It is a web page, not a sound.');
+  if (text(0, 4) === 'RIFF') return tr('It starts like a WAV file but is damaged or cut short.');
+  return tr('Its format is unknown.');
 }
 const exactWav = b => {       // already a WAV the console's way: nothing changes by saving it again
   const v = new DataView(b.buffer, b.byteOffset, b.length), tag = at => String.fromCharCode(...b.subarray(at, at + 4));
@@ -76,13 +78,13 @@ const exactWav = b => {       // already a WAV the console's way: nothing change
 function snippet(language, file, a, b) {
   const id = file.replace(/^.*\//, '').replace(/\.[^.]*$/, '').replace(/\W/g, '_'), start = Math.max(0, a - 1), end = b - 1;
   const camel = id.replace(/(^|_)([a-z0-9])/gi, (m, u, c) => c.toUpperCase()).replace(/^(?=\d|_|$)/, 'Sound');
-  const notes = [`${file.replace(/^.*\//, '')}: repeats samples ${Math.max(a, 1)} to ${end} (${end - start} samples)`,
-    a ? 'The console goes back to the sample after the loop start, so the start given is one before.' : 'The console goes back to the sample after the loop start, so sample 0 is heard only the first time.',
-    'Give it this sound\'s number; call it before playing the sound.'];
+  const notes = [tr('{0}: repeats samples {1} to {2} ({3} samples)', file.replace(/^.*\//, ''), Math.max(a, 1), end, end - start),
+    a ? tr('The console goes back to the sample after the loop start, so the start given is one before.') : tr('The console goes back to the sample after the loop start, so sample 0 is heard only the first time.'),
+    tr('Give it this sound\'s number; call it before playing the sound.')];
   const c = m => notes.map(t => m + ' ' + t).join('\n') + '\n';
-  if (language === 'lua') return c('--') + `function set_loop_${id}(sound)\n    ioports.spu.sound = sound\n    ioports.spu.soundloop = true\n    ioports.spu.loopstart = ${start}\n    ioports.spu.loopend = ${end}\nend\n-- music.play() sets the channel's loop itself: pass true, as in music.play(sound, 0, true)\n`;
+  if (language === 'lua') return c('--') + `function set_loop_${id}(sound)\n    ioports.spu.sound = sound\n    ioports.spu.soundloop = true\n    ioports.spu.loopstart = ${start}\n    ioports.spu.loopend = ${end}\nend\n-- ${tr('music.play() sets the channel\'s loop itself: pass true, as in {0}', 'music.play(sound, 0, true)')}\n`;
   if (language === 'bas') return c("'") + `SUB set_loop_${id} (sound%)\n    n% = sound%\n    ASM "mov R0, {n%}", "out SPU_SelectedSound, R0", "out SPU_SoundPlayWithLoop, 1", "out SPU_SoundLoopStart, ${start}", "out SPU_SoundLoopEnd, ${end}"\nEND SUB\n`;
-  if (language === 'asm') return c(';') + `; the sound's number goes in R0; no register is changed\n_set_loop_${id}:\n  out SPU_SelectedSound, R0\n  out SPU_SoundPlayWithLoop, 1\n  out SPU_SoundLoopStart, ${start}\n  out SPU_SoundLoopEnd, ${end}\n  ret\n`;
+  if (language === 'asm') return c(';') + `; ${tr('the sound\'s number goes in R0; no register is changed')}\n_set_loop_${id}:\n  out SPU_SelectedSound, R0\n  out SPU_SoundPlayWithLoop, 1\n  out SPU_SoundLoopStart, ${start}\n  out SPU_SoundLoopEnd, ${end}\n  ret\n`;
   if (language === 'cs') return c('//') + `public static class ${camel}Loop\n{\n    [Native("set_sound_loop_start")] static extern void LoopStart(int position);\n    [Native("set_sound_loop_end")] static extern void LoopEnd(int position);\n\n    public static void Set(int sound)\n    {\n        Audio.SelectSound(sound);\n        Audio.SetSoundLoop(true);\n        LoopStart(${start});\n        LoopEnd(${end});\n    }\n}\n`;
   return c('//') + `#include "audio.h"\n\nvoid set_loop_${id}( int sound )\n{\n    select_sound( sound );\n    set_sound_loop( true );\n    set_sound_loop_start( ${start} );\n    set_sound_loop_end( ${end} );\n}\n`;
 }
@@ -102,28 +104,28 @@ function make(parent, on = {}) {
   const root = document.createElement('div');
   root.className = 'wv-root';
   root.innerHTML = `
-<div class="wv-bar" role="toolbar" aria-label="Playing and viewing">
-  <span class="wv-group"><button type="button" data-wv="play" title="Play or stop (Space)">Play</button><label><input type="checkbox" data-wv="loop"> Loop</label><button type="button" data-wv="record" title="Record from the microphone, at the cursor">Record</button></span>
-  <span class="wv-group">${button('undo', 'Undo', 'Undo (Ctrl+Z)')}${button('redo', 'Redo', 'Redo (Ctrl+Y)')}</span>
-  <span class="wv-group"><button type="button" data-wv="out" title="Zoom out (-)" aria-label="Zoom out">−</button><button type="button" data-wv="in" title="Zoom in (+)" aria-label="Zoom in">+</button>${button('all', 'All', 'Show the whole sound')}${button('zsel', 'Selection', 'Zoom to the selection')}</span>
+<div class="wv-bar" role="toolbar" aria-label="${tr('Playing and viewing')}">
+  <span class="wv-group"><button type="button" data-wv="play" title="${tr('Play or stop (Space)')}">${tr('Play')}</button><label><input type="checkbox" data-wv="loop"> ${tr('Loop')}</label><button type="button" data-wv="record" title="${tr('Record from the microphone, at the cursor')}">${tr('Record')}</button></span>
+  <span class="wv-group">${button('undo', tr('Undo'), tr('Undo (Ctrl+Z)'))}${button('redo', tr('Redo'), tr('Redo (Ctrl+Y)'))}</span>
+  <span class="wv-group"><button type="button" data-wv="out" title="${tr('Zoom out (-)')}" aria-label="${tr('Zoom out')}">−</button><button type="button" data-wv="in" title="${tr('Zoom in (+)')}" aria-label="${tr('Zoom in')}">+</button>${button('all', tr('All'), tr('Show the whole sound'))}${button('zsel', tr('Selection'), tr('Zoom to the selection'))}</span>
 </div>
-<div class="wv-ask" role="alertdialog" aria-label="Keep the original file" hidden><span></span><button type="button" data-wv="yes">Continue</button><button type="button" data-wv="no">Cancel</button></div>
+<div class="wv-ask" role="alertdialog" aria-label="${tr('Keep the original file')}" hidden><span></span><button type="button" data-wv="yes">${tr('Continue')}</button><button type="button" data-wv="no">${tr('Cancel')}</button></div>
 <p class="wv-note" role="status" hidden></p>
-<div class="wv-meter" hidden><span>Recording</span><meter min="0" max="1" value="0" aria-label="Recording level"></meter><output aria-label="Recorded time"></output></div>
-<div class="wv-stage"><canvas tabindex="0" aria-label="Waveform. Arrow keys move the cursor, Shift with them selects."></canvas><p class="wv-message" role="alert" hidden></p>
-  <div class="wv-code" role="dialog" aria-label="Loop code" hidden><div><span></span>${button('closecode', 'Close')}</div><pre tabindex="0"></pre></div></div>
-<input type="range" class="wv-scroll" aria-label="Scroll the waveform" min="0" max="0" value="0" step="1">
+<div class="wv-meter" hidden><span>${tr('Recording')}</span><meter min="0" max="1" value="0" aria-label="${tr('Recording level')}"></meter><output aria-label="${tr('Recorded time')}"></output></div>
+<div class="wv-stage"><canvas tabindex="0" aria-label="${tr('Waveform. Arrow keys move the cursor, Shift with them selects.')}"></canvas><p class="wv-message" role="alert" hidden></p>
+  <div class="wv-code" role="dialog" aria-label="${tr('Loop code')}" hidden><div><span></span>${button('closecode', tr('Close'))}</div><pre tabindex="0"></pre></div></div>
+<input type="range" class="wv-scroll" aria-label="${tr('Scroll the waveform')}" min="0" max="0" value="0" step="1">
 <div class="wv-fields">
-  <label>From (s) ${field('t0', 'Selection start in seconds', 0, 'min="0" step="0.001"')}</label><label>To (s) ${field('t1', 'Selection end in seconds', 0, 'min="0" step="0.001"')}</label>
-  <label>First sample ${field('s0', 'First selected sample', 0, 'min="0" step="1"')}</label><label>Last sample ${field('s1', 'Last selected sample', '', 'min="0" step="1"')}</label>
+  <label>${tr('From (s)')} ${field('t0', tr('Selection start in seconds'), 0, 'min="0" step="0.001"')}</label><label>${tr('To (s)')} ${field('t1', tr('Selection end in seconds'), 0, 'min="0" step="0.001"')}</label>
+  <label>${tr('First sample')} ${field('s0', tr('First selected sample'), 0, 'min="0" step="1"')}</label><label>${tr('Last sample')} ${field('s1', tr('Last selected sample'), '', 'min="0" step="1"')}</label>
 </div>
-<div class="wv-edits" role="toolbar" aria-label="Editing">
-  <span class="wv-group">${button('trim', 'Trim', 'Keep only the selection')}${button('delete', 'Delete', 'Delete (Del)')}${button('cut', 'Cut', 'Cut (Ctrl+X)')}${button('copy', 'Copy', 'Copy (Ctrl+C)')}${button('paste', 'Paste', 'Paste at the cursor or over the selection (Ctrl+V)')}</span>
-  <span class="wv-group">${button('silence', 'Silence')}${button('fadein', 'Fade in')}${button('fadeout', 'Fade out')}${button('normalize', 'Normalize', 'Make the loudest sample -1 dB')}${button('reverse', 'Reverse')}${button('mono', 'Mono', 'Both sides the same mix')}</span>
-  <span class="wv-group">${button('trimsilence', 'Trim silence', 'Remove what is quieter than -50 dB at both ends of the sound')}${button('soften', 'Soften ends', 'Fade 5 ms in at the start and out at the end of the sound')}${button('loophere', 'Loop here', 'Copy code that loops the console\'s sound over the selection')}</span>
-  <span class="wv-group"><label>Volume % ${field('volume', 'Volume in percent', 100, 'min="0" max="1000"')}</label>${button('setvolume', 'Apply', 'Apply volume')}</span>
-  <span class="wv-group"><label>Speed % ${field('speed', 'Speed in percent', 100, 'min="10" max="1000"')}</label>${button('setspeed', 'Change', 'Change speed and pitch')}</span>
-  <span class="wv-group"><label>Silence (s) ${field('gap', 'Seconds of silence to insert', 1, 'min="0" max="600" step="0.1"')}</label>${button('insert', 'Insert', 'Insert silence at the cursor')}</span>
+<div class="wv-edits" role="toolbar" aria-label="${tr('Editing')}">
+  <span class="wv-group">${button('trim', tr('Trim'), tr('Keep only the selection'))}${button('delete', tr('Delete'), tr('Delete (Del)'))}${button('cut', tr('Cut'), tr('Cut (Ctrl+X)'))}${button('copy', tr('Copy'), tr('Copy (Ctrl+C)'))}${button('paste', tr('Paste'), tr('Paste at the cursor or over the selection (Ctrl+V)'))}</span>
+  <span class="wv-group">${button('silence', tr('Silence'))}${button('fadein', tr('Fade in'))}${button('fadeout', tr('Fade out'))}${button('normalize', tr('Normalize'), tr('Make the loudest sample -1 dB'))}${button('reverse', tr('Reverse'))}${button('mono', tr('Mono'), tr('Both sides the same mix'))}</span>
+  <span class="wv-group">${button('trimsilence', tr('Trim silence'), tr('Remove what is quieter than -50 dB at both ends of the sound'))}${button('soften', tr('Soften ends'), tr('Fade 5 ms in at the start and out at the end of the sound'))}${button('loophere', tr('Loop here'), tr('Copy code that loops the console\'s sound over the selection'))}</span>
+  <span class="wv-group"><label>${tr('Volume %')} ${field('volume', tr('Volume in percent'), 100, 'min="0" max="1000"')}</label>${button('setvolume', tr('Apply'), tr('Apply volume'))}</span>
+  <span class="wv-group"><label>${tr('Speed %')} ${field('speed', tr('Speed in percent'), 100, 'min="10" max="1000"')}</label>${button('setspeed', tr('Change'), tr('Change speed and pitch'))}</span>
+  <span class="wv-group"><label>${tr('Silence (s)')} ${field('gap', tr('Seconds of silence to insert'), 1, 'min="0" max="600" step="0.1"')}</label>${button('insert', tr('Insert'), tr('Insert silence at the cursor'))}</span>
 </div>
 <div class="wv-info"><span data-wv="from"></span><span data-wv="length"></span><span data-wv="size"></span><span data-wv="peak"></span></div>`;
   parent.append(root);
@@ -208,20 +210,20 @@ function make(parent, on = {}) {
     if (!S.data || rec) return;
     if (!S.convert) return then();
     pending = then;
-    ask.querySelector('span').textContent = `${S.name} stays as it is; the edited sound becomes ${S.name.replace(/(\.[^./]*)?$/, '.wav')}`;
+    ask.querySelector('span').textContent = tr('{0} stays as it is; the edited sound becomes {1}', S.name, S.name.replace(/(\.[^./]*)?$/, '.wav'));
     ask.hidden = false; $('yes').focus();
   }
   function hideAsk() { pending = null; ask.hidden = true; }
   const target = () => A() === B() ? [0, S.n] : [A(), B()];             // without a selection, everything
   const part = (a, b) => S.data.slice(2 * a, 2 * b);
   const onRange = f => guard(() => { const [a, b] = target(); if (b > a) apply(a, b - a, f(part(a, b)), A() === B() ? [S.anchor, S.head] : undefined); });
-  const busy = f => { say('Working…'); setTimeout(() => { try { f(); } catch (e) { say(''); fail(e); } }, 30); };      // let the note be seen
+  const busy = f => { say(tr('Working…')); setTimeout(() => { try { f(); } catch (e) { say(''); fail(e); } }, 30); };      // let the note be seen
   const number = (k, lo, hi) => { const v = parseFloat($(k).value); return Number.isFinite(v) ? clamp(v, lo, hi) : null; };
 
   const actions = {
     trim: () => guard(() => { if (B() > A()) apply(0, S.n, part(A(), B())); }),
     delete: () => guard(() => { const [a, b] = target(); apply(a, b - a, new Int16Array(0)); }),
-    copy: () => { const [a, b] = target(); if (b > a) { clipboard = part(a, b); say(`Copied ${b - a} samples.`); buttons(); } },
+    copy: () => { const [a, b] = target(); if (b > a) { clipboard = part(a, b); say(many(b - a, 'Copied {0} sample.', 'Copied {0} samples.')); buttons(); } },
     cut: () => guard(() => { const [a, b] = target(); if (b > a) { clipboard = part(a, b); apply(a, b - a, new Int16Array(0)); } }),
     paste: () => guard(() => { if (clipboard) apply(A(), B() - A(), clipboard); }),
     silence: () => onRange(edit.silence), fadein: () => onRange(edit.fadeIn), fadeout: () => onRange(edit.fadeOut), normalize: () => onRange(edit.normalize), reverse: () => onRange(edit.reverse), mono: () => onRange(edit.mono),
@@ -230,16 +232,16 @@ function make(parent, on = {}) {
     insert: () => { const v = number('gap', 0, 600); if (v) guard(() => apply(A(), 0, new Int16Array(2 * Math.round(v * RATE)))); },
     trimsilence: () => guard(() => {
       const [a, b] = edit.loud(S.data);
-      if (a === 0 && b === S.n) return say('There is no silence at either end.');
+      if (a === 0 && b === S.n) return say(tr('There is no silence at either end.'));
       apply(0, S.n, part(a, b), [0, 0]);
     }),
     soften: () => guard(() => { if (S.n) apply(0, S.n, edit.soften(S.data), [S.anchor, S.head]); }),
     loophere: () => {
-      const [a, b] = target(); if (b - a < 2 || b - Math.max(a, 1) < 1) return say('Select at least two samples to loop.');
+      const [a, b] = target(); if (b - a < 2 || b - Math.max(a, 1) < 1) return say(tr('Select at least two samples to loop.'));
       const language = on.language?.() || 'c', text = snippet(language, S.name, a, b), title = code.querySelector('span'), pre = code.querySelector('pre');
-      pre.textContent = text; code.hidden = false; title.textContent = 'Loop code';
-      const manual = () => { title.textContent = 'Select the code and copy it'; getSelection().selectAllChildren(pre); };
-      if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => { title.textContent = 'Copied to the clipboard'; }, manual); else manual();
+      pre.textContent = text; code.hidden = false; title.textContent = tr('Loop code');
+      const manual = () => { title.textContent = tr('Select the code and copy it'); getSelection().selectAllChildren(pre); };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => { title.textContent = tr('Copied to the clipboard'); }, manual); else manual();
       $('closecode').focus();
     },
     closecode: () => { code.hidden = true; canvas.focus(); },
@@ -329,7 +331,7 @@ function make(parent, on = {}) {
         g.stroke();
         if (1 / spp >= 5 * dpr) for (let i = first; i < last; i++) g.fillRect(mx(i) - 2 * dpr, Y(S.data[2 * i + side]) - 2 * dpr, 4 * dpr, 4 * dpr);
       }
-      if (!S.mono) { g.fillStyle = colour('--dim'); g.fillText(side ? 'R' : 'L', 4 * dpr, top + tall * side + 9 * dpr); }
+      if (!S.mono) { g.fillStyle = colour('--dim'); g.fillText(side ? tr('R') : tr('L'), 4 * dpr, top + tall * side + 9 * dpr); }
     }
     g.fillStyle = colour('--mark');
     for (const i of B() > A() ? [A(), B()] : [A()]) g.fillRect(clamp(Math.round(X(i)), 0, W - one), top, one, H - top);
@@ -341,14 +343,16 @@ function make(parent, on = {}) {
   function info() {
     const f = S.from, put = (k, v) => { $(k).textContent = v; };
     if (!S.data) { for (const k of ['from', 'length', 'size', 'peak']) put(k, ''); return; }
-    put('from', !f ? 'New recording' : `${f.kind}${f.rate ? `, ${f.rate} Hz` : ''}, ${f.channels === 1 ? 'mono' : f.channels === 2 ? 'stereo' : f.channels + ' channels'}` +
-      (S.exact ? '' : S.edited && !S.convert ? ', now 44100 Hz 16-bit stereo' : /\.wav$/i.test(S.name) ? ', becomes 44100 Hz 16-bit stereo with the first edit' : ''));
-    put('length', `${(S.n / RATE).toFixed(3)} s, ${S.n} samples`);
+    let what = !f ? tr('New recording') : `${f.kind}${f.rate ? `, ${f.rate} Hz` : ''}, ${f.channels === 1 ? tr('mono') : f.channels === 2 ? tr('stereo') : tr('{0} channels', f.channels)}`;
+    if (f && !S.exact) what = S.edited && !S.convert ? tr('{0}, now 44100 Hz 16-bit stereo', what) : /\.wav$/i.test(S.name) ? tr('{0}, becomes 44100 Hz 16-bit stereo with the first edit', what) : what;
+    put('from', what);
+    put('length', tr('{0} s, {1} samples', (S.n / RATE).toFixed(3), S.n));
     const bytes = 4 * S.n;
-    put('size', `${bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.ceil(bytes / 1024) + ' KB'} in the cartridge${bytes > 10485760 ? ' (large: above 10 MB)' : ''}`);
+    const size = bytes >= 1048576 ? tr('{0} MB', (bytes / 1048576).toFixed(1)) : tr('{0} KB', Math.ceil(bytes / 1024));
+    put('size', bytes > 10485760 ? tr('{0} in the cartridge (large: above 10 MB)', size) : tr('{0} in the cartridge', size));
     const [a, b] = target();
     const p = b > a ? Math.max(...[0, 1].flatMap(c => range(c, a, b).map(Math.abs))) : 0;
-    put('peak', `Peak ${p ? (20 * Math.log10(p / 32768)).toFixed(1) + ' dB' : 'silent'}`);
+    put('peak', p ? tr('Peak {0} dB', (20 * Math.log10(p / 32768)).toFixed(1)) : tr('Peak silent'));
   }
   function buttons() {
     const none = !S.data || !!rec, sel = B() > A();
@@ -356,7 +360,7 @@ function make(parent, on = {}) {
     $('trim').disabled = none || !sel; $('paste').disabled = none || !clipboard; $('zsel').disabled = !sel;
     $('undo').disabled = none || !S.undo.length; $('redo').disabled = none || !S.redo.length;
     $('play').disabled = !rec && (!S.data || !S.n); $('record').disabled = !S.data;
-    $('play').textContent = playing || rec ? 'Stop' : 'Play'; $('record').textContent = rec ? 'Stop recording' : 'Record';
+    $('play').textContent = playing || rec ? tr('Stop') : tr('Play'); $('record').textContent = rec ? tr('Stop recording') : tr('Record');
   }
 
   // ---- playing ----
@@ -384,10 +388,10 @@ function make(parent, on = {}) {
   }
 
   // ---- recording ----
-  const noMicrophone = e => location.protocol === 'file:' && !navigator.mediaDevices ? 'A page opened from a file cannot use the microphone here; open the IDE from a web server with https.'
-    : !window.isSecureContext ? 'The browser gives the microphone only to https pages (or localhost), and this one is plain http.'
-      : e?.name === 'NotAllowedError' ? 'The microphone is not allowed for this page; allow it in the browser\'s address bar and press Record again.'
-        : e?.name === 'NotFoundError' ? 'No microphone was found on this computer.' : `The microphone cannot be used: ${e?.message || 'this browser does not offer it'}.`;
+  const noMicrophone = e => location.protocol === 'file:' && !navigator.mediaDevices ? tr('A page opened from a file cannot use the microphone here; open the IDE from a web server with https.')
+    : !window.isSecureContext ? tr('The browser gives the microphone only to https pages (or localhost), and this one is plain http.')
+      : e?.name === 'NotAllowedError' ? tr('The microphone is not allowed for this page; allow it in the browser\'s address bar and press Record again.')
+        : e?.name === 'NotFoundError' ? tr('No microphone was found on this computer.') : tr('The microphone cannot be used: {0}.', e?.message || tr('this browser does not offer it'));
   async function record() {
     if (rec || !S.data) return;
     stop(); code.hidden = true; say('');
@@ -407,7 +411,7 @@ function make(parent, on = {}) {
         for (let i = 0; i < n; i++) { chunk[2 * i] = clip(Math.round(l[i] * 32767)); chunk[2 * i + 1] = clip(Math.round(r[i] * 32767)); }
         take.chunks.push(chunk); take.frames += n; take.peak = Math.max(take.peak * 0.9, edit.peak(chunk) / 32767);
         meter.querySelector('meter').value = take.peak; meter.querySelector('output').textContent = `${(take.frames / take.rate).toFixed(1)} s`;
-        if (n < l.length) { finish(); say('Stopped: a recording is at most 5 minutes.'); }
+        if (n < l.length) { finish(); say(tr('Stopped: a recording is at most 5 minutes.')); }
       };
       if (take.context.audioWorklet) {
         const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
@@ -523,7 +527,7 @@ function make(parent, on = {}) {
     const b = await new OfflineAudioContext(2, 1, RATE).decodeAudioData(bytes.slice().buffer).catch(() => { throw new Error(''); });
     const l = b.getChannelData(0), rr = b.getChannelData(b.numberOfChannels > 1 ? 1 : 0), data = new Int16Array(2 * b.length);
     for (let i = 0; i < b.length; i++) { data[2 * i] = clip(Math.round(l[i] * 32767)); data[2 * i + 1] = clip(Math.round(rr[i] * 32767)); }
-    return { data, from: { kind: 'Read by the browser', rate: 0, channels: b.numberOfChannels } };
+    return { data, from: { kind: tr('Read by the browser'), rate: 0, channels: b.numberOfChannels } };
   }
   async function show(name, bytes) {
     const ticket = ++tickets; finish(); stop(); await emit();
@@ -531,7 +535,7 @@ function make(parent, on = {}) {
     if (S.data && name === S.name && given && same(bytes, given)) { place(); return; }
     let got = null, why = '';
     try { got = await decode(bytes); }
-    catch (e) { why = `${name} cannot be read. ${seems(bytes)}${e.message ? ` (${e.message})` : ''} Save it as a WAV file in a sound program and add that.`; }
+    catch (e) { why = tr('{0} cannot be read. {1}{2} Save it as a WAV file in a sound program and add that.', name, seems(bytes), e.message ? ` (${e.message})` : ''); }
     if (ticket !== tickets) return;
     finish(); emit();            // what was changed while this one was being read still belongs to the last one
     given = bytes.slice();

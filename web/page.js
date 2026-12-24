@@ -13,12 +13,14 @@ const set = { ...box.dataset };                        // cart, bios, card, feat
 if ('options' in set)                                  // the page lets its address choose: ?cart=game.v32&features=-panel
   for (const [k, v] of new URLSearchParams(location.search)) set[k.replace(/-(.)/g, (m, c) => c.toUpperCase())] = v;
 
+const { tr } = V32LANG; V32LANG.choose(set.lang);
+
 // ---- features: "a,b" only these, "-a,-b" all but these. A page with a cartridge of its own does not open others
 // unless it says so ----
-const all = ['open', 'reload', 'restart', 'panel', 'random', 'trace', 'fullscreen', 'sound', 'card', 'devices', 'debugger', 'status', 'pad'];
+const all = ['open', 'reload', 'restart', 'panel', 'random', 'trace', 'fullscreen', 'sound', 'card', 'devices', 'debugger', 'status', 'pad', 'language'];
 const list = (set.features || '').split(',').map(s => s.trim()).filter(Boolean);
 const only = list.filter(s => s[0] !== '-');
-const has = f => list.includes('-' + f) ? false : only.length ? only.includes(f) : f === 'open' ? !set.cart : true;
+const has = f => list.includes('-' + f) ? false : only.length ? only.includes(f) : f === 'open' ? !set.cart : f === 'language' ? !set.lang : true;
 
 box.classList.add('v32emu');
 if ('whole' in set) box.classList.add('whole');
@@ -28,41 +30,42 @@ document.head.append(style);
 const button = (f, id, text, title) => has(f) ? `<button data-id="${id}" title="${title || ''}">${text}</button>` : '';
 box.innerHTML = `
 <div class="screen">
-  <canvas id="canvas" tabindex="0" aria-label="Vircon32 screen"></canvas>
+  <canvas id="canvas" tabindex="0" aria-label="${tr('Vircon32 screen')}"></canvas>
   <div class="loading" data-id="loading" role="status" hidden><span></span><progress></progress></div>
-  <button class="quiet" data-id="quiet" hidden>Click for sound</button>
-  <div class="start" data-id="start">${button('open', 'open', 'Open a cartridge (.v32)').replace('<button', '<button class="main"')}<p data-id="hint">Loading the emulator…</p></div>
+  <button class="quiet" data-id="quiet" hidden>${tr('Click for sound')}</button>
+  <div class="start" data-id="start">${button('open', 'open', tr('Open a cartridge (.v32)')).replace('<button', '<button class="main"')}<p data-id="hint">${tr('Loading the emulator…')}</p></div>
 </div>
-${has('pad') ? `<div class="pad" aria-label="On-screen gamepad">
+${has('pad') ? `<div class="pad" aria-label="${tr('On-screen gamepad')}">
   <div><button data-b="9">L</button><button data-b="2">▲</button><span></span><button data-b="0">◀</button><button data-b="3">▼</button><button data-b="1">▶</button></div>
   <div><button data-b="4">Start</button><button data-b="7">X</button><button data-b="10">R</button><button data-b="8">Y</button><button data-b="6">B</button><button data-b="5">A</button></div>
 </div>` : ''}
 <nav>
-  ${button('open', 'cart', 'Open…', 'A cartridge or BIOS; with a V32TRACE meta and labels file if you like')}
-  ${button('reload', 'reload', 'Reload', 'Read the cartridge again and start it: after a new build')}
-  ${button('restart', 'restart', 'Restart', 'F2')}
-  ${button('panel', 'panel', 'Debug panel', '` (the key left of 1)')}
-  ${button('fullscreen', 'full', 'Full screen')}
-  ${button('sound', 'mute', 'Mute')}
-  ${button('card', 'save', 'Save card', 'The memory card, to a file')}
-  ${button('card', 'load', 'Load card', 'The memory card, from a file')}
-  ${button('devices', 'devices', 'Devices', 'Keyboard, mouse, disks and a terminal for programs that use v32io and v32dev')}
-  ${button('debugger', 'debugger', 'Debugger', "F9: v32sim's debugger. Open NAME.vbin.debug, NAME.asm.debug, NAME.vbin.vars and the sources together with the cartridge for names and lines")}
-  ${button('random', 'random', 'Fix random', 'F6: the same random numbers whatever seed the program takes, for tests')}
-  ${button('trace', 'trace', 'Record trace', "V32TRACE (F7); F8 sets a marker. Needs the translator's .v32trace.meta and .labels.txt")}
+  ${button('open', 'cart', tr('Open…'), tr('A cartridge or BIOS; with a V32TRACE meta and labels file if you like'))}
+  ${button('reload', 'reload', tr('Reload'), tr('Read the cartridge again and start it: after a new build'))}
+  ${button('restart', 'restart', tr('Restart'), 'F2')}
+  ${button('panel', 'panel', tr('Debug panel'), tr('` (the key left of 1)'))}
+  ${button('fullscreen', 'full', tr('Full screen'))}
+  ${button('sound', 'mute', tr('Mute'))}
+  ${button('card', 'save', tr('Save card'), tr('The memory card, to a file'))}
+  ${button('card', 'load', tr('Load card'), tr('The memory card, from a file'))}
+  ${button('devices', 'devices', tr('Devices'), tr('Keyboard, mouse, disks and a terminal for programs that use v32io and v32dev'))}
+  ${button('debugger', 'debugger', tr('Debugger'), tr("F9: v32sim's debugger. Open NAME.vbin.debug, NAME.asm.debug, NAME.vbin.vars and the sources together with the cartridge for names and lines"))}
+  ${button('random', 'random', tr('Fix random'), tr('F6: the same random numbers whatever seed the program takes, for tests'))}
+  ${button('trace', 'trace', tr('Record trace'), tr("V32TRACE (F7); F8 sets a marker. Needs the translator's .v32trace.meta and .labels.txt"))}
   <span class="status" data-id="status"></span>
+  ${has('language') ? `<select data-id="language" title="${tr('Language')}" aria-label="${tr('Language')}">${V32LANG.options()}</select>` : ''}
 </nav>
 <div class="devices" data-id="devicelist" hidden>
-  ${['keyboard', 'mouse'].map(d => `<label>${d === 'keyboard' ? 'Keyboard (v32kbd)' : 'Mouse (v32mouse)'}
-    <select data-id="${d}"><option value="-1">${d === 'keyboard' ? 'plays gamepad 1' : 'not used'}</option>${[1, 2, 3, 4].map(n => `<option value="${n - 1}">on gamepad ${n}</option>`).join('')}</select></label>`).join('')}
-  ${[0, 1, 2, 3].map(n => `<label>v32dev channel ${n}
-    <select data-dev="${n}"><option value="">nothing</option><option value="host">terminal</option><option value="echo">echo</option>
-      <option value="disk">disk image…</option><option value="bytes">file, a byte per word…</option><option value="new">new disk (8 MB)</option></select>
-    <button data-saved="${n}" hidden>Save to a file</button></label>`).join('')}
+  ${['keyboard', 'mouse'].map(d => `<label>${d === 'keyboard' ? tr('Keyboard (v32kbd)') : tr('Mouse (v32mouse)')}
+    <select data-id="${d}"><option value="-1">${d === 'keyboard' ? tr('plays gamepad 1') : tr('not used')}</option>${[1, 2, 3, 4].map(n => `<option value="${n - 1}">${tr('on gamepad {0}', n)}</option>`).join('')}</select></label>`).join('')}
+  ${[0, 1, 2, 3].map(n => `<label>${tr('v32dev channel {0}', n)}
+    <select data-dev="${n}"><option value="">${tr('nothing')}</option><option value="host">${tr('terminal')}</option><option value="echo">${tr('echo')}</option>
+      <option value="disk">${tr('disk image…')}</option><option value="bytes">${tr('file, a byte per word…')}</option><option value="new">${tr('new disk (8 MB)')}</option></select>
+    <button data-saved="${n}" hidden>${tr('Save to a file')}</button></label>`).join('')}
 </div>
 <div class="terminal debugger" data-id="debugpane" hidden>
-  <div><button data-do="b" data-id="go" title="F9">Continue</button><button data-do="z" title="Shift+F10: into calls">Step</button><button data-do="x" title="F10: over calls">Next</button><button data-do="g" title="Ctrl+F10: to the end of this function">Finish</button><button data-id="leave" title="Go on without the debugger">Close</button></div>
-  <pre role="log" aria-label="Debugger"></pre><input data-id="debugline" aria-label="A debugger command" placeholder="v32sim&gt; a command (help lists them); Enter alone repeats a step" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div><button data-do="b" data-id="go" title="F9">${tr('Continue')}</button><button data-do="z" title="${tr('Shift+F10: into calls')}">${tr('Step')}</button><button data-do="x" title="${tr('F10: over calls')}">${tr('Next')}</button><button data-do="g" title="${tr('Ctrl+F10: to the end of this function')}">${tr('Finish')}</button><button data-id="leave" title="${tr('Go on without the debugger')}">${tr('Close')}</button></div>
+  <pre role="log" aria-label="${tr('Debugger')}"></pre><input data-id="debugline" aria-label="${tr('A debugger command')}" placeholder="${tr('v32sim&gt; a command (help lists them); Enter alone repeats a step')}" autocomplete="off" autocapitalize="off" spellcheck="false">
 </div>
 <div class="terminals" data-id="terminals"></div>
 <input type="file" data-id="diskfile" hidden>
@@ -81,7 +84,7 @@ let cardName = null, ready = false, savedAt = '', waiting = null, haveBios = fal
 window.Module = {
   canvas, noExitRuntime: true,
   printErr: t => console.warn(t),
-  onAbort: why => { $('start').hidden = false; hint('The emulator stopped: ' + why + '. Reload the page to go on.'); },
+  onAbort: why => { $('start').hidden = false; hint(tr('The emulator stopped: {0}. Reload the page to go on.', why)); },
   preRun: [() => {
     const { FS, IDBFS } = Module;
     FS.mkdir('/trace'); FS.mkdir('/trace/out');
@@ -100,7 +103,20 @@ window.Module = {
 };
 const call = (name, type, ...args) => Module.ccall(name, type, args.map(a => typeof a === 'string' ? 'string' : 'number'), args);
 const command = c => { call('v32web_command', null, c.charCodeAt(0)); canvas.focus(); };
-const keep = () => new Promise(done => Module.FS.syncfs(false, err => { if (err) console.warn(err); done(); }));
+// What is new here goes to the database. Not with FS.syncfs(false), which also deletes what this page does not know: another tab may have put it there
+const keep = () => new Promise(done => {
+  const { IDBFS } = Module, mount = { mountpoint: keepAt }, end = err => { if (err) console.warn(err); done(); };
+  IDBFS.getLocalSet(mount, (e, local) => e ? end(e) : IDBFS.getRemoteSet(mount, (e, remote) => {
+    if (e) return end(e);
+    const fresh = Object.keys(local.entries).filter(p => !remote.entries[p] || +local.entries[p].timestamp > +remote.entries[p].timestamp);
+    if (!fresh.length) return end();
+    const t = remote.db.transaction([IDBFS.DB_STORE_NAME], 'readwrite'), store = t.objectStore(IDBFS.DB_STORE_NAME);
+    t.oncomplete = () => end(); t.onerror = t.onabort = () => end(t.error);
+    for (const p of fresh) IDBFS.loadLocalEntry(p, (e, entry) => e ? console.warn(e) : IDBFS.storeRemoteEntry(store, p, entry, e => e && console.warn(e)));
+  }));
+});
+// ... and back: what another tab has kept since this page began
+const renew = async () => { await keep(); await new Promise(done => Module.FS.syncfs(true, err => { if (err) console.warn(err); done(); })); };
 const hint = t => { $('hint').textContent = t; return false; };
 const signature = b => String.fromCharCode(...b.subarray(0, 8));
 const stem = name => name.replace(/\.[^.]*$/, '');
@@ -108,7 +124,7 @@ const base = url => decodeURIComponent(url.split(/[?#]/)[0].split('/').pop());
 
 function insert(name, bytes) {
   const p = Module._malloc(bytes.length);
-  if (!p) return hint('Not enough memory for this cartridge.');
+  if (!p) return hint(tr('Not enough memory for this cartridge.'));
   Module.HEAPU8.set(bytes, p);
   const ok = call('v32web_insert', 'number', name, p, bytes.length);
   Module._free(p);
@@ -140,16 +156,17 @@ function loading(name, n = 0, total = 0) {             // '': no longer
   const l = $('loading'), bar = l.querySelector('progress');
   l.hidden = !name;
   if (!name) return;
-  l.querySelector('span').textContent = `Loading ${name}…` + (total ? ` ${mb(n)} of ${mb(total)} MB` : n ? ` ${mb(n)} MB` : '');
+  l.querySelector('span').textContent = tr('Loading {0}…', name) + (total ? ' ' + tr('{0} of {1} MB', mb(n), mb(total)) : n ? ' ' + tr('{0} MB', mb(n)) : '');
   if (total) { bar.max = total; bar.value = n; } else bar.removeAttribute('value');
 }
 
 async function started() {
+  call('v32web_language', null, V32LANG.now());        // the program's own texts in the page's language
   if (list.length || set.cart) call('v32web_features', null, all.filter(has).join(',') || 'none');
   if (set.fixedRng !== undefined) call('v32web_fix_random', null, +set.fixedRng || 1);
   if ('hostMath' in set) call('v32web_host_math', null, 1);
   if ('play' in set && set.cart) await new Promise(go => {      // a click first: only then do browsers let a page make a sound
-    const b = document.createElement('button'); b.className = 'main'; b.textContent = set.play || 'Play';
+    const b = document.createElement('button'); b.className = 'main'; b.textContent = set.play || tr('Play');
     b.onclick = () => { b.remove(); go(); };
     hint(''); $('start').prepend(b); b.focus();
   });
@@ -159,7 +176,7 @@ async function started() {
   if (!bios) bios = Uint8Array.from(atob(V32EMU_BIOS), c => c.charCodeAt(0));
   haveBios = !!insert('bios.v32', bios);
   ready = true;
-  hint(has('open') ? 'Or drop it anywhere on this page. Arrows, Enter = Start, X = A, Z = B, S = X, A = Y, Q = L, W = R. Controllers work too.' : '');
+  hint(has('open') ? tr('Or drop it anywhere on this page. Arrows, Enter = Start, X = A, Z = B, S = X, A = Y, Q = L, W = R. Controllers work too.') : '');
   if (waiting) return open(waiting.name, waiting.bytes);
   if (set.cart) loadCart();
 }
@@ -189,7 +206,7 @@ async function loadCart() {                            // and its card the first
   else {
     if (haveBios) call('v32web_expect', null, '');
     cardName = null; $('start').hidden = false;
-    hint('Could not load ' + set.cart + (location.protocol === 'file:' ? '. A page opened from disk cannot read files beside it: put both on a web server, or let tools/v32page.py make the page.' : '.'));
+    hint(location.protocol === 'file:' ? tr('Could not load {0}. A page opened from disk cannot read files beside it: put both on a web server, or let tools/v32page.py make the page.', set.cart) : tr('Could not load {0}.', set.cart));
   }
   again = loadCart;
 }
@@ -197,13 +214,14 @@ async function loadCart() {                            // and its card the first
 async function open(name, bytes) {
   if (!ready) { waiting = { name, bytes }; return; }
   const kind = signature(bytes);
-  if (kind !== 'V32-CART' && kind !== 'V32-BIOS') { $('start').hidden = false; return hint(name + ' is not a Vircon32 ROM.'); }
+  if (kind !== 'V32-CART' && kind !== 'V32-BIOS') { $('start').hidden = false; return hint(tr('{0} is not a Vircon32 ROM.', name)); }
+  if (kind === 'V32-CART' && cardName !== null && stem(name) + '.memc' !== cardName) await renew();
   if (kind === 'V32-CART') { placeTraceFiles(name); if (set.debug && !again) await pageDebugFiles(); recallDevices(stem(name) + '.memc'); }
   if (!insert(kind === 'V32-CART' ? '/trace/' + name : name, bytes)) { $('start').hidden = false; return hint(call('v32web_error', 'string')); }
   if (kind === 'V32-BIOS') {
     Module.FS.writeFile(keepAt + '/bios.v32', bytes); keep();
     haveBios = true;
-    if (!cardName) return hint('The BIOS is in. Now open a cartridge.');
+    if (!cardName) return hint(tr('The BIOS is in. Now open a cartridge.'));
   } else {
     cardName = stem(name) + '.memc';
     if ('whole' in set) document.title = (set.title || stem(name)) + ' - v32emu';
@@ -235,7 +253,7 @@ function traceChanged() {                              // also when F7 did it
   const now = !!call('v32web_recording', 'number');
   if (now === recording) return;
   recording = now;
-  if ($('trace')) $('trace').textContent = now ? 'Stop trace' : 'Record trace';
+  if ($('trace')) $('trace').textContent = now ? tr('Stop trace') : tr('Record trace');
   if (now) return;
   for (const f of Module.FS.readdir('/trace/out').filter(f => /_latest\./.test(f)))
     download(f, Module.FS.readFile('/trace/out/' + f));
@@ -306,6 +324,7 @@ window.v32emu = {
   }
 };
 
+if ($('language')) $('language').onchange = async e => { V32LANG.keep(e.target.value); if (ready) { keepCard(); await keep(); } location.reload(); };
 for (const [id, c] of [['restart', 'r'], ['panel', 'd'], ['random', 'e']]) click(id, () => command(c));
 click('full', () => { box.querySelector('.screen').requestFullscreen(); canvas.focus(); });
 // Browsers keep a page silent until the visitor has clicked or pressed a key in it (a controller does not count)
@@ -315,7 +334,7 @@ const wake = () => { const a = sound(); if (a && a.state !== 'running') a.resume
 for (const e of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(e, wake, true);
 $('quiet').onclick = () => { wake(); canvas.focus(); };
 setInterval(() => { const a = sound(); $('quiet').hidden = !(a && a.state !== 'running' && $('start').hidden && !muted); $('loading').classList.toggle('held', ready && !!call('v32web_held', 'number')); }, 200);
-click('mute', () => { muted = !muted; call('v32web_mute', null, +muted); $('mute').textContent = muted ? 'Unmute' : 'Mute'; canvas.focus(); });
+click('mute', () => { muted = !muted; call('v32web_mute', null, +muted); $('mute').textContent = muted ? tr('Unmute') : tr('Mute'); canvas.focus(); });
 for (const b of box.querySelectorAll('[data-b]')) {
   const press = down => e => { e.preventDefault(); call('v32web_button', null, +b.dataset.b, down); };
   b.onpointerdown = press(1); b.onpointerup = b.onpointercancel = b.onpointerleave = press(0);
@@ -337,13 +356,13 @@ function debugChanged() {
   if (now === debugState) return;
   const was = debugState; debugState = now;
   pane.hidden = !now;
-  $('go').textContent = now === 2 ? 'Continue' : 'Stop';
+  $('go').textContent = now === 2 ? tr('Continue') : tr('Stop');
   line.disabled = now !== 2;
   if (window.v32emu.debug.changed) window.v32emu.debug.changed(now); else if (now === 2) line.focus(); else if (was === 2) canvas.focus();
 }
 function debugKey(c) { call('v32web_command', null, c.charCodeAt(0)); debugChanged(); }
 click('debugger', () => { if (cardName) debugKey('b'); });
-for (const b of pane.querySelectorAll('[data-do]')) b.onclick = () => { if (debugState === 2 && b.dataset.do !== 'b') tell('v32sim> ' + b.textContent.toLowerCase() + '\n'); debugKey(b.dataset.do); };
+for (const b of pane.querySelectorAll('[data-do]')) b.onclick = () => { if (debugState === 2 && b.dataset.do !== 'b') tell('v32sim> ' + { z: 'step', x: 'next', g: 'finish' }[b.dataset.do] + '\n'); debugKey(b.dataset.do); };
 function debugLine(text) { tell('v32sim> ' + text + '\n'); call('v32web_debug_line', null, text); debugChanged(); }
 $('leave').onclick = () => { if (debugState === 1) debugKey('b'); setTimeout(() => debugLine('quit'), debugState === 2 ? 0 : 100); };
 line.onkeydown = e => {
@@ -454,7 +473,7 @@ function terminal(n, on) {
   if (old) return;
   const t = terminals[n] = { box: document.createElement('div'), text: '', decode: new TextDecoder(), put: [] };
   t.box.className = 'terminal';
-  t.box.innerHTML = `<pre role="log" aria-label="Terminal on channel ${n}"></pre><input aria-label="Type a line for channel ${n}" placeholder="terminal, channel ${n}" autocomplete="off" autocapitalize="off" spellcheck="false">`;
+  t.box.innerHTML = `<pre role="log" aria-label="${tr('Terminal on channel {0}', n)}"></pre><input aria-label="${tr('Type a line for channel {0}', n)}" placeholder="${tr('terminal, channel {0}', n)}" autocomplete="off" autocapitalize="off" spellcheck="false">`;
   $('terminals').append(t.box);
   t.pre = t.box.querySelector('pre');
   const line = t.box.querySelector('input');
@@ -498,7 +517,7 @@ $('cardfile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
   const b = new Uint8Array(await f.arrayBuffer());
-  if (!validCard(b)) { alert(f.name + ' is not a Vircon32 memory card.'); return; }
+  if (!validCard(b)) { alert(tr('{0} is not a Vircon32 memory card.', f.name)); return; }
   Module.FS.writeFile('/cards/' + cardName, b); await keep();
   if (!has('restart')) location.reload(); else command('r');
 };
@@ -516,6 +535,6 @@ setInterval(() => {
   if (has('trace')) traceChanged();
   if (['keyboard', 'mouse'].some(d => +$(d).value !== call('v32web_' + d + '_port', 'number'))) { showDevices(); remember(); }     // Ctrl+Alt+K, M
   const fps = call('v32web_fps', 'number');
-  if (has('status') && fps) $('status').textContent = fps.toFixed(0) + ' fps, ' + call('v32web_ms', 'number').toFixed(1) + ' ms per frame';
+  if (has('status') && fps) $('status').textContent = tr('{0} fps, {1} ms per frame', fps.toFixed(0), call('v32web_ms', 'number').toFixed(1));
 }, 1000);
 })();

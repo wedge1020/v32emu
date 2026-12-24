@@ -1,5 +1,7 @@
 // What a new project starts as: name -> { what, files() }
+if (typeof V32LANG === 'undefined') globalThis.V32LANG = require('../lang/lang.js');
 const V32TEMPLATES = (() => {
+const { tr, many } = V32LANG;
 const picture = (w, h, draw) => new Promise(done => {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'));
   c.toBlob(async b => done(new Uint8Array(await b.arrayBuffer())), 'image/png');
@@ -15,7 +17,7 @@ const ball = () => picture(32, 32, g => { g.imageSmoothingEnabled = false; for (
     if (r < 15.6) { g.fillStyle = l < 3.5 ? '#fff3c4' : l < 11 ? '#ffd060' : l < 18 ? '#f0923c' : '#b8502c'; g.fillRect(x, y, 1, 1); } } });
 const bounce = () => wav(0.12, t => 0.5 * Math.sign(Math.sin(2 * Math.PI * (520 - 1800 * t) * t)) * (1 - t / 0.12));
 return {
-c: { what: 'C: text and a gamepad', files: async () => ({ 'main.c': `#include "video.h"
+c: { get what() { return tr('C: text and a gamepad'); }, files: async () => ({ 'main.c': `#include "video.h"
 #include "input.h"
 #include "time.h"
 
@@ -42,11 +44,11 @@ void main( void )
     }
 }
 ` }) },
-sprite: { what: 'C: a sprite and a sound', files: async () => ({ 'main.c': `#include "video.h"
+sprite: { get what() { return tr('C: a sprite and a sound'); }, files: async () => ({ 'main.c': `#include "video.h"
 #include "audio.h"
 #include "input.h"
 #include "time.h"
-#include "ball_regions.h"      // from the texture editor: click ball.png, then Regions
+#include "ball_regions.h"      // ${tr('from the texture editor: click ball.png, then Regions')}
 
 #title "Bounce"
 #texture TEX_BALL    "ball.png"
@@ -60,7 +62,7 @@ typedef struct
     int dx, dy;
 } ball;
 
-// moves the ball; true if it has hit an edge of the screen
+// ${tr('moves the ball; true if it has hit an edge of the screen')}
 bool move_ball( ball* b )
 {
     bool hit = false;
@@ -90,7 +92,7 @@ void main( void )
 
     while( true )
     {
-        // A stops the ball while it is held
+        // ${tr('A stops the ball while it is held')}
         if( gamepad_button_a() < 0 )
           if( move_ball( &b ) )
             play_sound( SND_BOUNCE );
@@ -103,7 +105,7 @@ void main( void )
     }
 }
 `, 'ball.png': await ball(), 'bounce.wav': bounce(), 'ball.regions': 'WHOLE 0 0 31 31 0 0\n', 'ball_regions.h': V32PIXELS.code(V32PIXELS.parse('WHOLE 0 0 31 31 0 0\n'), 'ball', 'c') }) },
-lua: { what: 'Lua: text and a gamepad', files: async () => ({ 'main.lua': `--#title "Hello, Lua"
+lua: { get what() { return tr('Lua: text and a gamepad'); }, files: async () => ({ 'main.lua': `--#title "Hello, Lua"
 
 x = 280
 y = 160
@@ -112,7 +114,7 @@ function main()
     ioports.inp.gamepad = 0
 
     while true do
-        -- a direction above 0 says how many frames it has been held
+        -- ${tr('a direction above 0 says how many frames it has been held')}
         if ioports.inp.left  > 0 then x = x - 3 end
         if ioports.inp.right > 0 then x = x + 3 end
         if ioports.inp.up    > 0 then y = y - 3 end
@@ -125,15 +127,15 @@ function main()
     end
 end
 ` }) },
-luasprite: { what: 'Lua: a sprite and a sound', files: async () => ({ 'main.lua': `--#title "Bounce"
+luasprite: { get what() { return tr('Lua: a sprite and a sound'); }, files: async () => ({ 'main.lua': `--#title "Bounce"
 --#texture ball_texture "ball.png"
 --#sound   bounce_sound "bounce.wav"
---#include "ball_regions.lua"      -- from the texture editor: click ball.png, then Regions
+--#include "ball_regions.lua"      -- ${tr('from the texture editor: click ball.png, then Regions')}
 
 x, y = 100, 80
 dx, dy = 3, 2
 
--- moves the ball; true if it has hit an edge of the screen
+-- ${tr('moves the ball; true if it has hit an edge of the screen')}
 function move_ball()
     local hit = false
     x = x + dx
@@ -154,7 +156,7 @@ function main()
     ioports.inp.gamepad = 0
 
     while true do
-        -- A stops the ball while it is held
+        -- ${tr('A stops the ball while it is held')}
         if ioports.inp.A < 0 and move_ball() then
             sfx.play(bounce_sound)
         end
@@ -166,11 +168,11 @@ function main()
     end
 end
 `, 'ball.png': await ball(), 'bounce.wav': bounce(), 'ball.regions': 'WHOLE 0 0 31 31 0 0\n', 'ball_regions.lua': V32PIXELS.code(V32PIXELS.parse('WHOLE 0 0 31 31 0 0\n'), 'ball', 'lua') }) },
-cxx: { what: 'C++: a sprite and a sound', files: async () => ({ 'main.cpp': `#include <v32/video.hpp>
+cxx: { get what() { return tr('C++: a sprite and a sound'); }, files: async () => ({ 'main.cpp': `#include <v32/video.hpp>
 #include <v32/audio.hpp>
 #include <v32/input.hpp>
 #include <v32/time.hpp>
-#include "ball_regions.hpp"      // from the texture editor: click ball.png, then Regions
+#include "ball_regions.hpp"      // ${tr('from the texture editor: click ball.png, then Regions')}
 
 #title "Bounce"
 #texture BallTexture "ball.png"
@@ -186,7 +188,7 @@ class Ball
 public:
     Ball( int startX, int startY ) : x( startX ), y( startY ), dx( 3 ), dy( 2 ) {}
 
-    // moves the ball; true if it has hit an edge of the screen
+    // ${tr('moves the ball; true if it has hit an edge of the screen')}
     bool move()
     {
         bool hit = false;
@@ -223,7 +225,7 @@ int main()
 
     while( true )
     {
-        // A stops the ball while it is held
+        // ${tr('A stops the ball while it is held')}
         if( !v32::button_a() && ball.move() )
             play_sound( BounceSound );
 
@@ -233,8 +235,8 @@ int main()
     }
 }
 `, 'ball.png': await ball(), 'bounce.wav': bounce(), 'ball.regions': 'WHOLE 0 0 31 31 0 0\n', 'ball_regions.hpp': V32PIXELS.code(V32PIXELS.parse('WHOLE 0 0 31 31 0 0\n'), 'ball', 'cpp') }) },
-bas: { what: 'BASIC: a sprite and a sound', files: async () => ({ 'main.bas': `'$TITLE: 'Bounce'
-'$INCLUDE: 'ball_regions.bi'     (from the texture editor: click ball.png, then Regions)
+bas: { get what() { return tr('BASIC: a sprite and a sound'); }, files: async () => ({ 'main.bas': `'$TITLE: 'Bounce'
+'$INCLUDE: 'ball_regions.bi'     (${tr('from the texture editor: click ball.png, then Regions')})
 CONST BOUNCE = SOUNDFILE("bounce.wav")
 CONST SIZE = 32
 
@@ -243,7 +245,7 @@ x = 100: y = 80
 dx = 3: dy = 2
 
 DO
-    IF NOT PAD(4) THEN                       ' A stops the ball while it is held
+    IF NOT PAD(4) THEN                       ' ${tr('A stops the ball while it is held')}
         x = x + dx
         y = y + dy
         hit = 0
@@ -258,7 +260,7 @@ DO
     VSYNC
 LOOP
 `, 'ball.png': await ball(), 'bounce.wav': bounce(), 'ball.regions': 'WHOLE 0 0 31 31 0 0\n', 'ball_regions.bi': V32PIXELS.code(V32PIXELS.parse('WHOLE 0 0 31 31 0 0\n'), 'ball', 'bas') }) },
-cs: { what: 'C#: a sprite, a sound and music', files: async () => ({ 'main.cs': `#title "Bounce"
+cs: { get what() { return tr('C#: a sprite, a sound and music'); }, files: async () => ({ 'main.cs': `#title "Bounce"
 #texture BallTexture "ball.png"
 #sound   BounceSound "bounce.wav"
 #tone    Tunes       "tunes.tone"
@@ -270,7 +272,7 @@ class Ball
     public int X = 100, Y = 80;
     int dx = 3, dy = 2;
 
-    // moves the ball; true if it has hit an edge of the screen
+    // ${tr('moves the ball; true if it has hit an edge of the screen')}
     public bool Move()
     {
         bool hit = false;
@@ -287,12 +289,12 @@ static class Program
     static void Main()
     {
         var ball = new Ball();
-        BallRegions.Define(BallTexture);    // ball_regions.cs, from the texture editor
+        BallRegions.Define(BallTexture);    // ${tr('ball_regions.cs, from the texture editor')}
         Synth.Play(Tunes.theme);
 
         while (true)
         {
-            // A stops the ball while it is held
+            // ${tr('A stops the ball while it is held')}
             if (!Gamepad.IsHeld(Button.A) && ball.Move())
                 Audio.PlaySound(BounceSound);
 
@@ -305,7 +307,7 @@ static class Program
     }
 }
 `, 'ball.png': await ball(), 'bounce.wav': bounce(), 'tunes.tone': V32TONE.blank(), 'ball.regions': 'WHOLE 0 0 31 31 0 0\n', 'ball_regions.cs': V32PIXELS.code(V32PIXELS.parse('WHOLE 0 0 31 31 0 0\n'), 'ball', 'cs') }) },
-asm: { what: 'Assembly: text and a gamepad', files: async () => ({ 'main.asm': `; Moves a letter of the BIOS font with the gamepad
+asm: { get what() { return tr('Assembly: text and a gamepad'); }, files: async () => ({ 'main.asm': `; ${tr('Moves a letter of the BIOS font with the gamepad')}
 
 %title "Hello, assembly"
 
@@ -313,11 +315,11 @@ asm: { what: 'Assembly: text and a gamepad', files: async () => ({ 'main.asm': `
 
     MOV  R0, 0
     OUT  INP_SelectedGamepad, R0
-    MOV  R1, 316                    ; R1, R2: where the letter is
+    MOV  R1, 316                    ; ${tr('R1, R2: where the letter is')}
     MOV  R2, 170
 
 _main_loop:
-    ; left and right: a port above 0 says how many frames the control has been held
+    ; ${tr('left and right: a port above 0 says how many frames the control has been held')}
     IN   R0, INP_GamepadLeft
     IGT  R0, 0
     IMUL R0, SPEED
@@ -335,12 +337,12 @@ _main_loop:
     IMUL R0, SPEED
     IADD R2, R0
 
-    ; a dark green screen
+    ; ${tr('a dark green screen')}
     MOV  R0, 0xFF203000
     OUT  GPU_ClearColor, R0
     OUT  GPU_Command, GPUCommand_ClearScreen
 
-    ; the letter: a region of texture -1, the BIOS's, with the character's code as its number
+    ; ${tr("the letter: a region of texture -1, the BIOS's, with the character's code as its number")}
     MOV  R0, -1
     OUT  GPU_SelectedTexture, R0
     MOV  R0, '@'
@@ -349,7 +351,7 @@ _main_loop:
     OUT  GPU_DrawingPointY, R2
     OUT  GPU_Command, GPUCommand_DrawRegion
 
-    WAIT                            ; until the next frame
+    WAIT                            ; ${tr('until the next frame')}
     JMP  _main_loop
 ` }) }
 };

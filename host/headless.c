@@ -180,7 +180,7 @@ int main(int argc, char **argv)
     padscript_init();
     max_frames = limit;                                // v32sim's: on until the last screenshot
     uint32_t sum = 0;
-    int ran = V32_RAN, debugging = 0;
+    int ran = V32_RAN, debugging = 0, failed = 0;
     if (script) play();
     while (!haltflag) {
         if (arrive && frames_run >= (uint32_t)arrive) { arrive = 0; if (v32_cart_arrived()) { fprintf(stderr, "v32emu-headless: %s\n", v32_error()); return 1; } }
@@ -191,12 +191,14 @@ int main(int argc, char **argv)
             continue;
         }
         if (ran != V32_RAN) break;
+        v32_regs r; v32_get_regs(&r);
+        if (r.pc == BIOS_ERROR_OFFSET) failed = 1;       // a hardware error: the BIOS's handler is next
         if (script) play();
         write_stats();
         if (frame_us) nanosleep(&(struct timespec){ frame_us / 1000000, frame_us % 1000000 * 1000 }, NULL);
         if (paint) sum += v32_framebuffer()[0];
     }
-    int ended = ran == V32_HALTED, failed = sys_error != ERROR_NONE;
+    int ended = ran == V32_HALTED;
     v32trace_write();
     double t2 = seconds();
     if (time_it) fprintf(stderr, "time: frames=%u seconds=%.3f load=%.3f%s\n", (unsigned)frames_run, t2 - t1, t1 - t0, sum == 1 ? " " : "");
