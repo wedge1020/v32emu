@@ -63,9 +63,9 @@ bool files_bios_at(int i, const char **path)
         { 'p', "StandardBios.v32" },                                  // beside the program
         { 'h', "bios/StandardBios.v32" },                             // the user's
         { 'v', "/Emulator/Bios/StandardBios.v32" },                   // the stock emulator's
-        { 'p', "../Vircon32/Emulator/Bios/StandardBios.v32" },
+        { 'p', "../Vircon32/Emulator/Bios/StandardBios.v32" }, { 'p', "../Emulator/Bios/StandardBios.v32" },          // v32emu in bin/; in Vircon32/v32tools/, where the releases go
         { 'd', "/StubBios.v32" },                                     // what came with v32emu
-        { 'p', "../Vircon32/v32tools/v32emu/StubBios.v32" }, { 'u', "/.local/lib/v32emu/StubBios.v32" } };
+        { 'p', "library/v32emu/StubBios.v32" }, { 'p', "../Vircon32/v32tools/v32emu/StubBios.v32" }, { 'u', "/.local/lib/v32emu/StubBios.v32" } };
     static char p[1300], seen[SDL_arraysize(place)][1300];
     *path = NULL;
     if (i < 0) return false;

@@ -5,11 +5,18 @@
 A Vircon32 emulator for the desktop (Linux, macOS, Windows, OpenBSD) and the web browser, on SDL3.
 The console itself is `v32core`, the library in v32sim's `core/`, so it behaves as v32sim does.
 
-**State: phases 1 to 4 and 6 of the plan.** It plays cartridges natively and in a browser, with v32io's keyboard and mouse,
+**Try it:** [wedge1020.github.io/v32emu](https://wedge1020.github.io/v32emu/), the emulator, and [its IDE](https://wedge1020.github.io/v32emu/ide.html); or [the IDE with a tutorial for each language](https://wedge1020.github.io/v32ref/).
+
+**State: phases 1 to 7 of the plan.** It plays cartridges natively and in a browser, with v32io's keyboard and mouse,
 v32dev's storage and serial devices, and v32sim's debugger. An **IDE** runs in the browser, for C, C++, C#, BASIC, Lua and assembly, with v32opt and editors for textures, tile maps, music and sounds:
-[docs/IDE.md](docs/IDE.md). The program and the pages speak English, Spanish and French. Missing so far: the IDE in the desktop program, a Windows build. See "Tested" for what was run where.
+[docs/IDE.md](docs/IDE.md). The program and the pages speak English, Spanish and French. The IDE can show the tutorials of v32ref beside the program. Missing so far: the IDE in the desktop program. See "Tested" for what was run where.
 
 **[The tutorial](tutorial/README.md)** explains all of it from the ground up: building, hosting it for a class, how the web part and the IDE work inside, and how to add a language to it.
+
+## Get it
+
+[The releases](https://github.com/wedge1020/v32emu/releases) have a zip for each system. Unpack it into the folder of your v32tools (`/usr/local/Vircon32/v32tools`, or `C:\Program Files\Vircon32\v32tools` on Windows), or anywhere else: `v32emu` needs nothing installed, and finds the stock emulator's
+BIOS if that is there. `v32emu-VERSION-web.zip` is a folder for a web server, with the emulator's page, the IDE and the tutorials.
 
 ## Build
 
@@ -25,6 +32,8 @@ make                        # build/native/v32emu, v32emu-headless      (SDL3 th
 make headless               # only the test program: no SDL needed
 sudo make sysinstall        # for everyone: /usr/local/bin and /usr/local/Vircon32/v32tools/v32emu/
 make install                # or for you alone: ~/bin and ~/.local/lib/v32emu/
+make test                   # a short test that needs nothing else
+make dist                   # a zip as the releases have it
 
 tools/sdl3-web.sh SDL_SOURCE PREFIX                  # once: SDL3 for the web, with Emscripten
 make web EMCC=emcc SDL3_WEB=PREFIX                   # build/web/
@@ -37,6 +46,9 @@ web server. **Pages for one cartridge, pages with fewer controls, one emulator f
 ```
 make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt     # with the same options: ide.html, ide.js, v32ide.html (all in one file)
 ```
+
+On **Windows** use MSYS2's UCRT64 shell, with `mingw-w64-ucrt-x86_64-gcc`, `-cmake`, `-ninja`, `-pkgconf` and `make`: `sh tools/sdl3-native.sh SDL_SOURCE PREFIX`, then `make CC=gcc SDL3=PREFIX`. The program has SDL3 inside. The same works on every system, for a program that runs
+where no SDL3 is installed. `tools/fetch.sh` clones v32sim and what the IDE is made of, side by side.
 
 **[docs/BUILD.md](docs/BUILD.md)** lists every component and library, with version, license and which command needs it (SDL3, CodeMirror, FFmpeg, the v32 tools...).
 
@@ -198,6 +210,7 @@ F7 records from that moment. For a recording whose `V32_INPUT=` line can be repl
 
 ## Tests
 
+`make test` alone runs `tests/smoke.sh`: a small cartridge that is here, whose pictures, sound, RAM, memory card and load must be the same on every system. With more at hand:
 `make test ORACLE=DIR [V32SIM_BUILT=DIR] [BASELINE=DIR] [V32IO=DIR TC=DIR] [WEB=1]`. `ORACLE` is made by v32sim's `tools/oracle/build.sh`, `BASELINE`
 by `tests/baseline.sh V32SIM_BINARY DIR` from two games.
 
@@ -220,13 +233,16 @@ by `tests/baseline.sh V32SIM_BINARY DIR` from two games.
 - `make langcheck`: every text has its Spanish and French, and so has every document
 - `tests/audio.js`, `tests/sounds.sh`: every kind of sound file the IDE reads, and `.tone` songs against `v32tone`
 - `tests/pixels_page.py`, `tests/tone_page.py`, `tests/wave_page.py`: the texture, music and sound editors in Chromium
+- `tests/start.sh`: the desktop program starts, with SDL's drivers that need no screen
+- `tests/reader_page.py`, `tests/site_page.py`: the tutorials in the IDE, every page of them, and the vi keys; v32ref's web pages
+- `tests/library.js`: every example of v32ref built by the IDE's builder, and compared with the native tools' cartridges
 - `tests/ide_page.py`: the IDE in Chromium: writing, errors, breakpoints, projects, folders
 - `tests/compare.sh`: two games with scripted input: screenshots, sound, all of RAM, memory card, load per frame
 
 ### Tested (2026-12-24)
 All of the above match exactly on Linux x86-64 (gcc) and in WebAssembly under Node. The version before (same console code, other
 layout) also did on ARM64 (gcc, under qemu). The window's keyboard, mouse and debugger were tried under Xvfb. Pages were run in Chromium at 60 fps. The user has played `v32emu.html` with sound.
-The IDE was run in Chromium and in Firefox 162; users report it working on Windows, and on macOS in Safari and Chrome. The user has built and played the desktop program on macOS, with a Bluetooth controller. Not run yet: Windows and OpenBSD builds of the desktop program, phones.
+The IDE was run in Chromium and in Firefox 162; users report it working on Windows, and on macOS in Safari and Chrome. The user has built and played the desktop program on macOS, with a Bluetooth controller. The Windows program was cross-compiled with MinGW and run under Wine: 25 cartridges gave the same pictures, sound, RAM and memory cards as on Linux, and the window, menu and debugger were tried. Not run yet: on Windows itself, on OpenBSD, on phones.
 
 ## Known limits
 - Messages of the compilers and of the debugger (v32sim's) are in English in every language; so are `CHANGES.md` and the help of `v32page.py`.

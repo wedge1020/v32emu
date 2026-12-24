@@ -12,7 +12,7 @@ En Linux, bajo un servidor X virtual (Xvfb), con teclas y clics de ratón simula
 el panel, el depurador, la tecla del grabador, el dispositivo de teclado y los textos en español se probaron del mismo modo. El resto está
 tomado de `host/*.c`. Los mandos físicos eran simulados. El usuario
 del proyecto ha compilado el programa en macOS y ha jugado con un mando Bluetooth. No se probaron un ratón real, arrastrar y soltar, el
-sonido ni Windows.
+sonido; Windows, solo bajo Wine.
 
 ## Contenido
 
@@ -221,7 +221,7 @@ toman su nombre del nombre de archivo del cartucho, así que dos juegos que se l
 
 ## Tus archivos
 
-Todo lo que v32emu escribe para ti está en una carpeta, `~/.local/v32emu/` (en Windows `%APPDATA%\v32tools\v32emu\`, no probado),
+Todo lo que v32emu escribe para ti está en una carpeta, `~/.local/v32emu/` (en Windows `%APPDATA%\v32tools\v32emu\`),
 o en la carpeta que indique la variable de entorno `V32EMU_HOME`. Se crea cuando hace falta.
 
 | dentro | qué |

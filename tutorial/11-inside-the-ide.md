@@ -27,6 +27,9 @@ All of the builder is in `ide/build.js`, which knows nothing about web pages. Th
   - [The packer and the cartridge layout](#the-packer-and-the-cartridge-layout)
   - [Maps and debug files](#maps-and-debug-files)
   - [media.js on demand](#mediajs-on-demand)
+- [Parts that only the page has](#parts-that-only-the-page-has)
+  - [The tutorial reader](#the-tutorial-reader)
+  - [The vi keys](#the-vi-keys)
 - [The builder in Node](#the-builder-in-node)
 - [How equality with the native tools is tested](#how-equality-with-the-native-tools-is-tested)
 - [Try it](#try-it)
@@ -343,6 +346,16 @@ After a successful assembly, every `obj/*.debug`, `*.vars` and `*.sym` is return
 ### media.js on demand
 
 `media.js` is a script that does one assignment: `window.V32IDE_MEDIA = { js, wasm }`, the loader as text and the module compressed. It is not part of `ide.js`. When `convert()` first needs it, the worker posts `{ media: true }`; the page adds a `<script>` element that loads `media.js` from beside `ide.js` (or finds it already present, as in `v32ide.html`), and posts the two strings back. The worker loads the text with `importScripts` from another Blob URL and compiles the module. If the file is missing, `tools.media` fails, and the builder falls back to the browser.
+
+## Parts that only the page has
+
+### The tutorial reader
+
+`ide/reader.js` is the pane, `ide/markdown.js` turns Markdown into HTML. The pages are rendered in the browser, so that the files the reader shows are the very ones GitHub shows: there is nothing to generate and keep up to date, a course can put its own `.md` files beside a page, and any web server that hands out files will do. Everything in a file is escaped. Of HTML only a few plain tags without attributes come through, such as `<kbd>` and `<details>`, and a link is followed only if it is relative, `http`, `https` or `mailto`, so a page of a library cannot run a script. The reader learns what there is from `library.json`, the index that v32ref's `tools/library.py` writes: the pages by series, the examples with the files each one needs, and the words that F1 looks up. It takes the files from an address or from a `.zip`.
+
+### The vi keys
+
+`ide/vi.mjs` is bundled into `ide/vi.js`, apart from `editor.js`, so that `WITHOUT=vi` can drop it. It cannot bring its own copy of CodeMirror: the library recognizes its own objects by identity, and an extension made with a second copy would not work in the editor. So `editor.mjs` exports, as `parts`, the CodeMirror names that the vi keys import, and `tools/editor.sh` has esbuild replace each import of an `@codemirror/` module in `vi.mjs` by constants taken from `V32EDITOR.parts`. A newer codemirror-vim that imports another name stops the bundling until the name is added to `parts`.
 
 ## The builder in Node
 

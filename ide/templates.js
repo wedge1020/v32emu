@@ -51,7 +51,7 @@ void main( void )
     }
 }
 ` }) },
-sprite: { language: 'c', get what() { return tr('C: a sprite and a sound'); }, files: async () => ({ 'main.c': `#include "video.h"
+sprite: { needs: ['pixels'], language: 'c', get what() { return tr('C: a sprite and a sound'); }, files: async () => ({ 'main.c': `#include "video.h"
 #include "audio.h"
 #include "input.h"
 #include "time.h"
@@ -196,7 +196,7 @@ function main()
     end
 end
 ` }) },
-luasprite: { language: 'lua', get what() { return tr('Lua: a sprite and a sound'); }, files: async () => ({ 'main.lua': `--#title "Bounce"
+luasprite: { needs: ['pixels'], language: 'lua', get what() { return tr('Lua: a sprite and a sound'); }, files: async () => ({ 'main.lua': `--#title "Bounce"
 --#texture ball_texture "ball.png"
 --#sound   bounce_sound "bounce.wav"
 --#include "ball_regions.lua"      -- ${tr('from the texture editor: click ball.png, then Regions')}
@@ -237,7 +237,7 @@ function main()
     end
 end
 `, 'ball.png': await ball(), 'bounce.wav': bounce(), 'ball.regions': 'WHOLE 0 0 31 31 0 0\n', 'ball_regions.lua': V32PIXELS.code(V32PIXELS.parse('WHOLE 0 0 31 31 0 0\n'), 'ball', 'lua') }) },
-cxx: { language: 'cpp', get what() { return tr('C++: a sprite and a sound'); }, files: async () => ({ 'main.cpp': `#include <v32/video.hpp>
+cxx: { needs: ['pixels'], language: 'cpp', get what() { return tr('C++: a sprite and a sound'); }, files: async () => ({ 'main.cpp': `#include <v32/video.hpp>
 #include <v32/audio.hpp>
 #include <v32/input.hpp>
 #include <v32/time.hpp>
@@ -304,7 +304,7 @@ int main()
     }
 }
 `, 'ball.png': await ball(), 'bounce.wav': bounce(), 'ball.regions': 'WHOLE 0 0 31 31 0 0\n', 'ball_regions.hpp': V32PIXELS.code(V32PIXELS.parse('WHOLE 0 0 31 31 0 0\n'), 'ball', 'cpp') }) },
-bas: { get what() { return tr('BASIC: a sprite and a sound'); }, files: async () => ({ 'main.bas': `'$TITLE: 'Bounce'
+bas: { needs: ['pixels'], get what() { return tr('BASIC: a sprite and a sound'); }, files: async () => ({ 'main.bas': `'$TITLE: 'Bounce'
 '$INCLUDE: 'ball_regions.bi'     (${tr('from the texture editor: click ball.png, then Regions')})
 CONST BOUNCE = SOUNDFILE("bounce.wav")
 CONST SIZE = 32
@@ -329,7 +329,7 @@ DO
     VSYNC
 LOOP
 `, 'ball.png': await ball(), 'bounce.wav': bounce(), 'ball.regions': 'WHOLE 0 0 31 31 0 0\n', 'ball_regions.bi': V32PIXELS.code(V32PIXELS.parse('WHOLE 0 0 31 31 0 0\n'), 'ball', 'bas') }) },
-cs: { get what() { return tr('C#: a sprite, a sound and music'); }, files: async () => ({ 'main.cs': `#title "Bounce"
+cs: { needs: ['pixels', 'tone'], get what() { return tr('C#: a sprite, a sound and music'); }, files: async () => ({ 'main.cs': `#title "Bounce"
 #texture BallTexture "ball.png"
 #sound   BounceSound "bounce.wav"
 #tone    Tunes       "tunes.tone"

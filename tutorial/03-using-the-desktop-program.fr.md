@@ -12,7 +12,7 @@ Sous Linux, avec un serveur X virtuel (Xvfb), des frappes et des clics simulés,
 les dossiers et les réglages ont été exécutés par `tests/menu/menu.py` ([chapitre 4](04-headless-and-tests.fr.md)) ; le panneau,
 le débogueur, la touche de l’enregistreur, le périphérique clavier et les textes espagnols ont été essayés de la même façon. Le reste
 est tiré de `host/*.c`. Les contrôleurs étaient simulés. L’utilisateur du projet a compilé le
-programme sous macOS et y a joué avec un contrôleur Bluetooth. Une vraie souris, le glisser-déposer, le son et Windows n’ont pas été essayés.
+programme sous macOS et y a joué avec un contrôleur Bluetooth. Une vraie souris, le glisser-déposer, le son n’ont pas été essayés, et Windows seulement sous Wine.
 
 ## Sommaire
 
@@ -221,8 +221,8 @@ fichier de la cartouche, deux jeux appelés tous deux `game.v32` utilisent donc 
 
 ## Vos fichiers
 
-Tout ce que v32emu écrit pour vous est dans un seul dossier, `~/.local/v32emu/` (sous Windows `%APPDATA%\v32tools\v32emu\`, non
-essayé), ou dans le dossier nommé par la variable d’environnement `V32EMU_HOME`. Il est créé au besoin.
+Tout ce que v32emu écrit pour vous est dans un seul dossier, `~/.local/v32emu/` (sous Windows `%APPDATA%\v32tools\v32emu\`),
+ou dans le dossier nommé par la variable d’environnement `V32EMU_HOME`. Il est créé au besoin.
 
 | dedans | quoi |
 |---|---|

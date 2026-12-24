@@ -174,7 +174,7 @@ async function started() {
   // the BIOS: the page's, else the one this browser was given, else StubBios
   let bios = await first.bios;
   if (!bios) try { bios = Module.FS.readFile(keepAt + '/bios.v32'); } catch (e) {}
-  if (!bios) bios = Uint8Array.from(atob(V32EMU_BIOS), c => c.charCodeAt(0));
+  if (!bios) bios = new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(V32EMU_BIOS), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   haveBios = !!insert('bios.v32', bios);
   ready = true;
   hint(has('open') ? tr('Or drop it anywhere on this page. Arrows, Enter = Start, X = A, Z = B, S = X, A = Y, Q = L, W = R. Controllers work too.') : '');

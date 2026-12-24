@@ -31,6 +31,11 @@ Las órdenes suponen que has compilado los archivos web como en el [capítulo 7]
 - [HTTPS y contextos seguros](#https-y-contextos-seguros)
 - [Content-Security-Policy](#content-security-policy)
 - [Páginas y emulador en hosts distintos](#páginas-y-emulador-en-hosts-distintos)
+- [GitHub Pages](#github-pages)
+  - [El de v32emu](#el-de-v32emu)
+  - [Otro repositorio](#otro-repositorio)
+  - [Una dirección para todos](#una-dirección-para-todos)
+  - [El sitio de v32ref](#el-sitio-de-v32ref)
 - [Qué se guarda dónde](#qué-se-guarda-dónde)
   - [Tarjetas que se sobrescriben unas a otras](#tarjetas-que-se-sobrescriben-unas-a-otras)
   - [Páginas de varias personas en un mismo origen](#páginas-de-varias-personas-en-un-mismo-origen)
@@ -231,7 +236,7 @@ corregido, da al proyecto un nombre nuevo (`lab3b`), o di a los estudiantes que 
 Una página también puede omitir lenguajes, plantillas, botones, editores y opciones, fijar opciones del compilador y bloquear los archivos que se indiquen
 (`data-languages`, `data-templates`, `data-actions`, `data-editors`, `data-options`, `data-defaults`, `data-fixed`,
 `data-readonly`). El [capítulo 21](21-configuring-the-ide.es.md) los trata todos, con páginas completas para una clase. Un
-`ide.js` con menos lenguajes es más pequeño: `make ide LANGS="c asm"` dio 2,6 MB en lugar de 4,2 MB.
+`ide.js` con menos lenguajes es más pequeño: `make ide LANGS="c asm"` dio 2,7 MB en lugar de 4,2 MB.
 
 Los proyectos viven en el navegador de un solo ordenador. Un estudiante que pasa de una máquina del laboratorio a un portátil empieza de nuevo a menos
 que haga **Exportar** del proyecto y lo importe allí con **Importar…**. Dilo en el enunciado. El [capítulo 10](10-the-ide.es.md) explica
@@ -502,11 +507,11 @@ vea los bytes. Medido sobre los archivos de una compilación (los tuyos variará
 
 | Archivo | Tal cual | gzip -6 | brotli -q 5 | brotli -q 11 |
 |---|---:|---:|---:|---:|
-| `embed.js` | 3,570,337 | 1,174,595 | 1,103,276 | 1,011,638 |
-| `ide.js` | 4,211,585 | 2,464,214 | 2,168,424 | 2,121,972 |
+| `embed.js` | 2,750,211 | 1,152,119 | 1,083,605 | 1,002,686 |
+| `ide.js` | 4,238,580 | 2,400,657 | 2,221,888 | 2,165,221 |
 | `media.js` | 1,412,950 | 1,034,223 | 1,027,878 | 1,021,478 |
 
-`embed.js` se reduce a menos de un tercio. Los otros dos contienen datos que ya se comprimieron al compilar y ganan menos.
+Los tres contienen datos que ya se comprimieron al compilar, y se reducen a entre dos quintos y tres cuartos.
 Los cartuchos son los que más ganan: dos de 7 MB y 15 MB se quedaron en 0.74 MB y 0.53 MB con `gzip -6`, porque las texturas con zonas
 planas se comprimen muy bien.
 
@@ -599,6 +604,70 @@ location /carts/ {
 ```
 
 Con una CSP, el otro host debe figurar en ella: en `script-src` para los scripts, en `connect-src` para los archivos.
+
+## GitHub Pages
+
+GitHub sirve los archivos de un repositorio como sitio web, por HTTPS, en `https://OWNER.github.io/REPOSITORY/`. Es todo lo que necesitan el emulador y el IDE.
+
+### El de v32emu
+
+[`.github/workflows/pages.yml`](../.github/workflows/pages.yml) compila `embed.js`, `ide.js` y sus páginas y los publica. En Settings, Pages, del repositorio, elige **Source: GitHub Actions**, una vez. El flujo de trabajo se ejecuta con cada push a `main`, y a mano (**Run workflow**), donde `tools_branch` dice desde qué rama de los demás proyectos compilar. El emulador queda entonces en `https://OWNER.github.io/v32emu/`, y el IDE en `.../v32emu/ide.html`.
+
+### Otro repositorio
+
+Todas las Pages de un mismo propietario comparten una dirección, `https://OWNER.github.io`. Un repositorio con programas para el IDE no necesita, por tanto, ni compilación ni copia del IDE, solo una pequeña página que cargue `/v32emu/ide.js`. Con esto como `site/index.html`, y `main.c` a su lado:
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 3</title>
+<body style="margin:0">
+<div data-v32ide data-languages="c" data-project="lab3" data-files="main.c" data-library="/v32ref/library/"></div>
+<script src="/v32emu/ide.js"></script>
+```
+
+`data-library` es para los tutoriales, y puede omitirse. Este flujo de trabajo, como `.github/workflows/pages.yml`, publica la carpeta (Settings, Pages, como arriba):
+
+```yaml
+name: Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+```
+
+Quien no haya publicado un v32emu propio escribe la dirección completa de otro, `https://NAME.github.io/v32emu/ide.js`; entonces se ejecuta lo que ese propietario publique.
+
+### Una dirección para todos
+
+Como la dirección es compartida, también lo es el origen ([más abajo](#qué-se-guarda-dónde)). Cada carpeta de páginas tiene su propia lista de proyectos y sus propias tarjetas de memoria, así que dos repositorios no mezclan los suyos. `data-storage="NAME"` da una sola lista a páginas de carpetas distintas. Renombrar un repositorio o una carpeta oculta lo que los visitantes guardaron con el nombre antiguo. Y cualquier página de ese propietario puede leer y cambiar lo que las otras guardaron ([páginas de varias personas](#páginas-de-varias-personas-en-un-mismo-origen)).
+
+### El sitio de v32ref
+
+[v32ref](https://github.com/wedge1020/v32ref) hace esto para sus tutoriales. Su `tools/site.py` escribe una primera página y, para cada serie, una página cuyo `<div>` nombra los lenguajes, `data-library="../library/"`, el capítulo que leer (`data-read`) y el programa con el que empezar (`data-open`), y carga `../../v32emu/ide.js`. Su flujo de trabajo ejecuta `make site SITE=site` y publica esa carpeta.
 
 ## Qué se guarda dónde
 

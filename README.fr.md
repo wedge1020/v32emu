@@ -5,11 +5,18 @@
 Un émulateur Vircon32 pour l’ordinateur de bureau (Linux, macOS, Windows, OpenBSD) et le navigateur web, sur SDL3.
 La console elle-même est `v32core`, la bibliothèque qui se trouve dans le `core/` de v32sim ; elle se comporte donc comme v32sim.
 
-**État : les phases 1 à 4 et 6 du plan.** Il joue des cartouches en natif et dans un navigateur, avec le clavier et la souris de v32io,
+**Essayez-le :** [wedge1020.github.io/v32emu](https://wedge1020.github.io/v32emu/), l’émulateur, et [son IDE](https://wedge1020.github.io/v32emu/ide.html) ; ou [l’IDE avec un tutoriel pour chaque langage](https://wedge1020.github.io/v32ref/).
+
+**État : les phases 1 à 7 du plan.** Il joue des cartouches en natif et dans un navigateur, avec le clavier et la souris de v32io,
 les périphériques de stockage et série de v32dev, et le débogueur de v32sim. Un **IDE** s’exécute dans le navigateur, pour le C, le C++, le C#, le BASIC, le Lua et l’assembleur, avec v32opt et des éditeurs de textures, de cartes de tuiles, de musique et de sons :
-[docs/IDE.fr.md](docs/IDE.fr.md). Le programme et les pages parlent anglais, espagnol et français. Manquent encore : l’IDE dans le programme de bureau, une compilation pour Windows. Voyez « Ce qui a été testé » pour savoir ce qui a été exécuté et où.
+[docs/IDE.fr.md](docs/IDE.fr.md). Le programme et les pages parlent anglais, espagnol et français. L’IDE peut afficher les tutoriels de v32ref à côté du programme. Manque encore : l’IDE dans le programme de bureau. Voyez « Ce qui a été testé » pour savoir ce qui a été exécuté et où.
 
 **[Le tutoriel](tutorial/README.fr.md)** explique tout depuis le début : la compilation, l’hébergement pour une classe, le fonctionnement interne de la partie web et de l’IDE, et la façon d’y ajouter un langage.
+
+## L’obtenir
+
+[Les publications](https://github.com/wedge1020/v32emu/releases) ont un zip pour chaque système. Décompressez-le dans le dossier de vos v32tools (`/usr/local/Vircon32/v32tools`, ou `C:\Program Files\Vircon32\v32tools` sous Windows), ou n’importe où ailleurs : `v32emu` ne demande rien à installer, et trouve le
+BIOS de l’émulateur d’origine s’il est là. `v32emu-VERSION-web.zip` est un dossier pour un serveur web, avec la page de l’émulateur, l’IDE et les tutoriels.
 
 ## Compilation
 
@@ -25,6 +32,8 @@ make                        # build/native/v32emu, v32emu-headless      (SDL3 pa
 make headless               # seulement le programme de test : pas besoin de SDL
 sudo make sysinstall        # pour tout le monde : /usr/local/bin et /usr/local/Vircon32/v32tools/v32emu/
 make install                # ou pour vous seulement : ~/bin et ~/.local/lib/v32emu/
+make test                   # un test court qui n’a besoin de rien d’autre
+make dist                   # un zip comme ceux des publications
 
 tools/sdl3-web.sh SDL_SOURCE PREFIX                  # une fois : SDL3 pour le web, avec Emscripten
 make web EMCC=emcc SDL3_WEB=PREFIX                   # build/web/
@@ -37,6 +46,9 @@ serveur web. **Des pages pour une seule cartouche, des pages avec moins de comma
 ```
 make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt     # avec les mêmes options : ide.html, ide.js, v32ide.html (tout dans un fichier)
 ```
+
+Sous **Windows**, utilisez le terminal UCRT64 de MSYS2, avec `mingw-w64-ucrt-x86_64-gcc`, `-cmake`, `-ninja`, `-pkgconf` et `make` : `sh tools/sdl3-native.sh SDL_SOURCE PREFIX`, puis `make CC=gcc SDL3=PREFIX`. Le programme contient SDL3. La même chose vaut sur tous les systèmes, pour un programme qui s’exécute
+là où aucune SDL3 n’est installée. `tools/fetch.sh` clone v32sim et ce dont l’IDE est fait, côte à côte.
 
 **[docs/BUILD.fr.md](docs/BUILD.fr.md)** énumère tous les composants et bibliothèques, avec leur version, leur licence et la commande qui en a besoin (SDL3, CodeMirror, FFmpeg, les outils v32...).
 
@@ -198,6 +210,7 @@ F7 enregistre à partir de ce moment. Pour un enregistrement dont la ligne `V32_
 
 ## Tests
 
+`make test` seul lance `tests/smoke.sh` : une petite cartouche qui est ici, dont les images, le son, la RAM, la carte mémoire et la charge doivent être les mêmes sur tous les systèmes. Avec davantage sous la main :
 `make test ORACLE=DIR [V32SIM_BUILT=DIR] [BASELINE=DIR] [V32IO=DIR TC=DIR] [WEB=1]`. `ORACLE` est produit par le `tools/oracle/build.sh` de v32sim, `BASELINE`
 par `tests/baseline.sh V32SIM_BINARY DIR` à partir de deux jeux.
 
@@ -220,13 +233,16 @@ par `tests/baseline.sh V32SIM_BINARY DIR` à partir de deux jeux.
 - `make langcheck` : chaque texte a sa version espagnole et française, et chaque document aussi
 - `tests/audio.js`, `tests/sounds.sh` : chaque type de fichier son que l’IDE lit, et les morceaux `.tone` comparés à `v32tone`
 - `tests/pixels_page.py`, `tests/tone_page.py`, `tests/wave_page.py` : les éditeurs de textures, de musique et de sons dans Chromium
+- `tests/start.sh` : le programme de bureau démarre, avec les pilotes de SDL qui n’ont pas besoin d’écran
+- `tests/reader_page.py`, `tests/site_page.py` : les tutoriels dans l’IDE, chacune de leurs pages, et les touches de vi ; les pages web de v32ref
+- `tests/library.js` : chaque exemple de v32ref compilé par le compilateur de l’IDE, et comparé aux cartouches des outils natifs
 - `tests/ide_page.py` : l’IDE dans Chromium : écriture, erreurs, points d’arrêt, projets, dossiers
 - `tests/compare.sh` : deux jeux avec des entrées scriptées : captures d’écran, son, toute la RAM, carte mémoire, charge par trame
 
 ### Ce qui a été testé (2026-12-24)
 Tout ce qui précède concorde exactement sous Linux x86-64 (gcc) et en WebAssembly sous Node. La version précédente (même code de console, autre
 disposition) concordait aussi sur ARM64 (gcc, sous qemu). Le clavier, la souris et le débogueur de la fenêtre ont été essayés sous Xvfb. Les pages ont été exécutées dans Chromium à 60 images/s. L’utilisateur a joué à `v32emu.html` avec le son.
-L’IDE a été exécuté dans Chromium et dans Firefox 162 ; des utilisateurs signalent qu’il fonctionne sous Windows, et sous macOS dans Safari et Chrome. L’utilisateur a compilé le programme de bureau sous macOS et y a joué avec un contrôleur Bluetooth. Pas encore exécutés : les compilations du programme de bureau pour Windows et OpenBSD, les téléphones.
+L’IDE a été exécuté dans Chromium et dans Firefox 162 ; des utilisateurs signalent qu’il fonctionne sous Windows, et sous macOS dans Safari et Chrome. L’utilisateur a compilé le programme de bureau sous macOS et y a joué avec un contrôleur Bluetooth. Le programme pour Windows a été compilé de façon croisée avec MinGW et exécuté sous Wine : 25 cartouches ont donné les mêmes images, le même son, la même RAM et les mêmes cartes mémoire que sous Linux, et la fenêtre, le menu et le débogueur ont été essayés. Pas encore exécuté : sous Windows lui-même, sous OpenBSD, sur des téléphones.
 
 ## Limites connues
 - Les messages des compilateurs et du débogueur (celui de v32sim) sont en anglais dans toutes les langues ; de même que `CHANGES.md` et l’aide de `v32page.py`.

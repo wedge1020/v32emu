@@ -1,8 +1,8 @@
 diff --git a/Makefile b/Makefile
-index 86cb11a..5e662db 100644
+index 8176f64..90992b5 100644
 --- a/Makefile
 +++ b/Makefile
-@@ -84,13 +84,14 @@ V32LUA ?= ../v32lua
+@@ -114,6 +114,7 @@ V32LUA ?= ../v32lua
  V32CS  ?= ../v32cs
  V32CXX ?= ../v32cxx
  V32BASIC ?= ../V32BASIC
@@ -10,15 +10,16 @@ index 86cb11a..5e662db 100644
  V32OPT ?= ../v32opt
  # MEDIAtoVIRCON, for the rarer kinds of sounds and pictures: build/web/media.js, about 1.4 MB, which a page loads only when a project needs it.
  # Optional. FFMPEG_WEB: what tools/ffmpeg-web.sh made
- MEDIACONV  ?= ../MEDIAtoVIRCON
- FFMPEG_WEB ?=
- ide: $(W)/ide.js
+@@ -129,7 +130,7 @@ $(IDEOUT):
+ $(IDEOUT)/embed.js: $(W)/embed.js | $(IDEOUT)
+ 	cp $< $@
+ endif
 -IDETOOLS = v32as $(if $(filter c cpp cs bas,$(LANGS)),v32cc) $(if $(filter cpp,$(LANGS)),v32cxx) $(if $(filter cs,$(LANGS)),v32cs) $(if $(filter bas,$(LANGS)),v32basic) $(if $(filter lua,$(LANGS)),v32lua) \
 +IDETOOLS = v32as $(if $(filter c cpp cs bas,$(LANGS)),v32cc) $(if $(filter cpp,$(LANGS)),v32cxx) $(if $(filter cs,$(LANGS)),v32cs) $(if $(filter bas,$(LANGS)),v32basic) $(if $(filter lua,$(LANGS)),v32lua) $(if $(filter c,$(LANGS)),v32pic) \
             $(if $(V32OPT),$(if $(filter-out asm,$(LANGS)),v32opt))
- $(W)/ide.js: $(IDETOOLS:%=$(I)/%.js) $(I)/v32sound.js $(I)/langs $(if $(FFMPEG_WEB),$(I)/v32media.js) $(I)/sdk.made $(W)/embed.js tools/ide.py $(wildcard ide/*) tools/lang.py lang/lang.js $(wildcard lang/ide.*)
- 	python3 -I tools/ide.py $(I) $(W) $(LANGS) $(if $(filter v32opt,$(IDETOOLS)),opt) $(if $(FFMPEG_WEB),media)
-@@ -123,6 +124,8 @@ $(I)/v32basic.js: $(wildcard $(V32BASIC)/src/*.c $(V32BASIC)/inc/*.h) ide/handov
+ $(IDEOUT)/ide.js: $(IDETOOLS:%=$(I)/%.js) $(I)/v32sound.js $(I)/langs $(if $(FFMPEG_WEB),$(I)/v32media.js) $(I)/sdk.made $(IDEOUT)/embed.js tools/ide.py $(wildcard ide/*) tools/lang.py lang/lang.js $(wildcard lang/ide.*)
+ 	python3 -I tools/ide.py $(I) $(IDEOUT) $(LANGS) $(if $(filter v32opt,$(IDETOOLS)),opt) $(if $(FFMPEG_WEB),media) $(if $(LIBRARY),library=$(LIBRARY)) $(if $(WITHOUT),without $(WITHOUT))
+@@ -162,6 +163,8 @@ $(I)/v32basic.js: $(wildcard $(V32BASIC)/src/*.c $(V32BASIC)/inc/*.h) ide/handov
  $(I)/v32opt.js: $(wildcard $(V32OPT)/src/*.c $(V32OPT)/src/peephole/*.c $(V32OPT)/inc/*.h) ide/handover.c | $(I)
  	@test -f $(V32OPT)/src/peephole/movs.c || { echo "make ide: no v32opt at V32OPT=$(V32OPT) (V32OPT= builds the IDE without it)"; exit 2; }
  	$(EMCC) -std=gnu11 -I$(V32OPT)/inc -I$(V32OPT)/src -Dexecvp=ide_execvp $(TOOLF) -sEXPORT_NAME=V32OPT -o $@ $(V32OPT)/src/*.c $(V32OPT)/src/peephole/*.c ide/handover.c -lm
@@ -28,10 +29,10 @@ index 86cb11a..5e662db 100644
  	$(EMCC) -std=gnu11 -I$(MEDIACONV)/inc -I$(FFMPEG_WEB)/include $(TOOLF) -sEXPORT_NAME=V32MEDIA -o $@ $(MEDIACONV)/src/*.c -L$(FFMPEG_WEB)/lib -lavformat -lavcodec -lswscale -lswresample -lavutil -lm
  # sound: decoders, and V32SYNTH from v32lua
 diff --git a/ide/build.js b/ide/build.js
-index f60678a..5492a9a 100644
+index 972b6f4..3acf109 100644
 --- a/ide/build.js
 +++ b/ide/build.js
-@@ -286,8 +286,9 @@ function sources(files, name) {
+@@ -286,8 +286,9 @@ function sources(files, name, program) {              // program: the file that
    // the language: C# before C++ before BASIC before C before Lua before assembly. But C, if a .c file is called like the program and no .cpp file is
    const cs = kind('cs'), plusplus = [...kind('cpp'), ...kind('cc'), ...kind('cxx')], first = l => Math.min(...l.map(main), 3);
    const cxx = cs.length || first(kind('c')) < first(plusplus) ? [] : plusplus, bas = cs.length || cxx.length ? [] : kind('bas'), c = cs.length || cxx.length || bas.length ? [] : kind('c');
@@ -47,8 +48,8 @@ index f60678a..5492a9a 100644
    const result = { ok: false, log, messages, debug: {} };
    const words = s => (s || '').match(/"[^"]*"|\S+/g)?.map(w => w.replace(/^"(.*)"$/, '$1')) || [];
    try {
--    const { all, kind, own, main, plusplus, cs, cxx, bas, c, lua, language } = sources(files, name);
-+    const { all, kind, own, main, plusplus, cs, cxx, bas, c, pic, lua, language } = sources(files, name);
+-    const { all, kind, own, main, plusplus, cs, cxx, bas, c, lua, language } = sources(files, name, options.main);
++    const { all, kind, own, main, plusplus, cs, cxx, bas, c, pic, lua, language } = sources(files, name, options.main);
      if (language && !offered(tools).includes(language)) throw new Wrong(tr('this IDE was made without {0}', title(language)));
      if (language && only && !only.includes(language)) throw new Wrong(tr('this is a program in {0}, and this page builds only {1}', title(language), only.map(title).join(', ')));
      if (plusplus.length && c.length) log.push(tr('(a .c file is the program here, so this is a C project: {0} not built)', plusplus.join(', ')));
@@ -74,10 +75,10 @@ index f60678a..5492a9a 100644
        if (kind('asm').length) log.push(tr('(C project: the .asm files are not built by themselves)'));
        if (options.stock && chosen.stock === undefined) log.push(tr('(the build file here calls the stock compiler, so this is compiled in its dialect: see Options)'));
 diff --git a/ide/editor.mjs b/ide/editor.mjs
-index 7aae615..bfaec44 100644
+index e86992d..42fbf18 100644
 --- a/ide/editor.mjs
 +++ b/ide/editor.mjs
-@@ -63,6 +63,21 @@ const basicCode = StreamLanguage.define({
+@@ -64,6 +64,21 @@ const basicCode = StreamLanguage.define({
    languageData: { commentTokens: { line: "'" }, indentOnInput: /^\s*(end (if|sub|function|select|type)|else|elseif|next|wend|loop|case)$/i }
  });
  
@@ -99,9 +100,9 @@ index 7aae615..bfaec44 100644
  const csCode = StreamLanguage.define({ ...csharp, languageData: { ...csharp.languageData, commentTokens: { line: '//', block: { open: '/*', close: '*/' } } } });
  const luaCode = StreamLanguage.define({ ...lua, languageData: { ...lua.languageData, commentTokens: { line: '--', block: { open: '--[[', close: ']]' } } } });
  
-@@ -116,14 +131,14 @@ export function make(parent, on) {
-   let current = null, quiet = false;
-   const source = ctx => { const w = ctx.matchBefore(/\.(bas|bi)$/i.test(current) ? /'?[\w$]+/ : /\.(lua|p8|cs)$/i.test(current) ? /[\w$]+(\.\w*)*/ : /[\w$]+/); return w && (ctx.explicit || w.text.length > 1) ? { from: w.from, options: on.words(current), validFor: /^[\w$.]*$/ } : null; };
+@@ -121,14 +136,14 @@ export function make(parent, on) {
+   const keysOf = () => vi ? [Prec.highest(own(k => !vi.taken.test(k))), Prec.high(vi.extension())] : Prec.highest(own(() => true));
+   const own = which => keymap.of(Object.entries(on.keys).filter(([k]) => which(k)).map(([key, run]) => ({ key, run: () => { run(); return true; }, preventDefault: true })));
    const extensions = file => {
 -    const c = /\.(c|h|cpp|cc|cxx|hpp|hh|hxx)$/i.test(file), basic = /\.(bas|bi)$/i.test(file), asm = /\.(asm|inc)$/i.test(file), script = /\.(lua|p8)$/i.test(file), cs = /\.cs$/i.test(file);
 +    const c = /\.(c|h|cpp|cc|cxx|hpp|hh|hxx)$/i.test(file), basic = /\.(bas|bi)$/i.test(file), asm = /\.(asm|inc)$/i.test(file), script = /\.(lua|p8)$/i.test(file), cs = /\.cs$/i.test(file), pic = /\.pic$/i.test(file);
@@ -115,16 +116,16 @@ index 7aae615..bfaec44 100644
 -      c ? cpp() : asm ? assembly : script ? luaCode : cs ? csCode : basic ? basicCode : [],
 +      autocompletion({ override: c || asm || script || cs || basic || pic ? [source, completeAnyWord] : [completeAnyWord] }), highlightActiveLine(), highlightSelectionMatches(), syntaxHighlighting(colors), look, indentUnit.of('    '), EditorState.tabSize.of(4),
 +      c ? cpp() : asm ? assembly : script ? luaCode : cs ? csCode : basic ? basicCode : pic ? picCode : [],
-       Prec.highest(keymap.of(Object.entries(on.keys).map(([key, run]) => ({ key, run: () => { run(); return true; }, preventDefault: true })))),
+       modal.of(keysOf()),
        keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, ...lintKeymap, indentWithTab]),
        readOnly.of([]),
 diff --git a/ide/ide.js b/ide/ide.js
-index 913df17..82c446f 100644
+index 4f49b38..c343d13 100644
 --- a/ide/ide.js
 +++ b/ide/ide.js
-@@ -22,12 +22,12 @@ const ACTIONS = ['projects', 'new', 'import', 'folder', 'export', 'options', 'ge
- const OPTIONS = ['name', 'delete', 'stock', 'hosted', 'v32c', 'optimize', 'cc', 'cxx', 'bas', 'lua', 'cs', 'as', 'opt'], shown = some(set.options, OPTIONS), FIXED = settings('fixed'), DEFAULTS = settings('defaults');
- const EDITORS = some(set.editors, ['pixels', 'tiles', 'tone', 'wave']);
+@@ -23,12 +23,12 @@ const OPTIONS = ['name', 'delete', 'stock', 'hosted', 'v32c', 'optimize', 'cc',
+ const PART = k => V32IDE_PARTS.includes(k);              // what `make ide` was asked to put in
+ const EDITORS = some(set.editors, ['pixels', 'tiles', 'tone', 'wave']).filter(PART);
  const LOCKED = (set.readonly || '').split(',').map(s => s.trim()).filter(Boolean).map(p => new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i')), locked = f => LOCKED.some(r => r.test(f));
 -const kindOf = f => ({ c: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', cs: 'cs', bas: 'bas', bi: 'bas', lua: 'lua', p8: 'lua', tic: 'lua', asm: 'asm' })[extension(f)];
 +const kindOf = f => ({ c: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', cs: 'cs', bas: 'bas', bi: 'bas', pic: 'c', lua: 'lua', p8: 'lua', tic: 'lua', asm: 'asm' })[extension(f)];
@@ -137,7 +138,7 @@ index 913df17..82c446f 100644
  const isText = f => textual.test(extension(f)) || /^(makefile|readme|license)$/i.test(nameOf(f)) || !opaque.test(extension(f)) && !!files[f] && looksText(files[f]);
  const looksText = d => {                               // a file of the project's own kind, level.lev perhaps: is it something to read?
    const some = d.subarray(0, 4000); if (some.some(b => b < 32 && b !== 9 && b !== 10 && b !== 13 || b === 127)) return false;
-@@ -236,7 +236,7 @@ async function openProject(n) {
+@@ -243,7 +243,7 @@ async function openProject(n) {
    try { localStorage.setItem('v32ide:' + drawer, n); } catch (e) {}
    await listProjects(); listFiles(); showFile(files[about.file] ? about.file : first());
  }
@@ -146,7 +147,7 @@ index 913df17..82c446f 100644
  async function listProjects() {
    const l = await kept.projects(); $('projects').innerHTML = l.map(n => `<option>${esc(n)}</option>`).join(''); $('projects').value = name;
  }
-@@ -430,7 +430,7 @@ async function unzip(b) {
+@@ -492,7 +492,7 @@ async function unzip(b) {
  
  // ---- building ----
  let worker, number = 0, last = null, busy = false; const answers = {};
@@ -155,15 +156,16 @@ index 913df17..82c446f 100644
  let media = null;
  const loadMedia = () => window.V32IDE_MEDIA ? Promise.resolve(window.V32IDE_MEDIA) : new Promise((ok, no) => {
    const s = document.createElement('script'); s.src = new URL('media.js', here.src || location.href).href;
-@@ -548,11 +548,11 @@ function startEmulator() {
+@@ -610,12 +610,12 @@ function startEmulator() {
    const names = shown => { const mine = new Set(), lua = /\.(lua|p8)$/i.test(shown), basic = /\.(bas|bi)$/i.test(shown); for (const f in files) if (basic) { if (/\.(bas|bi)$/i.test(f)) for (const m of text(files[f]).matchAll(/^[ \t]*(?:SUB|FUNCTION|CONST|TYPE|DIM(?:[ \t]+SHARED)?)[ \t]+(\w+[$%&!#]?)/gmi)) mine.add(m[1]); } else if (lua && /\.(lua|p8)$/i.test(f)) for (const m of text(files[f]).matchAll(/\bfunction\s+([\w.:]+)|^[ \t]*(?:local\s+)?(\w+)\s*=[^=]|^--#(?:texture|sound|tilemap|tone)\s+(\w+)/gm)) mine.add(m[1] || m[2] || m[3]); else if (!lua && /\.(c|h|cs|cpp|cc|cxx|hpp|hh|hxx|asm|inc)$/i.test(f)) for (const m of text(files[f]).matchAll(/^[ \t]*(?:#\s*define\s+(\w+)|(?:[\w*]+\s+)+\*?(\w+)\s*\(|(\w+):)/gm)) mine.add(m[1] || m[2] || m[3]); return [...mine].map(label => ({ label, type: 'variable' })); };
    editor = V32EDITOR.make($('editor'), {
      changed, breaksChanged(lines) { if (lines.length) breaks()[file] = lines; else delete breaks()[file]; remember(); if (emulator() && last && last.ok) sync(false); },
 -    words: words = f => [...(/\.(asm|inc)$/i.test(f) ? known : /\.(lua|p8)$/i.test(f) ? luaWords : /\.cs$/i.test(f) ? csWords : /\.(bas|bi)$/i.test(f) ? basWords : /\.(cpp|cc|cxx|hpp|hh|hxx)$/i.test(f) ? [...headers, ...cxxWords] : headers), ...names(f)],
 +    words: words = f => [...(/\.(asm|inc)$/i.test(f) ? known : /\.(lua|p8)$/i.test(f) ? luaWords : /\.cs$/i.test(f) ? csWords : /\.(bas|bi)$/i.test(f) ? basWords : /\.pic$/i.test(f) ? picWords : /\.(cpp|cc|cxx|hpp|hh|hxx)$/i.test(f) ? [...headers, ...cxxWords] : headers), ...names(f)],
-     keys: { 'Mod-Enter': run, 'Mod-b': build, 'Mod-s': () => { save(); }, F9: debugKey('b'), F10: debugKey('x'), 'Shift-F10': debugKey('z'), 'Ctrl-F10': debugKey('g') }
+     keys: { 'Mod-Enter': run, 'Mod-b': build, 'Mod-s': () => { save(); }, F1: () => { look(); }, F9: debugKey('b'), F10: debugKey('x'), 'Shift-F10': debugKey('z'), 'Ctrl-F10': debugKey('g') }
    });
-   addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.defaultPrevented && (e.key === 'Enter' || e.key === 'b') && !e.target.closest('.machine, dialog')) { e.preventDefault(); e.key === 'b' ? build() : run(); } });
+   addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.defaultPrevented && (e.key === 'Enter' || e.key === 'b' && !(viNow && !e.metaKey && e.target.closest('.editor'))) && !e.target.closest('.machine, dialog')) { e.preventDefault(); e.key === 'b' ? build() : run(); } });
+   if (viWanted()) vi(true);
 -  startWorker(); request({ headers: true }).then(h => { if (h.c) { headers = h.c; luaWords = h.lua; csWords = h.cs; cxxWords = h.cxx; basWords = h.bas; } });
 +  startWorker(); request({ headers: true }).then(h => { if (h.c) { headers = h.c; luaWords = h.lua; csWords = h.cs; cxxWords = h.cxx; basWords = h.bas; picWords = h.pic; } });
    try { db = await open(); } catch (e) { return tell(tr('Nothing can be kept here'), tr('This browser does not let the page store files ({0}). A private window may be the reason.', e && e.message)); }
@@ -181,7 +183,7 @@ index 90b6816..1358610 100644
 +  return { cc: tool('v32cc'), as: tool('v32as'), lua: tool('v32lua'), cs: tool('v32cs'), cxx: tool('v32cxx'), bas: tool('v32basic'), pic: tool('v32pic'), opt: tool('v32opt'), sdk, media: fs.existsSync(path.join(dir, 'v32media.js')) ? async () => tool('v32media') : null, audio: () => require('./audio.js').make(tool('v32sound')) };
  };
 diff --git a/ide/templates.js b/ide/templates.js
-index bbd4bfa..8aa0b0f 100644
+index 57d7c02..8e65d5d 100644
 --- a/ide/templates.js
 +++ b/ide/templates.js
 @@ -376,6 +376,24 @@ static class Program
@@ -223,38 +225,38 @@ index 1dfd4ad..292f978 100644
      const r = await V32BUILD.build(m.build, tools, decodeAudio);
      postMessage({ id: m.id, result: r }, r.rom ? [r.rom.buffer] : []);
 diff --git a/lang/ide.es.json b/lang/ide.es.json
-index 8e68f13..51c4741 100644
+index 5fc1e45..b633c93 100644
 --- a/lang/ide.es.json
 +++ b/lang/ide.es.json
-@@ -542,5 +542,8 @@
-  "Size of the list": "Tamaño de la lista",
-  "Width of the files": "Ancho de los archivos",
-  "Width of the emulator": "Ancho del emulador",
-- "Height of the output": "Alto de la salida"
-+ "Height of the output": "Alto de la salida",
+@@ -579,5 +579,8 @@
+  "Look for it on GitHub": "Buscarlo en GitHub",
+  "there is no library.json in it": "no contiene ningún library.json",
+  "The browser does not let this page copy.": "El navegador no deja copiar a esta página.",
+- "Loading…": "Cargando…"
++ "Loading…": "Cargando…",
 + "several .pic files: call the one to build main.pic": "varios archivos .pic: llama main.pic al que hay que compilar",
 + "v32pic: a moving picture": "v32pic: una imagen en movimiento",
 + "the sun rises, and sets": "el sol sale y se pone"
  }
 diff --git a/lang/ide.fr.json b/lang/ide.fr.json
-index 649a631..ecf065f 100644
+index e1f4946..41f1905 100644
 --- a/lang/ide.fr.json
 +++ b/lang/ide.fr.json
-@@ -542,5 +542,8 @@
-  "Size of the list": "Taille de la liste",
-  "Width of the files": "Largeur des fichiers",
-  "Width of the emulator": "Largeur de l’émulateur",
-- "Height of the output": "Hauteur de la sortie"
-+ "Height of the output": "Hauteur de la sortie",
+@@ -579,5 +579,8 @@
+  "Look for it on GitHub": "Le chercher sur GitHub",
+  "there is no library.json in it": "il ne contient pas de library.json",
+  "The browser does not let this page copy.": "Le navigateur ne laisse pas cette page copier.",
+- "Loading…": "Chargement…"
++ "Loading…": "Chargement…",
 + "several .pic files: call the one to build main.pic": "plusieurs fichiers .pic : appelez main.pic celui qu’il faut construire",
 + "v32pic: a moving picture": "v32pic : une image animée",
 + "the sun rises, and sets": "le soleil se lève, et se couche"
  }
 diff --git a/tools/ide.py b/tools/ide.py
-index 9aedae4..864741c 100644
+index f82e8b8..d5a21a5 100644
 --- a/tools/ide.py
 +++ b/tools/ide.py
-@@ -10,7 +10,7 @@ for l in langs:
+@@ -18,7 +18,7 @@ for l in langs:
      if l not in ('c', 'cpp', 'cs', 'bas', 'lua', 'asm', 'opt'): sys.exit('make ide: LANGS=%s: the languages are c cpp cs bas lua asm' % l)
  # tool -> its files' name, the function that Emscripten made, the languages that need it, and its part of sdk/
  all_tools = {'cc': ('v32cc', 'V32CC', 'c cpp cs bas', ('include', 'lib')), 'as': ('v32as', 'V32AS', 'c cpp cs bas lua asm', ('aslib',)), 'lua': ('v32lua', 'V32LUA', 'lua', ('lua',)),

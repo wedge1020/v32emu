@@ -373,13 +373,15 @@ length of the run and the frames photographed.
 
 ### make test
 
+`make test` alone runs `tests/smoke.sh`, which needs nothing but v32sim: a cartridge that is in the repository plays for 400 frames, and its pictures, sound, RAM, memory card and load are compared with `tests/smoke/smoke.sums` ([chapter 19](19-maintenance.md#without-anything-else)). With `ORACLE=` it runs everything:
+
 ```sh
 make test ORACLE=../v32sim/tools/oracle/bin BASELINE=$HOME/v32base V32IO=../v32io TC=$HOME/tc
 ```
 
 | variable | what it must be | without it |
 |---|---|---|
-| `ORACLE` | the oracle directory | `make test` stops with its usage line |
+| `ORACLE` | the oracle directory | only the short test runs |
 | `V32SIM` | the v32sim tree, **built** (`bin/v32sim` present) | |
 | `V32SIM_BUILT` | a built v32sim for the CPU, GPU and trace tests; defaults to `V32SIM` | |
 | `BASELINE` | what `baseline.sh` made | the comparison runs and the debugger test are skipped |
@@ -438,6 +440,9 @@ These are not part of `make test`. The `.js` files run under Node against `build
 | `ide_cs.js TOOLS V32CS V32CC V32AS` | the same for C# |
 | `ide_cxx.js TOOLS V32CXX V32BASIC V32CC V32AS` | the same for C++ and BASIC |
 | `ide_paths.js TOOLS` | which picture or sound a build file converts to which `.vtex` or `.vsnd` |
+| `library.js TOOLS V32REF` | every example of v32ref, built by the IDE's builder |
+| `reader_page.py WEB V32REF` | the tutorials in the IDE and the vi keys, in Chromium |
+| `site_page.py FOLDER` | the pages of v32ref's web site, in Chromium |
 | `audio.js TOOLS SOUNDS V32LUA` | every kind of sound file (`sounds.sh SOUNDS` makes them; needs ffmpeg), and `.tone` songs against `v32tone` |
 | `page.py WEB ROMS V32IO DEBUGCART` | the emulator page in Chromium: devices, disks, terminal, debugger |
 | `pixels_page.py`, `tone_page.py`, `wave_page.py` | the texture, music and sound editors in Chromium |

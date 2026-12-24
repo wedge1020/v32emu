@@ -14,13 +14,44 @@ programa de servidor y sin nada que instalar.
 make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt     # con las opciones de `make web`; v32cc y v32as compilados antes (make en cada uno)
 ```
 
-`LANGS="c asm"` incluye solo estos lenguajes (de `c cpp cs bas lua asm`), y `V32OPT=` deja fuera el optimizador. Con todo, `ide.js` ocupa unos 4 MB; con `LANGS=asm`, 1,6 MB, y con `LANGS="c asm"`,
-2,5 MB. Una página puede ofrecer aún menos lenguajes: ver «Lo que puede decidir una página».
+Un IDE más pequeño, o varios: ver «Qué va en ide.js». Una página puede ofrecer aún menos cosas: ver «Lo que puede decidir una página».
 
 Para `media.js`, una vez `tools/ffmpeg-web.sh FFMPEG_SOURCE PREFIX`, y después además `FFMPEG_WEB=PREFIX MEDIACONV=../MEDIAtoVIRCON`.
 
 `v32cc`, `v32c++`, `v32cs`, `V32BASIC`, `v32lua`, `v32as` y `v32opt` son el código fuente propio de esos proyectos, compilado a WebAssembly, así que lo que aceptan y producen es lo mismo que en la
 línea de órdenes.
+
+## Qué va en ide.js
+
+`make ide` dice al final cuánto pesa cada parte. Con todo, en KB (las herramientas ya van comprimidas en el archivo):
+
+| parte | KB | se deja fuera con |
+|---|---|---|
+| C: v32cc, su biblioteca y sus cabeceras | 690 | `LANGS`, si no incluye ninguno de C, C++, C# y BASIC |
+| Lua | 620 | `LANGS` |
+| el editor de texto, CodeMirror | 550 | |
+| C++ | 450 | `LANGS` |
+| C# | 260 | `LANGS` |
+| ensamblador, que todos los lenguajes necesitan | 240 | |
+| BASIC | 220 | `LANGS` |
+| v32opt | 210 | `V32OPT=` |
+| la propia página, el compilador de proyectos | 180 | |
+| sonido: decodificadores y V32SYNTH | 180 | |
+| las teclas de vi | 120 | `WITHOUT=vi` |
+| español, francés | 70 cada uno | `WITHOUT="es fr"` |
+| los editores de música, texturas, sonido y mapas de baldosas | 85, 60, 45, 40 | `WITHOUT="tone pixels wave tiles"`, o algunos de ellos |
+| el lector de tutoriales | 30 | `WITHOUT=reader` |
+
+Son 4,1 MB, o 2,3 MB tal como los envía un servidor web con gzip. `LANGS="c asm" WITHOUT="tone wave" V32OPT=` da 2,2 MB (1,1 con gzip), y solo ensamblador sin nada más, 1,1 MB (0,5). `embed.js`, el emulador, son
+otros 2,7 MB.
+
+Las elecciones pueden estar en un archivo, uno para cada IDE que se reparte, con una carpeta propia. `conf/example.mk` las explica:
+
+```
+make ide CONF=conf/cs1320.mk          # LANGS = c cpp / WITHOUT = tone wave / IDEOUT = build/cs1320
+```
+
+Lo que se deja fuera aquí no está en el archivo. Lo que una página oculta (más abajo) sigue en él, así que un solo `ide.js` sirve a páginas distintas.
 
 ## Cómo se trabaja en él
 
@@ -45,6 +76,34 @@ editor haya cambiado entretanto se lee antes de cada compilación. Se omiten los
 terminación de su nombre, ya que el programa puede compilarse a partir de ello. El navegador vuelve a preguntar en cada visita.
 Firefox y Safari no permiten que una página haga eso. Allí el botón es **Importar carpeta…**: crea un proyecto a partir de una copia de la carpeta, como hace en
 todos los navegadores soltar una carpeta sobre la página. Los cambios se quedan en el navegador hasta que pulses **Exportar**.
+
+**Teclas de vi**: Opciones, *teclas de vi en el editor*. Es una elección de la persona, para todos los proyectos de este navegador. Los modos, los movimientos, los registros, el modo visual, `/`, `:s` y las macros son los de [codemirror-vim](https://github.com/replit/codemirror-vim). Del
+IDE son `:w` (guardar), `:make` (compilar), `:run`, `:e FILE`, `:cn` y `:cp` (mensaje siguiente y anterior), y `K`, que busca la palabra en los tutoriales. Donde Ctrl es la tecla de órdenes, Ctrl con una letra es de vi: Ctrl+B es retroceder una página, y
+`:make` compila. Ctrl+Intro sigue ejecutando. Los navegadores se quedan con Ctrl+W, Ctrl+N y Ctrl+T. Los demás editores, el de imágenes y el resto, son como siempre.
+
+## Leer junto al programa
+
+**Tutoriales** abre un panel con los tutoriales de [v32ref](https://github.com/wedge1020/v32ref), en el idioma de la página. Son los mismos archivos Markdown que muestra GitHub.
+
+- **Un ejemplo se abre como proyecto**: haz clic en un enlace a uno en el texto, o en su botón bajo el título de la página. El proyecto recibe los archivos que el programa necesita, y nada más. Al abrirlo de nuevo, pregunta si quieres seguir con tu copia.
+- Los listados tienen **Copiar**, e **Insertar**, que lo pone en tu programa donde está el cursor.
+- **F1** en el editor explica la palabra del cursor: las instrucciones y los puertos de E/S en la referencia de ensamblador, y las funciones de las bibliotecas de Lua.
+- El panel recuerda la página y el lugar. Los diagramas se muestran como texto, con un enlace a GitHub, que los dibuja.
+
+De dónde salen: `make ide V32REF=../v32ref` pone una copia en `library/` junto a `ide.html`, unos 12 MB, de los que una página carga solo lo que se abre. Sin eso, y en `v32ide.html` abierto desde un disco, el panel ofrece cargarlos desde GitHub, o desde un
+`.zip` que genera `make library-zip` en v32ref y que se queda en el navegador.
+
+`#read=v32cc/07-graphics.md` después de la dirección de la página abre un capítulo, y `#open=v32cc/examples/hello/hello.c` un ejemplo, para que otras páginas puedan enlazarlos.
+
+**Tus propias páginas** funcionan igual: `data-library="FOLDER/"` nombra una carpeta con archivos Markdown y un `library.json`. Este basta para un curso:
+
+```json
+{ "format": 1, "name": "CS 1320", "languages": ["en"],
+  "shelves": [{ "dir": "", "kind": "", "title": { "en": "Labs" }, "pages": [{ "file": "lab1.md", "title": { "en": "Lab 1" } }] }],
+  "projects": { "lab1/main.c": { "name": "lab1", "root": "lab1", "main": "main.c", "files": ["main.c", "ball.png"] } } }
+```
+
+Un enlace a `lab1/main.c` en `lab1.md` abre entonces ese proyecto. `tools/library.py` de v32ref describe el formato completo. La carpeta puede estar en otro servidor, si este lo permite (CORS; GitHub Pages lo hace). El HTML de las páginas se muestra como texto, salvo unas pocas etiquetas sencillas.
 
 ## Qué se compila
 
@@ -187,6 +246,8 @@ propia del visitante. Borrar el proyecto (Opciones) y recargar la página empiez
 | `data-stock` | ese proyecto se compila en el dialecto del compilador oficial |
 | `data-storage="NAME"` | las páginas con el mismo nombre comparten sus proyectos, en lugar de las que están en la misma carpeta |
 | `data-features="LIST"` | los controles del emulador, como en [WEB.es.md](WEB.es.md) (por defecto `-open,-reload`) |
+| `data-library="FOLDER/"`, `data-read="PAGE"` | dónde están los tutoriales, y la página de ellos que está abierta para un visitante nuevo: ver «Leer junto al programa» |
+| `data-open="PROGRAM"` | el ejemplo de los tutoriales con el que empieza un visitante nuevo, `v32cc/examples/hello/hello.c`, en lugar de una plantilla |
 | `data-languages`, `data-options` y otros | ver el apartado siguiente |
 | `data-bios="FILE"`, `data-fixed-rng[="N"]`, `data-lang="LL"` | como en WEB.es.md |
 
@@ -201,16 +262,16 @@ De entrada todo está abierto. Estos atributos del mismo `<div>` quitan cosas, l
 |---|---|
 | `data-languages="c,asm"` | los lenguajes de esta página, entre `c`, `cpp`, `cs`, `bas`, `lua`, `asm`. El primero es aquel con el que empieza un visitante nuevo. No se pueden crear archivos de los demás, y los proyectos en ellos no se compilan |
 | `data-templates="c,lab3.zip"` | lo que ofrece **Nuevo…**: nombres de los comienzos incluidos (`c`, `sprite`, `map`, `cxx`, `cs`, `bas`, `lua`, `luasprite`, `asm`), y archivos `.zip` junto a la página, mostrados con su nombre. El primero es aquel con el que empieza un visitante nuevo |
-| `data-actions="-import,-folder"` | los botones: `projects` (la lista), `new`, `import`, `folder`, `export`, `options`, `get` (el cartucho), `build`, `add`, `rename`, `delete`, `wide`, y `log` (la salida de las herramientas) |
+| `data-actions="-import,-folder"` | los botones: `projects` (la lista), `new`, `import`, `folder`, `export`, `options`, `get` (el cartucho), `build`, `add`, `rename`, `delete`, `wide`, `log` (la salida de las herramientas), y `read` (los tutoriales) |
 | `data-editors="pixels,tiles"` | los editores: `pixels`, `tiles`, `tone`, `wave`. Un archivo cuyo editor se deja fuera se abre como texto, o solo se muestra |
-| `data-options="optimize,cc"` | lo que muestra Opciones: `name`, `delete`, `stock`, `hosted`, `v32c`, `optimize`, y las líneas de opciones `cc`, `cxx`, `bas`, `lua`, `cs`, `as`, `opt` |
+| `data-options="optimize,cc"` | lo que muestra Opciones: `name`, `delete`, `stock`, `hosted`, `v32c`, `optimize`, `vi`, y las líneas de opciones `cc`, `cxx`, `bas`, `lua`, `cs`, `as`, `opt` |
 | `data-defaults='{"hosted":true}'` | cómo se configura un proyecto nuevo, con los mismos nombres |
 | `data-fixed='{"cc":"-Wextra","optimize":"-O2"}'` | cómo se compila todo proyecto, sea lo que sea lo elegido antes. Opciones los muestra en gris, o no los muestra si `data-options` los deja fuera |
 | `data-readonly="given.*,lib/*"` | archivos que aquí se pueden leer, pero no cambiar, renombrar ni borrar |
 | `data-features="LIST"` | los controles del propio emulador, como en [WEB.es.md](WEB.es.md) |
 
 Una lista es o bien lo que debe haber (`"c,asm"`) o bien, con un signo menos delante de cada elemento, lo que se deja fuera (`"-cs,-bas"`); una vacía lo deja todo fuera (salvo en `data-features`: vacío es su valor por defecto). Dejar `debugger` fuera de `data-features` quita también los puntos de interrupción. `data-options` y `data-fixed` son independientes: una página puede fijar `cc` y no mencionarlo. En
-`data-defaults` y `data-fixed`, `stock`, `hosted` y `v32c` son `true` o `false`, `optimize` es `""`, `"-O1"`, `"-O2"`, `"-O3"` o `"-Os"`, y los demás son texto.
+`data-defaults` y `data-fixed`, `stock`, `hosted`, `v32c` y `vi` son `true` o `false`, `main` es el archivo que es el programa cuando hay varios, `optimize` es `""`, `"-O1"`, `"-O2"`, `"-O3"` o `"-Os"`, y los demás son texto.
 
 Tres páginas a partir de un solo `ide.js`:
 
@@ -232,6 +293,6 @@ tu lado.
 ## Por dentro
 
 `ide/build.js` crea un cartucho a partir de un conjunto de archivos y no sabe de ninguna página (`tests/ide.js` lo ejecuta en Node); `ide/worker.js` lo ejecuta fuera del hilo de la página;
-`ide/panes.js` tiene los bordes que se pueden mover; `ide/pixels.js`, `ide/tiles.js`, `ide/tone.js` e `ide/wave.js` son los editores de texturas, mapas de baldosas, música y sonido, sin dependencias; `ide/tmx.js` lee y escribe los archivos de Tiled; `ide/audio.js` e
-`ide/audio/` decodifican sonidos y ejecutan V32SYNTH en WebAssembly; `ide/editor.mjs` es CodeMirror 6, empaquetado por `tools/editor.sh` en el `editor.js` incluido en el repositorio; `ide/ide.js` es la página. Maneja el emulador a través de
+`ide/panes.js` tiene los bordes que se pueden mover; `ide/reader.js` es el panel con los tutoriales e `ide/markdown.js` lo que los convierte en HTML; `ide/pixels.js`, `ide/tiles.js`, `ide/tone.js` e `ide/wave.js` son los editores de texturas, mapas de baldosas, música y sonido, sin dependencias; `ide/tmx.js` lee y escribe los archivos de Tiled; `ide/audio.js` e
+`ide/audio/` decodifican sonidos y ejecutan V32SYNTH en WebAssembly; `ide/editor.mjs` es CodeMirror 6, empaquetado por `tools/editor.sh` en el `editor.js` incluido en el repositorio, con las teclas de vi aparte en `vi.js`; `ide/ide.js` es la página. Maneja el emulador a través de
 `window.v32emu` (el final de `web/page.js`), que otras páginas pueden usar igualmente.

@@ -31,6 +31,11 @@ Les commandes supposent que vous avez compilé les fichiers web comme au [chapit
 - [HTTPS et les contextes sécurisés](#https-et-les-contextes-sécurisés)
 - [Content-Security-Policy](#content-security-policy)
 - [Des pages et un émulateur sur des hôtes différents](#des-pages-et-un-émulateur-sur-des-hôtes-différents)
+- [GitHub Pages](#github-pages)
+  - [Celui de v32emu](#celui-de-v32emu)
+  - [Un autre dépôt](#un-autre-dépôt)
+  - [Une adresse pour tous](#une-adresse-pour-tous)
+  - [Le site de v32ref](#le-site-de-v32ref)
 - [Ce qui est stocké, et où](#ce-qui-est-stocké-et-où)
   - [Des cartes qui s’écrasent l’une l’autre](#des-cartes-qui-sécrasent-lune-lautre)
   - [Les pages de plusieurs personnes sur une même origine](#les-pages-de-plusieurs-personnes-sur-une-même-origine)
@@ -231,7 +236,7 @@ corrigé, donnez un nouveau nom au projet (`lab3b`), ou dites aux étudiants de 
 Une page peut aussi omettre des langages, des débuts, des boutons, des éditeurs et des options, figer des options du compilateur et
 verrouiller des fichiers donnés (`data-languages`, `data-templates`, `data-actions`, `data-editors`, `data-options`,
 `data-defaults`, `data-fixed`, `data-readonly`). Le [chapitre 21](21-configuring-the-ide.fr.md) les présente tous, avec des pages
-complètes pour une classe. Un `ide.js` avec moins de langages est plus petit : `make ide LANGS="c asm"` a donné 2,6 Mo au lieu de
+complètes pour une classe. Un `ide.js` avec moins de langages est plus petit : `make ide LANGS="c asm"` a donné 2,7 Mo au lieu de
 4,2 Mo.
 
 Les projets vivent dans le navigateur d’un seul ordinateur. Un étudiant qui passe d’une machine de la salle à un portable repart de zéro à moins
@@ -503,11 +508,11 @@ voie les octets. Mesures sur les fichiers d’une version compilée (les vôtres
 
 | Fichier | Tel quel | gzip -6 | brotli -q 5 | brotli -q 11 |
 |---|---:|---:|---:|---:|
-| `embed.js` | 3 570 337 | 1 174 595 | 1 103 276 | 1 011 638 |
-| `ide.js` | 4 211 585 | 2 464 214 | 2 168 424 | 2 121 972 |
+| `embed.js` | 2 750 211 | 1 152 119 | 1 083 605 | 1 002 686 |
+| `ide.js` | 4 238 580 | 2 400 657 | 2 221 888 | 2 165 221 |
 | `media.js` | 1 412 950 | 1 034 223 | 1 027 878 | 1 021 478 |
 
-`embed.js` se réduit à moins d’un tiers. Les deux autres contiennent des données compressées à la compilation et gagnent moins.
+Les trois contiennent des données compressées à la compilation, et se réduisent à une taille comprise entre deux cinquièmes et trois quarts.
 Ce sont les cartouches qui gagnent le plus : deux de 7 Mo et 15 Mo sont tombées à 0,74 Mo et 0,53 Mo avec `gzip -6`, parce que les textures avec des
 aplats se compressent très bien.
 
@@ -601,6 +606,70 @@ location /carts/ {
 ```
 
 Avec une CSP, l’autre hôte doit y figurer : dans `script-src` pour les scripts, dans `connect-src` pour les fichiers.
+
+## GitHub Pages
+
+GitHub sert les fichiers d’un dépôt comme un site web, en HTTPS, à `https://OWNER.github.io/REPOSITORY/`. C’est tout ce qu’il faut à l’émulateur et à l’IDE.
+
+### Celui de v32emu
+
+[`.github/workflows/pages.yml`](../.github/workflows/pages.yml) compile `embed.js`, `ide.js` et leurs pages et les publie. Dans les Settings, Pages, du dépôt, choisissez **Source: GitHub Actions**, une fois. Le workflow s’exécute à chaque push sur `main`, et à la main (**Run workflow**), où `tools_branch` dit à partir de quelle branche des autres projets compiler. L’émulateur est alors à `https://OWNER.github.io/v32emu/`, et l’IDE à `.../v32emu/ide.html`.
+
+### Un autre dépôt
+
+Toutes les Pages d’un même propriétaire partagent une adresse, `https://OWNER.github.io`. Un dépôt de programmes pour l’IDE n’a donc besoin ni de compilation ni de copie de l’IDE, seulement d’une petite page qui charge `/v32emu/ide.js`. Avec ceci comme `site/index.html`, et `main.c` à côté :
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 3</title>
+<body style="margin:0">
+<div data-v32ide data-languages="c" data-project="lab3" data-files="main.c" data-library="/v32ref/library/"></div>
+<script src="/v32emu/ide.js"></script>
+```
+
+`data-library` sert aux tutoriels, et peut être omis. Ce workflow, comme `.github/workflows/pages.yml`, publie le dossier (Settings, Pages, comme ci-dessus) :
+
+```yaml
+name: Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+```
+
+Qui n’a pas publié de v32emu à soi écrit en entier l’adresse d’un autre, `https://NAME.github.io/v32emu/ide.js` ; la page exécute alors ce que ce propriétaire publie.
+
+### Une adresse pour tous
+
+L’adresse étant partagée, l’origine l’est aussi ([plus bas](#ce-qui-est-stocké-et-où)). Chaque dossier de pages garde sa propre liste de projets et ses propres cartes mémoire, deux dépôts ne mélangent donc pas les leurs. `data-storage="NAME"` donne une seule liste à des pages de dossiers différents. Renommer un dépôt ou un dossier masque ce que les visiteurs ont enregistré sous l’ancien nom. Et toute page de ce propriétaire peut lire et modifier ce que les autres ont enregistré ([les pages de plusieurs personnes](#les-pages-de-plusieurs-personnes-sur-une-même-origine)).
+
+### Le site de v32ref
+
+[v32ref](https://github.com/wedge1020/v32ref) fait cela pour ses tutoriels. Son `tools/site.py` écrit une première page et, pour chaque série, une page dont le `<div>` nomme les langages, `data-library="../library/"`, le chapitre à lire (`data-read`) et le programme de départ (`data-open`), et charge `../../v32emu/ide.js`. Son workflow exécute `make site SITE=site` et publie ce dossier.
 
 ## Ce qui est stocké, et où
 

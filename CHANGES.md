@@ -1,5 +1,19 @@
 # Changes
 
+## 20261224-dev, sixth build
+- **A Windows program**: `make CC=gcc` in MSYS2's UCRT64, or `make CC=x86_64-w64-mingw32-gcc SDL3=PREFIX` from another system, gives `v32emu.exe` and `v32emu-headless.exe` with an icon, version information and a manifest (UTF-8 paths), and with SDL3 inside, so no DLLs go along. It looks for
+  the BIOS also in `../Emulator/Bios/`, which is right for the folder where Vircon32's tools are. The same screenshots, sound, RAM and memory cards as on Linux, under Wine; not yet run on Windows itself. Needs v32sim 20261224-dev as of this build.
+- **Releases**: `.github/workflows/release-builds.yml` makes packages for Windows, macOS, Linux and OpenBSD, and one with the web pages, the IDE and the tutorials; `ci.yml` tries each push. `make dist` and `make dist-web` make the same packages by hand, `tools/sdl3-native.sh` an SDL3 to put inside,
+  `tools/fetch.sh` clones what v32emu is built from.
+- **`make test` works without anything else**: `tests/smoke.sh` plays a cartridge of its own and compares pictures, sound, RAM, memory card and load with what they should be. `make test ORACLE=DIR` runs everything, as before. `tests/start.sh`: does the window program start.
+- **IDE: the tutorials of v32ref beside the program** (Tutorials, or F1 on a word), in three languages, with their 377 examples as projects. `make ide V32REF=../v32ref`; `data-library`, `data-read`, `data-open`; `#read=` and `#open=` in the address. A course's own Markdown pages can be shown the same way.
+  `ide/reader.js`, `ide/markdown.js`.
+- **IDE: vi keys** (Options), with `:w`, `:make`, `:run`, `:e`, `:cn` and `:cp`. `ide/vi.mjs`, from @replit/codemirror-vim.
+- **`make ide` says what each part of `ide.js` weighs, and leaves out what you name**: `WITHOUT="tone wave vi es fr"` beside `LANGS=` and `V32OPT=`; `CONF=FILE` keeps such choices, `IDEOUT=DIR` puts each IDE into its own folder (`conf/example.mk`).
+- **Smaller**: the StubBios is compressed in `embed.js` (3.5 to 2.7 MB), and the sound module is in `ide.js` once, not twice. `v32ide.html` is 6.8 MB instead of 7.6, with the new parts.
+- **IDE: a project can say which file is its program** (`main` among its options), for several `.asm` files, for instance.
+- **Pages for GitHub**: `.github/workflows/pages.yml` publishes the emulator and the IDE with GitHub Pages; v32ref's workflow makes a page for each of its series that uses them.
+
 ## 20261224-dev, fifth build
 - **IDE: the panes can be resized.** Drag the borders between the files, the editor, the output and the emulator, and in the texture, tile map and music editors the one between the work and its tools. A double-click gives the usual size
   back, the arrow keys work too, and the browser remembers it. `ide/panes.js`, `tests/panes_page.py`.

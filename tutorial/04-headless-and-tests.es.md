@@ -373,13 +373,15 @@ duración de la ejecución y los fotogramas fotografiados.
 
 ### make test
 
+`make test` sin más ejecuta `tests/smoke.sh`, que no necesita nada más que v32sim: un cartucho que está en el repositorio corre durante 400 fotogramas, y sus imágenes, sonido, RAM, tarjeta de memoria y carga se comparan con `tests/smoke/smoke.sums` ([capítulo 19](19-maintenance.es.md#sin-nada-más)). Con `ORACLE=` lo ejecuta todo:
+
 ```sh
 make test ORACLE=../v32sim/tools/oracle/bin BASELINE=$HOME/v32base V32IO=../v32io TC=$HOME/tc
 ```
 
 | variable | qué debe ser | sin ella |
 |---|---|---|
-| `ORACLE` | el directorio del oráculo | `make test` se detiene con su línea de uso |
+| `ORACLE` | el directorio del oráculo | solo se ejecuta la prueba corta |
 | `V32SIM` | el árbol de v32sim, **compilado** (con `bin/v32sim`) | |
 | `V32SIM_BUILT` | un v32sim compilado para las pruebas de CPU, GPU y traza; por defecto, `V32SIM` | |
 | `BASELINE` | lo que generó `baseline.sh` | se omiten las ejecuciones de comparación y la prueba del depurador |
@@ -438,6 +440,9 @@ Estas no forman parte de `make test`. Los archivos `.js` se ejecutan bajo Node c
 | `ide_cs.js TOOLS V32CS V32CC V32AS` | lo mismo para C# |
 | `ide_cxx.js TOOLS V32CXX V32BASIC V32CC V32AS` | lo mismo para C++ y BASIC |
 | `ide_paths.js TOOLS` | qué imagen o sonido convierte un archivo de compilación en qué `.vtex` o `.vsnd` |
+| `library.js TOOLS V32REF` | todos los ejemplos de v32ref, compilados por el compilador del IDE |
+| `reader_page.py WEB V32REF` | los tutoriales en el IDE y las teclas de vi, en Chromium |
+| `site_page.py FOLDER` | las páginas del sitio web de v32ref, en Chromium |
 | `audio.js TOOLS SOUNDS V32LUA` | todos los tipos de archivo de sonido (los crea `sounds.sh SOUNDS`; necesita ffmpeg), y canciones `.tone` frente a `v32tone` |
 | `page.py WEB ROMS V32IO DEBUGCART` | la página del emulador en Chromium: dispositivos, discos, terminal, depurador |
 | `pixels_page.py`, `tone_page.py`, `wave_page.py` | los editores de texturas, música y sonido en Chromium |

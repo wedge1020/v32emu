@@ -1,0 +1,21 @@
+// What Windows shows of the programs: icon, version, and the manifest. VERSION_DAY: YYYYMMDD, from the Makefile
+#include <windows.h>
+#include "../version.h"
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+1 ICON "v32emu.ico"
+1 RT_MANIFEST "v32emu.manifest"
+1 VERSIONINFO
+FILEVERSION VERSION_DAY / 10000, VERSION_DAY % 10000 / 100, VERSION_DAY % 100, 0
+PRODUCTVERSION VERSION_DAY / 10000, VERSION_DAY % 10000 / 100, VERSION_DAY % 100, 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+{
+  BLOCK "StringFileInfo" { BLOCK "040904B0" {
+    VALUE "FileDescription", "v32emu, a Vircon32 emulator"
+    VALUE "ProductName", "v32emu"
+    VALUE "ProductVersion", VERSION
+    VALUE "FileVersion", VERSION
+    VALUE "LegalCopyright", "Matthew Haas, BSD 3-clause license"
+  } }
+  BLOCK "VarFileInfo" { VALUE "Translation", 0x409, 1200 }
+}

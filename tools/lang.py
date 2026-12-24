@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """lang.py: the translations of the pages and of the desktop program.
 
-  lang.py js page|ide        lang.js and the tables of that script, as JavaScript (for embed.js and ide.js)
+  lang.py js page|ide [LL...] lang.js and the tables of that script (of these languages; without: all), as JavaScript (for embed.js and ide.js)
   lang.py ascii              standard input with \\uXXXX for every letter that is not ASCII: a page that does not say its charset shows it all the same
   lang.py check [-v]         every text in tr('...'), many(n, '...', '...') and T("...") has its Spanish, French..., with the same {0} or %s in it,
                              and no translation is left over. -v lists what is missing as JSON to fill in
@@ -9,7 +9,7 @@
 import glob, json, os, re, sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 NAMES = {'es': 'Español', 'fr': 'Français'}
-SOURCES = {'page': ['web/page.js'], 'ide': ['ide/ide.js', 'ide/build.js', 'ide/worker.js', 'ide/tmx.js', 'ide/panes.js', 'ide/pixels.js', 'ide/tiles.js', 'ide/tone.js', 'ide/wave.js', 'ide/audio.js', 'ide/templates.js']}
+SOURCES = {'page': ['web/page.js'], 'ide': ['ide/ide.js', 'ide/build.js', 'ide/worker.js', 'ide/tmx.js', 'ide/panes.js', 'ide/reader.js', 'ide/pixels.js', 'ide/tiles.js', 'ide/tone.js', 'ide/wave.js', 'ide/audio.js', 'ide/templates.js']}
 STRING = r"'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"|`((?:[^`\\]|\\.)*)`"
 CALL = re.compile(r'\btr\(\s*(?:' + STRING + ')')
 MANY = re.compile(r'\bmany\(([^\'"`]*?),\s*(?:' + STRING + r')\s*,\s*(?:' + STRING + ')')
@@ -71,7 +71,7 @@ def check(verbose):
 if __name__ == '__main__':
     if len(sys.argv) > 2 and sys.argv[1] == 'js':
         print(text(path('lang', 'lang.js')).replace("if (typeof module !== 'undefined') module.exports = globalThis.V32LANG;\n", ''), end='')
-        for l in languages(): print('V32LANG.add(%s, %s, %s);' % (json.dumps(l), json.dumps(NAMES.get(l, l), ensure_ascii=False), json.dumps({k: v for k, v in table(sys.argv[2], l).items() if v}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')))
+        for l in [l for l in languages() if len(sys.argv) < 4 or l in sys.argv[3:]]: print('V32LANG.add(%s, %s, %s);' % (json.dumps(l), json.dumps(NAMES.get(l, l), ensure_ascii=False), json.dumps({k: v for k, v in table(sys.argv[2], l).items() if v}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')))
     elif sys.argv[1:] == ['ascii']: sys.stdout.write(ascii_only(sys.stdin.buffer.read().decode('utf-8')))
     elif len(sys.argv) > 1 and sys.argv[1] == 'check': sys.exit(check('-v' in sys.argv))
     else: sys.exit(__doc__)

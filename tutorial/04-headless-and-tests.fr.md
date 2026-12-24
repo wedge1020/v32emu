@@ -373,13 +373,15 @@ durée de l’exécution et les trames photographiées.
 
 ### make test
 
+`make test` seul lance `tests/smoke.sh`, qui n’a besoin de rien d’autre que v32sim : une cartouche qui est dans le dépôt tourne 400 trames, et ses images, son, RAM, carte mémoire et charge sont comparés à `tests/smoke/smoke.sums` ([chapitre 19](19-maintenance.fr.md#sans-rien-dautre)). Avec `ORACLE=`, il lance tout :
+
 ```sh
 make test ORACLE=../v32sim/tools/oracle/bin BASELINE=$HOME/v32base V32IO=../v32io TC=$HOME/tc
 ```
 
 | variable | ce qu’elle doit être | sans elle |
 |---|---|---|
-| `ORACLE` | le répertoire de l’oracle | `make test` s’arrête sur sa ligne d’utilisation |
+| `ORACLE` | le répertoire de l’oracle | seul le test court est lancé |
 | `V32SIM` | l’arbre de v32sim, **compilé** (`bin/v32sim` présent) | |
 | `V32SIM_BUILT` | une v32sim compilée pour les tests du CPU, du GPU et des traces ; par défaut `V32SIM` | |
 | `BASELINE` | ce qu’a fait `baseline.sh` | les exécutions de comparaison et le test du débogueur sont sautés |
@@ -438,6 +440,9 @@ Ils ne font pas partie de `make test`. Les fichiers `.js` s’exécutent sous No
 | `ide_cs.js TOOLS V32CS V32CC V32AS` | la même chose pour le C# |
 | `ide_cxx.js TOOLS V32CXX V32BASIC V32CC V32AS` | la même chose pour le C++ et le BASIC |
 | `ide_paths.js TOOLS` | quelle image ou quel son un fichier de compilation convertit en quel `.vtex` ou `.vsnd` |
+| `library.js TOOLS V32REF` | chaque exemple de v32ref, compilé par le compilateur de l’IDE |
+| `reader_page.py WEB V32REF` | les tutoriels dans l’IDE et les touches de vi, dans Chromium |
+| `site_page.py FOLDER` | les pages du site web de v32ref, dans Chromium |
 | `audio.js TOOLS SOUNDS V32LUA` | chaque type de fichier son (`sounds.sh SOUNDS` les fabrique ; demande ffmpeg), et les morceaux `.tone` comparés à `v32tone` |
 | `page.py WEB ROMS V32IO DEBUGCART` | la page de l’émulateur dans Chromium : périphériques, disques, terminal, débogueur |
 | `pixels_page.py`, `tone_page.py`, `wave_page.py` | les éditeurs de textures, de musique et de sons dans Chromium |

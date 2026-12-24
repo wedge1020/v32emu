@@ -11,7 +11,7 @@ On Linux under a virtual X server (Xvfb), with simulated keys and mouse clicks, 
 folders and the settings were run by `tests/menu/menu.py` ([chapter 4](04-headless-and-tests.md)); the panel, the debugger,
 the recorder key, the keyboard device and the Spanish texts were tried the same way; controllers were simulated ones. The rest is
 taken from `host/*.c`. The project's user has built the program on macOS and played with a Bluetooth controller. A real mouse,
-drag and drop, sound and Windows were not tried.
+drag and drop and sound were not tried, and Windows only under Wine.
 
 ## Contents
 
@@ -219,7 +219,7 @@ called `game.v32` use the same nine names.
 
 ## Your files
 
-Everything v32emu writes for you is in one folder, `~/.local/v32emu/` (on Windows `%APPDATA%\v32tools\v32emu\`, not tried),
+Everything v32emu writes for you is in one folder, `~/.local/v32emu/` (on Windows `%APPDATA%\v32tools\v32emu\`),
 or the folder named by the environment variable `V32EMU_HOME`. It is made when needed.
 
 | in it | what |

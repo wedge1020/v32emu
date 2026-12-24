@@ -20,7 +20,7 @@ import sys
 
 LANGS = [('en', 'English'), ('es', 'Español'), ('fr', 'Français')]
 SKIP_FILES = {'CHANGES.md'}
-SKIP_DIRS = {'build', 'v32sim', '.git', 'obj', 'bin', '__pycache__', 'node_modules'}
+SKIP_DIRS = {'build', 'v32sim', '.git', '.github', 'obj', 'bin', '__pycache__', 'node_modules'}
 TRANSLATED = re.compile(r'\.(es|fr)\.md$')
 FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})')
 HEADING = re.compile(r'^ {0,3}(#{1,6})\s')
