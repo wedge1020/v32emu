@@ -415,7 +415,7 @@ function vi(yes) {
 }
 
 // ---- the tutorials, beside the program ----
-const GITHUB = 'https://raw.githubusercontent.com/wedge1020/v32ref/main/';
+const GITHUB = ['main', 'dev'].map(b => `https://raw.githubusercontent.com/wedge1020/v32ref/${b}/`);     // dev: until a release has library.json on main
 let reader = null;
 function reading(yes) {
   if (!PART('reader')) return;

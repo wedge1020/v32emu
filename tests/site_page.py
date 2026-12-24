@@ -13,7 +13,7 @@ server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Qui
 at = 'http://127.0.0.1:%d/' % server.server_port
 with sync_playwright() as pw:
     p = pw.chromium.launch().new_context(viewport={'width': 1440, 'height': 900}).new_page(); p.on('pageerror', lambda e: check('no page errors', False, str(e)))
-    p.goto(at + 'v32ref/'); links = p.locator('li a').evaluate_all('l => l.map(a => a.getAttribute("href"))'); check('the first page', len(links) == 8, links)
+    p.goto(at + 'v32ref/'); links = p.locator('li a').evaluate_all('l => l.map(a => a.getAttribute("href"))'); check('the first page', len(links) == 9, links)
     if pictures: p.screenshot(path=os.path.join(pictures, 'site.png'))
     for l in links:
         p.goto(at + 'v32ref/' + l); p.wait_for_function('window.v32ide', timeout=60000); p.wait_for_selector('.rd-text h1')

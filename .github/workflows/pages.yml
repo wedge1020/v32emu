@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       tools_branch:
-        description: 'Branch of v32sim, v32cc, ... to build from (where there is none of that name: main)'
+        description: 'Branch of v32sim, v32cc, ... to build from (where there is none of that name: main). auto: main, or dev while v32sim has no core/ on main'
         type: string
-        default: 'main'
+        default: 'auto'
 
 permissions:
   contents: read
@@ -38,8 +38,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fetch the Tools
         run: |
-          sh tools/fetch.sh -b "${{ inputs.tools_branch || 'main' }}"
-          [ -f ../v32sim/core/v32core.h ] || { echo "::error::v32sim on this branch has no core/ (it came with 20261224-dev): run this by hand with tools_branch dev"; exit 1; }
+          BRANCH="${{ inputs.tools_branch || 'auto' }}"
+          if [ "$BRANCH" = auto ]; then
+            if curl -fsIo /dev/null https://raw.githubusercontent.com/wedge1020/v32sim/main/core/v32core.h; then BRANCH=main; else BRANCH=dev; fi
+          fi
+          echo "::notice::the tools come from the branch $BRANCH"
+          sh tools/fetch.sh -b "$BRANCH"
+          [ -f ../v32sim/core/v32core.h ] || { echo "::error::v32sim on this branch has no core/ (it came with 20261224-dev): choose another tools_branch"; exit 1; }
       - uses: mymindstorm/setup-emsdk@v14
         with:
           version: ${{ env.EMSCRIPTEN_VERSION }}

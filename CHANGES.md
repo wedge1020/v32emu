@@ -1,5 +1,10 @@
 # Changes
 
+## 20261224-dev, seventh build
+- **`pages.yml` finds the branch of the tools itself**: `main`, or `dev` as long as v32sim's `main` has no `core/`. A push to `main` failed until then.
+- IDE: "Load them from GitHub" takes the tutorials from v32ref's `main`, and from `dev` as long as `main` has no `library.json`.
+- IDE, with the tools of this build: v32cs has `GetLength()`, `GetUpperBound()` and `HasFlag()`; v32c++ evaluates `end()` of a range-based `for` once. v32ref has a tutorial series for C#, which opens beside a C# project: 425 examples in all.
+
 ## 20261224-dev, sixth build
 - **A Windows program**: `make CC=gcc` in MSYS2's UCRT64, or `make CC=x86_64-w64-mingw32-gcc SDL3=PREFIX` from another system, gives `v32emu.exe` and `v32emu-headless.exe` with an icon, version information and a manifest (UTF-8 paths), and with SDL3 inside, so no DLLs go along. It looks for
   the BIOS also in `../Emulator/Bios/`, which is right for the folder where Vircon32's tools are. The same screenshots, sound, RAM and memory cards as on Linux, under Wine; not yet run on Windows itself. Needs v32sim 20261224-dev as of this build.
