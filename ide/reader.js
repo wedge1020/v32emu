@@ -20,6 +20,10 @@ function make(at, on) {
   const web = base => ({ async get(p) { const r = await fetch(new URL(p.split('/').map(encodeURIComponent).join('/'), base), { cache: 'no-cache' }); if (!r.ok) throw new Error(tr('{0} did not load', p)); return new Uint8Array(await r.arrayBuffer()); }, url: async p => new URL(p.split('/').map(encodeURIComponent).join('/'), base).href });
   const packed = files => ({ async get(p) { if (!files[p]) throw new Error(tr('{0} is not there', p)); return files[p]; },
     async url(p) { if (!urls.has(p)) urls.set(p, URL.createObjectURL(new Blob([await this.get(p)], { type: /\.svg$/i.test(p) ? 'image/svg+xml' : '' }))); return urls.get(p); } });
+  async function anyOf(places) {                          // the first of these that has a library
+    let why; for (const at of [].concat(places)) try { return await use(web(address(at))); } catch (e) { why = why || e; }
+    throw why;
+  }
   async function use(source) {
     const l = JSON.parse(text(await source.get('library.json')));
     if (l.format !== 1 || !Array.isArray(l.shelves)) throw new Error(tr('library.json is of a kind this IDE does not know'));
@@ -128,7 +132,7 @@ function make(at, on) {
       case 'copy': try { await navigator.clipboard.writeText(source()); const was = t.textContent; t.textContent = tr('Copied'); setTimeout(() => { t.textContent = was; }, 1200); } catch (x) { on.error(tr('The browser does not let this page copy.')); } break;
       case 'insert': on.insert(source() + '\n'); break;
       case 'zip': $.pick.click(); break;
-      case 'web': say(`<p>${tr('Loading…')}</p>`); try { await use(web(address(on.web))); coming = Promise.resolve(lib); try { localStorage.setItem('v32ide-read-web', '1'); } catch (x) {} contents(); } catch (x) { nothing(); on.error(x.message); } break;
+      case 'web': say(`<p>${tr('Loading…')}</p>`); try { await anyOf(on.web); coming = Promise.resolve(lib); try { localStorage.setItem('v32ide-read-web', '1'); } catch (x) {} contents(); } catch (x) { nothing(); on.error(x.message); } break;
       case 'away': await on.kept.put(null).catch(() => {}); on.zipped = false; coming = lib = from = now = null; past.length = 0; await ready() ? contents() : nothing(); break;
     }
   });

@@ -613,7 +613,7 @@ GitHub sert les fichiers d’un dépôt comme un site web, en HTTPS, à `https:/
 
 ### Celui de v32emu
 
-[`.github/workflows/pages.yml`](../.github/workflows/pages.yml) compile `embed.js`, `ide.js` et leurs pages et les publie. Dans les Settings, Pages, du dépôt, choisissez **Source: GitHub Actions**, une fois. Le workflow s’exécute à chaque push sur `main`, et à la main (**Run workflow**), où `tools_branch` dit à partir de quelle branche des autres projets compiler. L’émulateur est alors à `https://OWNER.github.io/v32emu/`, et l’IDE à `.../v32emu/ide.html`.
+[`.github/workflows/pages.yml`](../.github/workflows/pages.yml) compile `embed.js`, `ide.js` et leurs pages et les publie. Dans les Settings, Pages, du dépôt, choisissez **Source: GitHub Actions**, une fois. Le workflow s’exécute à chaque push sur `main`, et à la main (**Run workflow**), où `tools_branch` dit à partir de quelle branche des autres projets compiler ; `auto`, aussi après un push, est `main`, ou `dev` tant que le `main` de v32sim n’a pas de `core/`. L’émulateur est alors à `https://OWNER.github.io/v32emu/`, et l’IDE à `.../v32emu/ide.html`.
 
 ### Un autre dépôt
 
