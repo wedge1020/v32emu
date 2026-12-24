@@ -27,7 +27,7 @@ static int      gaps;
 
 void panel_restart(void)
 {
-    static const double full[FIGURES] = { V32_MAXCYC, V32_MAXPIX, 10000, 16, 50 };
+    const double full[FIGURES] = { v32_frame_cycles(), V32_MAXPIX, 10000, 16, 50 };
     SDL_memset(fig, 0, sizeof fig);
     for (int i = 0; i < FIGURES; i++) fig[i].full = full[i];
     measured = late = dropping = 0;
@@ -144,17 +144,18 @@ static void ports(void)
     }
 }
 
-static void meter(const char *name, double percent, uint32_t rgb, const uint8_t *history)
+static void meter(const char *name, double percent, uint32_t rgb, const uint8_t *history, int full)     // full: the percent at the top of the graph
 {
     SAY(rgb, "%s %5.1f%%", name, percent);
     SDL_FRect box = { V32_WIDTH + 4, 5 + row * ROW, HISTORY * 2, 50 };
     color(0x1C242C); SDL_RenderFillRect(ren, &box);
     color(rgb);
     for (int i = 0; i < HISTORY; i++) {
-        float h = history[(past + i) % HISTORY] / 2.0f;
+        float h = SDL_min(history[(past + i) % HISTORY], full) * 50.0f / full;
         SDL_FRect bar = { box.x + i * 2, box.y + 50 - h, 2, h };
         SDL_RenderFillRect(ren, &bar);
     }
+    if (full > 100) { SDL_FRect real = { box.x, box.y + 50 - 5000.0f / full, box.w, 1 }; color(HOT); SDL_RenderFillRect(ren, &real); }      // what a real console has
     row += 6;
 }
 
@@ -170,8 +171,8 @@ static void load(host_load host)
     v32_stats s;
     v32_get_stats(&s);
     double cpu = V32_MAXCYC / 100.0, gpu = V32_MAXPIX / 100.0;
-    meter("CPU", s.cycles / cpu, CPU, cpu_past);
-    meter("GPU", s.pixels / gpu, GPU, gpu_past);
+    meter("CPU", s.cycles / cpu, CPU, cpu_past, v32_frame_cycles() / (V32_MAXCYC / 100));
+    meter("GPU", s.pixels / gpu, GPU, gpu_past, 100);
     SAY(DIM, "%s", T("              now     avg     p95    peak"));
     line("CPU %", s.cycles, &fig[CYCLES], cpu, 1, CPU);
     line(T("cycles"), s.cycles, &fig[CYCLES], 1, 0, TEXT);
@@ -188,6 +189,7 @@ static void load(host_load host)
     SAY(TEXT, T("GPU peak in frame %8u"), (unsigned)fig[PIXELS].peak_frame);
     SAY(TEXT, T("frame %u at %.1f fps"), (unsigned)s.frame, host.fps);
     SAY(gaps ? HOT : TEXT, T("sound: %.0f ms wait, %d gaps"), host.sound, gaps);
+    if (v32_frame_cycles() > V32_MAXCYC) SAY(HOT, T("turbo: up to %d cycles a frame"), v32_frame_cycles());
     SAY(DIM, T("clears %d  texture changes %d"), s.clears, s.textures);
 }
 
@@ -215,14 +217,15 @@ void panel_draw(SDL_Renderer *renderer, bool paused, host_load host)
 // The sound and the frame rate are only there if something was wrong with them
 void panel_corner(SDL_Renderer *renderer, host_load host, int corner, int top, int bottom)
 {
-    struct { uint32_t rgb; char t[48]; } out[4];
+    struct { uint32_t rgb; char t[48]; } out[5];
     int n = 0, wide = 0, cpu = 0, gpu = 0;
     for (int i = 1; i <= 30; i++) {
         int k = (past - i + HISTORY) % HISTORY;
         cpu = SDL_max(cpu, cpu_past[k]);
         gpu = SDL_max(gpu, gpu_past[k]);
     }
-    out[n].rgb = late ? HOT : TEXT;
+    if (v32_frame_cycles() > V32_MAXCYC) { out[n].rgb = HOT; SDL_strlcpy(out[n++].t, "TURBO", sizeof out[0].t); }      // percent of a real console's all the same: over 100, it needs turbo
+    out[n].rgb = late || fig[CYCLES].peak > V32_MAXCYC ? HOT : TEXT;
     SDL_snprintf(out[n++].t, sizeof out[0].t, T("CPU %3d%%  max %3d%%"), cpu, (int)(100 * fig[CYCLES].peak / V32_MAXCYC));
     out[n].rgb = dropping ? HOT : TEXT;
     SDL_snprintf(out[n++].t, sizeof out[0].t, T("GPU %3d%%  max %3d%%"), gpu, (int)(100 * fig[PIXELS].peak / V32_MAXPIX));

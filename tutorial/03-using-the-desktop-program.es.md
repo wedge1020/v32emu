@@ -43,6 +43,7 @@ sonido ni Windows.
 - [Ejecuciones que se repiten](#ejecuciones-que-se-repiten)
   - [Números aleatorios y reloj fijos](#números-aleatorios-y-reloj-fijos)
   - [Matemáticas del anfitrión](#matemáticas-del-anfitrión)
+  - [Turbo](#turbo)
 - [El depurador en la ventana](#el-depurador-en-la-ventana)
 - [Grabación V32TRACE](#grabación-v32trace)
 - [Por dentro: el menú y los archivos](#por-dentro-el-menú-y-los-archivos)
@@ -71,7 +72,7 @@ Vircon32 no hace nada sin una BIOS. El programa toma la primera de estas:
 2. la variable de entorno `V32BIOS`
 3. la de los [ajustes](#el-archivo-de-ajustes), `bios=`: la elegida en el menú, o la primera `StandardBios.v32` que se encontró
 4. `StandardBios.v32` en el directorio del propio programa (no en el directorio actual)
-5. `StandardBios.v32` en `~/.local/v32emu/`, o en `~/.local/v32emu/bios/`
+5. `StandardBios.v32` en `~/.local/v32emu/bios/`, el lugar para tus propias BIOS; el menú muestra todos los `.v32` que haya allí
 6. donde la tiene el emulador oficial: `/usr/local/Vircon32/Emulator/Bios/StandardBios.v32` (con otro `PREFIX` al
    compilar, bajo ese), o lo mismo relativo al programa, `../Vircon32/Emulator/Bios/`
 7. la StubBios que se instaló con v32emu
@@ -102,6 +103,8 @@ suelta la BIOS y después el cartucho.
 | `--features=LIST` | permitir solo algunas cosas ([más abajo](#restringir-funciones)) |
 | `--fixed-rng[=N]` | los mismos números aleatorios (semilla `N`, por defecto 1) y el mismo reloj en cada ejecución |
 | `--host-math` | instrucciones de coma flotante como las hace este ordenador |
+| `--turbo` | hasta 500000 ciclos por fotograma, el doble que la consola ([turbo](#turbo)) |
+| `--version` | mostrar la versión y terminar |
 | `--v32kbd[=PORT]` | un teclado v32io en el puerto de mando `PORT`, de 0 a 3, por defecto 2 |
 | `--v32mouse[=PORT]` | un ratón v32io en el puerto `PORT`, por defecto 3 |
 | `--mouse-counts=N` | cuánto se mueve el ratón real para un paso del v32mouse, de 1 a 16, por defecto 2 |
@@ -199,7 +202,7 @@ eligió **Seguir jugando** no pulsa Start.
 | **Tarjeta de memoria** | **Ahora:** el archivo en uso; **Cada juego con su tarjeta, creada sola**; **Otra tarjeta**; **Una tarjeta nueva y vacía**; **Sin tarjeta** |
 | **Controles** | qué mando toca el teclado; qué mando físico está en cada mando ([se guarda](#mandos)); **Teclas** y **Botones del control** (elige una línea y pulsa lo nuevo); **Teclas y botones como al principio**; el teclado y el ratón v32io, y cuánto se mueve el ratón para un paso |
 | **Imagen y sonido** | pantalla completa, tamaño de la ventana, imagen suavizada, sonido, volumen |
-| **Opciones** | idioma, [BIOS](#la-bios), [CPU y GPU sobre la imagen](#cpu-y-gpu-sobre-la-imagen), panel de depuración, **Parar en el depurador**, números aleatorios fijos, la coma flotante propia de este equipo, grabar un V32TRACE; la carpeta de tus archivos y la versión |
+| **Opciones** | idioma, [BIOS](#la-bios), [CPU y GPU sobre la imagen](#cpu-y-gpu-sobre-la-imagen), panel de depuración, **Parar en el depurador**, números aleatorios fijos, la coma flotante propia de este equipo, [turbo](#turbo), grabar un V32TRACE; la carpeta de tus archivos y la versión |
 
 Una tecla o un botón que ya tiene otra función se intercambia con ella. Esc, F1 a F12 y la tecla a la izquierda del `1` siguen
 siendo de v32emu, y Back y Guide siguen siendo del menú. La lista de archivos muestra carpetas y los archivos del tipo buscado
@@ -223,6 +226,7 @@ o en la carpeta que indique la variable de entorno `V32EMU_HOME`. Se crea cuando
 
 | dentro | qué |
 |---|---|
+| `~/.local/v32emu/bios/` | tus propias BIOS; el menú las muestra |
 | `~/.local/v32emu/cards/` | tarjetas de memoria |
 | `~/.local/v32emu/states/` | estados guardados |
 | `~/.local/v32emu/screenshots/` | imágenes guardadas desde el menú (`.png`; `.bmp` con una SDL anterior a la 3.4) |
@@ -480,6 +484,17 @@ segundo 0).
 Por defecto, los resultados en coma flotante y el dibujo con rotación son iguales en todos los ordenadores y navegadores ([capítulo
 2](02-building.es.md#opciones-de-compilación-y-determinismo)). `--host-math` los calcula con la biblioteca matemática de tu sistema y el comportamiento
 de tu compilador, como hace la ConsoleLogic oficial. Úsala para comparar con una ConsoleLogic compilada en la misma máquina.
+
+### Turbo
+
+La consola ejecuta como mucho 250000 instrucciones por fotograma. Con `--turbo`, o **Turbo** en las Opciones del menú, son hasta 500000, y no cambia
+nada más: 60 fotogramas por segundo, el mismo sonido, el mismo límite de la GPU. Un programa que no necesita más se comporta igual, salvo que
+cuente ciclos él mismo. Sirve para probar si a un juego que va a tirones solo le faltan ciclos, y para programas que (aún) no son para una consola real.
+
+Un programa que necesita turbo no va igual de bien en una consola real ni en el emulador original. Para que nadie lo olvide, el turbo no se conserva
+para la próxima vez, la esquina de la imagen muestra `TURBO`, y los porcentajes siguen refiriéndose a los 250000 de una consola real: por encima
+del 100 %, el programa necesita turbo. Al cambiarlo, las mediciones empiezan de nuevo. La opción `--turbo` de v32sim es otra cosa: solo llega antes
+al mismo resultado.
 
 ## El depurador en la ventana
 

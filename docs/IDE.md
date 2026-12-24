@@ -81,10 +81,17 @@ If a `.c` file is called like the program (`main.c`) and no `.cpp` file is, the 
 
 The debugger knows files by name without their folder: two files of one name in different folders are the same to it.
 
+## The panes
+
+Drag the borders to give a pane more or less room: between the files, the editor, the output and the emulator, and in the texture, tile map and
+music editors between the work and its tools (beside it, or below it when the editor is narrow). A double-click gives the usual size back. With
+the keyboard: Tab to a border, then the arrow keys (Shift for larger steps), and Enter for the usual size. The browser remembers the sizes, for all
+projects. In a window less than 1000 pixels wide the panes are below each other, and only the borders inside the editors are left.
+
 ## Pictures and their regions
 
 A click on a `.png` file opens it in the texture editor; **+** with a name that ends in `.png` makes a new one. **Wide** puts the
-emulator away for more room, until the next Run. Pictures are saved exactly, the color of see-through pixels too.
+emulator away for more room, until the next Run. The borders between the panes can be [moved](#the-panes). Pictures are saved exactly, the color of see-through pixels too.
 
 | tool | key | |
 |---|---|---|
@@ -224,6 +231,6 @@ your side.
 ## Inside
 
 `ide/build.js` makes a cartridge of a set of files and knows no page (`tests/ide.js` runs it in Node); `ide/worker.js` runs it off the page's thread;
-`ide/pixels.js`, `ide/tiles.js`, `ide/tone.js` and `ide/wave.js` are the texture, tile map, music and sound editors, with no dependencies; `ide/tmx.js` reads and writes Tiled's files; `ide/audio.js` and
+`ide/panes.js` has the borders that can be moved; `ide/pixels.js`, `ide/tiles.js`, `ide/tone.js` and `ide/wave.js` are the texture, tile map, music and sound editors, with no dependencies; `ide/tmx.js` reads and writes Tiled's files; `ide/audio.js` and
 `ide/audio/` decode sounds and run V32SYNTH in WebAssembly; `ide/editor.mjs` is CodeMirror 6, bundled by `tools/editor.sh` into the checked-in `editor.js`; `ide/ide.js` is the page. It drives the emulator through
 `window.v32emu` (end of `web/page.js`), which other pages can use as well.

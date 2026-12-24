@@ -536,5 +536,11 @@
  "the tiles, by their numbers in the picture: 0 is empty, 1 grass, 2 brick": "las baldosas, por sus números en la imagen: 0 es vacío, 1 hierba, 2 ladrillo",
  "is there brick at this pixel?": "¿hay ladrillo en este píxel?",
  "a step only where all four corners stay out of the brick": "un paso solo donde las cuatro esquinas quedan fuera del ladrillo",
- "This page has a mistake": "Esta página tiene un error"
+ "This page has a mistake": "Esta página tiene un error",
+ "Drag to change the size; double-click for the usual one": "Arrastra para cambiar el tamaño; doble clic para el habitual",
+ "Size of the tools": "Tamaño de las herramientas",
+ "Size of the list": "Tamaño de la lista",
+ "Width of the files": "Ancho de los archivos",
+ "Width of the emulator": "Ancho del emulador",
+ "Height of the output": "Alto de la salida"
 }

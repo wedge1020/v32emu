@@ -758,7 +758,8 @@ function make(parent, on = {}) {
     if (f) { edit(() => { if (/^-?\d+$/.test(v)) S.regions[S.at][f] = clamp(+v, -1024, 2047); }); e.target.value = S.regions[S.at][f]; }
   });
   const narrow = () => root.classList.toggle('px-narrow', root.clientWidth > 0 && root.clientWidth < 480);
-  new ResizeObserver(() => { narrow(); redraw(); }).observe(root);
+  const middle = root.querySelector('.px-middle'), split = V32PANES.side({ root, middle, pane: root.querySelector('.px-side'), key: 'pixels', narrow: 'px-narrow', label: tr('Size of the tools') });
+  new ResizeObserver(() => { narrow(); if (root.clientWidth) split.place(); redraw(); }).observe(middle);
   new ResizeObserver(() => { if (needFit || fitted) fit(); redraw(); }).observe(stage);
 
   // ---- opening ----

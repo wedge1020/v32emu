@@ -93,7 +93,7 @@ static double seconds(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, 
 int main(int argc, char **argv)
 {
     enum { MAX = 256, SHOTS, PATTERN, INPUT, INPUT2, AUDIO, STATS, CLOCK, SEED, DUMP, TIME, RELOAD, PAINT, HOSTMATH, PORT,
-           TRACE, META, LABELS, NORESTART, CONTINUE, FIXEDRNG, DEVICE, V32IO, FRAMEUS, HALTSTATUS, DEBUG, DEBUGFROM, LATECART };
+           TRACE, META, LABELS, NORESTART, CONTINUE, FIXEDRNG, DEVICE, V32IO, FRAMEUS, HALTSTATUS, DEBUG, DEBUGFROM, LATECART, TURBO, SHOWVERSION };
     static const struct option options[] = {
         { "max-frames", 1, 0, MAX }, { "screenshot-at", 1, 0, SHOTS }, { "screenshot-file", 1, 0, PATTERN },
         { "input", 1, 0, INPUT }, { "input2", 1, 0, INPUT2 }, { "audio", 1, 0, AUDIO }, { "frame-stats", 1, 0, STATS },
@@ -102,7 +102,7 @@ int main(int argc, char **argv)
         { "v32trace", 1, 0, TRACE }, { "v32trace-meta", 1, 0, META }, { "v32trace-labels", 1, 0, LABELS },
         { "v32trace-norestart", 0, 0, NORESTART }, { "v32trace-continue", 0, 0, CONTINUE }, { "fixed-rng", 2, 0, FIXEDRNG },
         { "v32kbd", 2, 0, DEVICE }, { "v32mouse", 2, 0, DEVICE }, { "v32dev-host", 1, 0, DEVICE }, { "v32io", 1, 0, V32IO },
-        { "frame-us", 1, 0, FRAMEUS }, { "exit-status", 0, 0, HALTSTATUS }, { "debug", 1, 0, DEBUG }, { "debug-from", 1, 0, DEBUGFROM }, { "late-cart", 1, 0, LATECART }, { 0 } };
+        { "frame-us", 1, 0, FRAMEUS }, { "exit-status", 0, 0, HALTSTATUS }, { "debug", 1, 0, DEBUG }, { "debug-from", 1, 0, DEBUGFROM }, { "late-cart", 1, 0, LATECART }, { "turbo", 0, 0, TURBO }, { "version", 0, 0, SHOWVERSION }, { 0 } };
     const char *bios = NULL, *cart = NULL, *dump = NULL, *stats_file = NULL, *shots = NULL, *trace = NULL, *audio = NULL;
     int time_it = 0, reload = 0, paint = 0, frame_us = 0, status = 0, late = 0, arrive = 0, expected = 0, c, which = 0;
     uint32_t limit = 0;
@@ -123,6 +123,8 @@ int main(int argc, char **argv)
         case RELOAD: reload = atoi(optarg); break;
         case PAINT: paint = 1; break;                  // paint every frame, as a window would
         case HOSTMATH: v32_set_host_math(1); break;
+        case SHOWVERSION: printf("v32emu-headless " VERSION "\n"); return 0;
+        case TURBO: v32_set_frame_cycles(2 * V32_MAXCYC); break;
         case PORT: pad_input_port = (uint8_t)atoi(optarg); break;
         case TRACE: trace = optarg; break;
         case META: v32trace_meta_file = (int8_t *)optarg; break;
@@ -148,7 +150,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: v32emu-headless -B BIOS [-M CARD] [--max-frames=N] [--screenshot-at=FRAMES --screenshot-file=PATTERN]\n"
                         "       [--input=SCRIPT] [--input2=SCRIPT] [--audio=FILE.wav] [--frame-stats=FILE.csv] [--dump=FILE] [--time] [--paint]\n"
                         "       [--v32trace=PREFIX [--v32trace-meta=FILE] [--v32trace-labels=FILE] [--v32trace-norestart] [--v32trace-continue]]\n"
-                        "       [--host-math] [--fixed-clock[=YEAR,DAY,SECONDS]] [--seed=N] [--fixed-rng[=N]] [--reload=N]\n"
+                        "       [--host-math] [--turbo] [--version] [--fixed-clock[=YEAR,DAY,SECONDS]] [--seed=N] [--fixed-rng[=N]] [--reload=N]\n"
                         "       [--v32kbd[=PORT]] [--v32mouse[=PORT]] [--v32io=SCRIPT] [--v32dev-host=N=SPEC] [--frame-us=N]\n"
                         "       [--debug=COMMANDS [--debug-from=FRAMES]] [--late-cart=N|@FRAME]\n"
                         "       [--exit-status: 0 HLT, 2 frame limit, 3 hardware error] [CART.v32]\n");

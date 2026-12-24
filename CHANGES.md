@@ -1,5 +1,14 @@
 # Changes
 
+## 20261224-dev, fifth build
+- **IDE: the panes can be resized.** Drag the borders between the files, the editor, the output and the emulator, and in the texture, tile map and music editors the one between the work and its tools. A double-click gives the usual size
+  back, the arrow keys work too, and the browser remembers it. `ide/panes.js`, `tests/panes_page.py`.
+- **Tile map editor: the tiles use the whole width** when they are below the map (they stayed 236 pixels wide), and more of them show when their pane is larger. The map is fitted again when its room changes, unless it was zoomed or moved.
+- **Turbo**: `--turbo`, or the menu's Options: up to 500000 cycles a frame instead of 250000. Percentages still mean a real console, so above 100 % a program needs turbo. Not kept for the next time. Also for `v32emu-headless`, and
+  `data-turbo` for a page. Needs v32sim 20261224-dev with `v32_set_frame_cycles()`.
+- **BIOSes of your own go into `~/.local/v32emu/bios/`** (no longer directly into `~/.local/v32emu/`). Options, BIOS lists every `.v32` there; one of another name than `StandardBios.v32` is only used by itself if no other BIOS is found.
+- **`--version`**, for `v32emu` and `v32emu-headless`.
+
 ## 20261224-dev, fourth build
 - **The sound no longer breaks up now and then.** The clocks of the screen and the sound card differ a little; the difference was made up with 33 ms of silence or by leaving out a frame. Now the sound is played a trifle faster or slower
   instead, more of it is kept waiting, and a short stall of the computer is made up for. On the desktop and in the page.

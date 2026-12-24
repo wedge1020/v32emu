@@ -8,7 +8,7 @@
 // this browser's IndexedDB.
 (() => {
 const box = document.querySelector('[data-v32emu]') || document.body.appendChild(document.createElement('div'));
-const set = { ...box.dataset };                        // cart, bios, card, features, fixedRng, hostMath, storage, options, title,
+const set = { ...box.dataset };                        // cart, bios, card, features, fixedRng, hostMath, turbo, storage, options, title,
                                                        // keyboard, mouse, dev-0 to dev-3, debug, play
 if ('options' in set)                                  // the page lets its address choose: ?cart=game.v32&features=-panel
   for (const [k, v] of new URLSearchParams(location.search)) set[k.replace(/-(.)/g, (m, c) => c.toUpperCase())] = v;
@@ -165,6 +165,7 @@ async function started() {
   if (list.length || set.cart) call('v32web_features', null, all.filter(has).join(',') || 'none');
   if (set.fixedRng !== undefined) call('v32web_fix_random', null, +set.fixedRng || 1);
   if ('hostMath' in set) call('v32web_host_math', null, 1);
+  if ('turbo' in set) call('v32web_turbo', null, 1);
   if ('play' in set && set.cart) await new Promise(go => {      // a click first: only then do browsers let a page make a sound
     const b = document.createElement('button'); b.className = 'main'; b.textContent = set.play || tr('Play');
     b.onclick = () => { b.remove(); go(); };

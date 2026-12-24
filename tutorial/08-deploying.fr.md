@@ -143,6 +143,7 @@ réservés par HTML à l’usage propre d’une page : ce sont les options de l
 | `data-card="FILE"` | la carte mémoire de départ, la première fois |
 | `data-fixed-rng[="N"]` | les mêmes nombres aléatoires (graine N, sinon 1) et la même horloge à chaque exécution |
 | `data-host-math` | instructions flottantes comme les calcule l’ordinateur du visiteur |
+| `data-turbo` | jusqu’à 500000 cycles par trame, le double de la console |
 | `data-keyboard="N"`, `data-mouse="N"` | le clavier est un v32kbd, la souris un v32mouse, sur la manette N, de 1 à 4 (sans numéro : 3 et 4) |
 | `data-dev-0="SPEC"` à `data-dev-3` | ce qu’il y a sur ce canal v32dev : `storage:FILE[,bytes][,ro][,sector=N]`, `storage:NAME,create=SECTORS`, `serial:host`, `serial:echo` |
 | `data-debug="FILES"` | les fichiers que lit le débogueur, à côté de la page, séparés par des virgules |

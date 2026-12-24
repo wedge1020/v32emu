@@ -71,6 +71,8 @@ cartucho ejecuta `HLT`, cosa que la mayoría de los juegos nunca hacen.
 | `--seed=N` | semilla inicial del generador aleatorio |
 | `--fixed-rng[=N]` | semilla `N` sea cual sea la que fije el programa |
 | `--host-math` | resultados en coma flotante como los da este ordenador |
+| `--turbo` | hasta 500000 ciclos por fotograma, el doble que la consola |
+| `--version` | mostrar la versión y terminar |
 | `--paint` | terminar la imagen de cada fotograma, como haría una ventana |
 | `--debug=COMMANDS`, `--debug-from=N` | ejecutar el depurador de v32sim con órdenes de un archivo, desde el encendido o tras `N` fotogramas |
 | `--v32kbd[=PORT]`, `--v32mouse[=PORT]`, `--v32dev-host=N=SPEC` | los dispositivos, como en el programa de ventana |
@@ -440,6 +442,7 @@ Estas no forman parte de `make test`. Los archivos `.js` se ejecutan bajo Node c
 | `page.py WEB ROMS V32IO DEBUGCART` | la página del emulador en Chromium: dispositivos, discos, terminal, depurador |
 | `pixels_page.py`, `tone_page.py`, `wave_page.py` | los editores de texturas, música y sonido en Chromium |
 | `tiles_page.py WEB` | el editor de mapas de baldosas, el optimizador y lo que puede decidir una página, en Chromium |
+| `panes_page.py WEB` | los bordes entre los paneles, en Chromium |
 | `menu/menu.py V32EMU BIOS TC` | el programa de ventana: el menú, los estados guardados, los ajustes, las carpetas y las tarjetas de memoria |
 | `ide_page.py WEB` | el IDE en Chromium |
 | `ide_firefox.py WEB FIREFOX GECKODRIVER` | el IDE en Firefox (necesita Selenium) |

@@ -73,6 +73,16 @@ if (!may.projects) box.querySelector('[data-id=projects]').hidden = true;
 for (const [a, id] of [['new', 'new'], ['import', 'import'], ['export', 'zip'], ['options', 'options'], ['get', 'rom'], ['build', 'build'], ['add', 'add'], ['wide', 'wide'], ['log', 'log']]) if (!may[a]) box.querySelector(`[data-id=${id}]`).hidden = true;
 const parts = Object.fromEntries([...box.querySelectorAll('[data-id]')].map(e => [e.dataset.id, e]));      // the emulator, added later, has ids of its own
 const $ = id => parts[id], on = (id, f) => { $(id).onclick = f; };
+{ // the borders between the files, the editor, the output and the emulator
+  const main = box.querySelector('main'), files = main.querySelector('aside'), output = main.querySelector('.output'), wideNow = () => box.classList.contains('wide');
+  const width = e => e.getBoundingClientRect().width, common = { on: main };
+  const borders = [
+    V32PANES.border({ pane: files, className: 'split-files', label: tr('Width of the files'), at: () => ({ ...common, key: 'files', down: false, sign: 1, lo: 80, hi: main.clientWidth - 240 - (wideNow() ? 0 : width($('machine'))), name: '--files' }) }),
+    V32PANES.border({ pane: $('machine'), className: 'split-machine', label: tr('Width of the emulator'), at: () => ({ ...common, key: 'machine', down: false, sign: -1, lo: 200, hi: main.clientWidth - 240 - width(files), name: '--machine' }) }),
+    V32PANES.border({ pane: output, className: 'split-output', label: tr('Height of the output'), at: () => ({ ...common, key: 'output', down: true, sign: -1, lo: 37, hi: main.clientHeight - 160, name: '--output' }) })];
+  main.append(...borders);
+  new ResizeObserver(() => { if (main.clientWidth) for (const b of borders) if (b.offsetParent) b.place(); }).observe(main);
+}
 
 // ---- what is kept: files by [drawer, project, path], projects by [drawer, name] ----
 let db;

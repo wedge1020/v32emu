@@ -15,7 +15,14 @@
 .v32ide button.danger { background: #8f2f27; border-color: #b8453a; }
 .v32ide header select { min-width: 9em; max-width: 16em; font-weight: 600; }
 .v32ide header select[data-id=language] { min-width: 0; font-weight: 400; }
-.v32ide main { flex: 1; min-height: 0; display: grid; grid-template: "files edit machine" minmax(0, 1fr) "files output machine" minmax(90px, 26%) / 170px minmax(320px, 1fr) minmax(360px, max(44%, min(641px, 50%))); }
+.v32ide main { flex: 1; min-height: 0; display: grid; grid-template: "files edit machine" minmax(0, 1fr) "files output machine" var(--output, minmax(90px, 26%)) / var(--files, 170px) minmax(240px, 1fr) var(--machine, minmax(360px, max(44%, min(641px, 50%)))); }
+/* the borders that can be dragged: a strip over the line, 9 pixels to get hold of */
+.v32ide .split { position: relative; z-index: 4; flex: none; width: 9px; margin: 0 -4px 0 -5px; cursor: col-resize; touch-action: none; user-select: none; }
+.v32ide .split.down { width: auto; height: 9px; margin: -5px 0 -4px; cursor: row-resize; }
+.v32ide .split::after { content: ''; position: absolute; inset: 0 3px; border-radius: 2px; transition: background .12s; } .v32ide .split.down::after { inset: 3px 0; }
+.v32ide .split:hover::after { background: var(--dim); } .v32ide .split:is(.held, :focus-visible)::after { background: var(--mark); } .v32ide .split:focus-visible { outline: none; }
+.v32ide .split-files { grid-area: files; justify-self: end; margin: 0 -4px 0 0; } .v32ide .split-machine { grid-area: machine; justify-self: start; margin: 0 0 0 -4px; }
+.v32ide .split-output { grid-area: output; align-self: start; margin: -4px 0 0 !important; }
 .v32ide aside { grid-area: files; border-right: 1px solid var(--line); overflow: auto; }
 .v32ide .title, .v32ide .name { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 4px 12px; color: var(--dim); font-size: 13px; }
 .v32ide .name { color: var(--text); border-bottom: 1px solid var(--line); }
@@ -46,11 +53,11 @@
 .v32ide dialog label { display: grid; gap: 4px; } .v32ide dialog label.row { display: flex; gap: 8px; align-items: baseline; }
 .v32ide dialog fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; } .v32ide dialog legend { padding: 0 0 6px; color: var(--dim); }
 .v32ide dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; }
-.v32ide.wide main { grid-template: "files edit" minmax(0, 1fr) "files output" minmax(70px, 16%) / 170px minmax(0, 1fr); }
-.v32ide.wide .machine { display: none; }
+.v32ide.wide main { grid-template: "files edit" minmax(0, 1fr) "files output" var(--output, minmax(70px, 16%)) / var(--files, 170px) minmax(0, 1fr); }
+.v32ide.wide :is(.machine, .split-machine) { display: none; }
 .v32ide button[aria-pressed=true] { border-color: var(--mark); color: var(--mark); }
 @media (max-width: 1000px) {
-  .v32ide [data-id=wide] { display: none; }
+  .v32ide [data-id=wide], .v32ide main > .split { display: none; }
   .v32ide { height: auto; min-height: 100vh; }
   .v32ide main { grid-template: "files" auto "edit" 60vh "output" auto "machine" auto / minmax(0, 1fr); }
   .v32ide aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 30vh; } .v32ide .machine { border-left: 0; border-top: 1px solid var(--line); }

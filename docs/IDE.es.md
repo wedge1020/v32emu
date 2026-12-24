@@ -81,10 +81,18 @@ Si un archivo `.c` se llama como el programa (`main.c`) y ningún archivo `.cpp`
 
 El depurador conoce los archivos por su nombre sin carpeta: dos archivos con el mismo nombre en carpetas distintas son para él el mismo.
 
+## Los paneles
+
+Arrastra los bordes para dar más o menos sitio a un panel: entre los archivos, el editor, la salida y el emulador, y en los editores de texturas, mapas
+de baldosas y música entre el trabajo y sus herramientas (a su lado, o debajo cuando el editor es estrecho). Un doble clic devuelve el tamaño
+habitual. Con el teclado: Tab hasta un borde, luego las flechas (con Mayús, pasos mayores), e Intro para el tamaño habitual. El navegador recuerda los
+tamaños, para todos los proyectos. En una ventana de menos de 1000 píxeles de ancho los paneles van uno debajo de otro, y solo quedan los bordes de
+dentro de los editores.
+
 ## Las imágenes y sus regiones
 
 Un clic en un archivo `.png` lo abre en el editor de texturas; **+** con un nombre que termine en `.png` crea uno nuevo. **Ancho** aparta el
-emulador para tener más sitio, hasta el siguiente Ejecutar. Las imágenes se guardan exactamente, incluido el color de los píxeles transparentes.
+emulador para tener más sitio, hasta el siguiente Ejecutar. Los bordes entre los paneles se pueden [mover](#los-paneles). Las imágenes se guardan exactamente, incluido el color de los píxeles transparentes.
 
 | herramienta | tecla | |
 |---|---|---|
@@ -224,6 +232,6 @@ tu lado.
 ## Por dentro
 
 `ide/build.js` crea un cartucho a partir de un conjunto de archivos y no sabe de ninguna página (`tests/ide.js` lo ejecuta en Node); `ide/worker.js` lo ejecuta fuera del hilo de la página;
-`ide/pixels.js`, `ide/tiles.js`, `ide/tone.js` e `ide/wave.js` son los editores de texturas, mapas de baldosas, música y sonido, sin dependencias; `ide/tmx.js` lee y escribe los archivos de Tiled; `ide/audio.js` e
+`ide/panes.js` tiene los bordes que se pueden mover; `ide/pixels.js`, `ide/tiles.js`, `ide/tone.js` e `ide/wave.js` son los editores de texturas, mapas de baldosas, música y sonido, sin dependencias; `ide/tmx.js` lee y escribe los archivos de Tiled; `ide/audio.js` e
 `ide/audio/` decodifican sonidos y ejecutan V32SYNTH en WebAssembly; `ide/editor.mjs` es CodeMirror 6, empaquetado por `tools/editor.sh` en el `editor.js` incluido en el repositorio; `ide/ide.js` es la página. Maneja el emulador a través de
 `window.v32emu` (el final de `web/page.js`), que otras páginas pueden usar igualmente.

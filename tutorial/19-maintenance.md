@@ -57,6 +57,7 @@ The test names are explained under [The tests](#the-tests). "IDE tests" means th
 | `tools/v32page.py` | `build` | write a page and open it |
 | `ide/build.js` | `build` | all IDE tests, `tests/ide_page.py`, `tests/tiles_page.py` |
 | `ide/tmx.js`, `ide/tiles.js`, `ide/tiles.css` | `build` | `tests/ide_paths.js`, `tests/tiles_page.py` |
+| `ide/panes.js` | `build` | `tests/panes_page.py` |
 | the `data-` attributes of the IDE, `LANGS` | `build` | `tests/tiles_page.py`; [chapter 21](21-configuring-the-ide.md) |
 | `ide/ide.js`, `ide/ide.css`, `ide/templates.js`, `ide/worker.js` | `build` | `tests/ide_page.py`, `tests/ide_firefox.py` |
 | `ide/pixels.js`, `ide/tone.js`, `ide/wave.js` | `build` | `pixels_page.py`, `tone_page.py`, `wave_page.py` |
@@ -310,6 +311,7 @@ export V32CS=$V32_TOOLS_SRC/v32cs V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/s
 | `python3 tests/wave_page.py` | numpy, the sounds, v32cs | 49 s |
 | `python3 tests/ide_page.py build/web` | | 48 s |
 | `python3 tests/tiles_page.py build/web` | Pillow | 15 s |
+| `python3 tests/panes_page.py build/web` | Pillow | 20 s |
 | `python3 tests/page.py build/web ROMS ../v32io BENCH` | cartridges made as the script's first lines describe | 94 s |
 | `python3 tests/cards_page.py build/web` | | 16 s |
 | `python3 tests/ide_firefox.py build/web FIREFOX GECKODRIVER` | selenium, a Firefox | not run for this chapter |

@@ -150,7 +150,8 @@ function make(parent, on = {}) {
   // ---- drawing the map ----
   const cell = () => [S.map.tw * S.zoom, S.map.th * S.zoom];
   function redraw() { if (!frame && !hidden) frame = requestAnimationFrame(() => { frame = 0; draw(); }); }
-  function fit() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !S.map) return; const z = Math.min((w - 24) / (W() * S.map.tw), (h - 24) / (H() * S.map.th)); S.zoom = z >= 1 ? Math.min(8, Math.floor(z)) : z; const [cw, ch] = cell(); S.ox = Math.round((w - W() * cw) / 2); S.oy = Math.round((h - H() * ch) / 2); needFit = false; }
+  let fitted = [];              // where fit() put it. If it is still there when the room changes, it is fitted again
+  function fit() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !S.map) return; const z = Math.min((w - 24) / (W() * S.map.tw), (h - 24) / (H() * S.map.th)); S.zoom = z >= 1 ? Math.min(8, Math.floor(z)) : z; const [cw, ch] = cell(); S.ox = Math.round((w - W() * cw) / 2); S.oy = Math.round((h - H() * ch) / 2); needFit = false; fitted = [S.zoom, S.ox, S.oy]; }
   function draw() {
     const w = stage.clientWidth, h = stage.clientHeight, r = devicePixelRatio || 1; if (!w || !h) return;
     if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r)) { canvas.width = Math.round(w * r); canvas.height = Math.round(h * r); }
@@ -325,7 +326,9 @@ function make(parent, on = {}) {
     if (w * h > V32TMX.MOST) return on.error?.(tr('{0} x {1} tiles are too many: at most {2}', w, h, V32TMX.MOST));
     change(() => { for (const l of S.map.layers) { const t = new Uint32Array(w * h); for (let y = 0; y < Math.min(h, oh); y++) t.set(l.tiles.subarray(y * ow, y * ow + Math.min(w, ow)), y * w); l.tiles = t; } S.map.width = w; S.map.height = h; }); needFit = true;
   };
-  new ResizeObserver(() => { root.classList.toggle('px-narrow', root.clientWidth < 560); if (!hidden) { palette(); redraw(); } }).observe(root);
+  const middle = root.querySelector('.px-middle'), split = V32PANES.side({ root, middle, pane: root.querySelector('.px-side'), key: 'tiles', narrow: 'px-narrow', label: tr('Size of the tools'), changed: () => { palette(); redraw(); } });
+  new ResizeObserver(() => { root.classList.toggle('px-narrow', root.clientWidth < 560); if (!hidden && root.clientWidth) { split.place(); palette(); redraw(); } }).observe(middle);
+  new ResizeObserver(() => { if (S.map && !drag && S.zoom === fitted[0] && S.ox === fitted[1] && S.oy === fitted[2]) needFit = true; redraw(); }).observe(stage);
 
   async function show(name, data) {
     up(); await flush(); hidden = false;

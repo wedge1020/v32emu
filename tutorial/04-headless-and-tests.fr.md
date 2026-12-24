@@ -71,6 +71,8 @@ cartouche exécute `HLT`, ce que la plupart des jeux ne font jamais.
 | `--seed=N` | graine initiale du générateur aléatoire |
 | `--fixed-rng[=N]` | graine `N` quelle que soit la graine que fixe le programme |
 | `--host-math` | résultats flottants comme les donne cet ordinateur |
+| `--turbo` | jusqu’à 500000 cycles par trame, le double de la console |
+| `--version` | afficher la version et terminer |
 | `--paint` | terminer l’image de chaque trame, comme le ferait une fenêtre |
 | `--debug=COMMANDS`, `--debug-from=N` | exécuter le débogueur de v32sim avec les commandes d’un fichier, dès la mise sous tension ou après `N` trames |
 | `--v32kbd[=PORT]`, `--v32mouse[=PORT]`, `--v32dev-host=N=SPEC` | les périphériques, comme dans le programme à fenêtre |
@@ -442,6 +444,7 @@ Ils ne font pas partie de `make test`. Les fichiers `.js` s’exécutent sous No
 | `ide_page.py WEB` | l’IDE dans Chromium |
 | `ide_firefox.py WEB FIREFOX GECKODRIVER` | l’IDE dans Firefox (demande Selenium) |
 | `tiles_page.py WEB` | l’éditeur de cartes de tuiles, l’optimiseur et ce qu’une page peut décider, dans Chromium |
+| `panes_page.py WEB` | les bords entre les volets, dans Chromium |
 | `menu/menu.py V32EMU BIOS TC` | le programme à fenêtre : le menu, les sauvegardes d’état, les réglages, les dossiers et les cartes mémoire |
 
 `TOOLS` est `build/ide` et `WEB` est `build/web`. Certains tests en Python cherchent les projets des outils dans le répertoire désigné

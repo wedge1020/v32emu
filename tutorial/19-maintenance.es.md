@@ -57,6 +57,7 @@ Los nombres de las pruebas se explican en [Las pruebas](#las-pruebas). "Pruebas 
 | `tools/v32page.py` | `build` | genera una página y ábrela |
 | `ide/build.js` | `build` | todas las pruebas del IDE, `tests/ide_page.py`, `tests/tiles_page.py` |
 | `ide/tmx.js`, `ide/tiles.js`, `ide/tiles.css` | `build` | `tests/ide_paths.js`, `tests/tiles_page.py` |
+| `ide/panes.js` | `build` | `tests/panes_page.py` |
 | los atributos `data-` del IDE, `LANGS` | `build` | `tests/tiles_page.py`; [capítulo 21](21-configuring-the-ide.es.md) |
 | `ide/ide.js`, `ide/ide.css`, `ide/templates.js`, `ide/worker.js` | `build` | `tests/ide_page.py`, `tests/ide_firefox.py` |
 | `ide/pixels.js`, `ide/tone.js`, `ide/wave.js` | `build` | `pixels_page.py`, `tone_page.py`, `wave_page.py` |
@@ -311,6 +312,7 @@ export V32CS=$V32_TOOLS_SRC/v32cs V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/s
 | `python3 tests/ide_page.py build/web` | | 48 s |
 | `python3 tests/page.py build/web ROMS ../v32io BENCH` | cartuchos hechos como describen las primeras líneas del script | 94 s |
 | `python3 tests/tiles_page.py build/web` | Pillow | 15 s |
+| `python3 tests/panes_page.py build/web` | Pillow | 20 s |
 | `python3 tests/cards_page.py build/web` | | 16 s |
 | `python3 tests/ide_firefox.py build/web FIREFOX GECKODRIVER` | selenium, un Firefox | no ejecutada para este capítulo |
 

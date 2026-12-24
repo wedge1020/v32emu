@@ -12,7 +12,7 @@
 // The program's: what `make install` and `make sysinstall` put beside it.
 const char *files_home(const char *folder);         // "cards/": the whole path, with / at its end
 char *files_bios(void);                             // the one of the settings, else the first that is found; to be freed; NULL: nowhere
-bool  files_bios_at(int i, const char **path);      // the places looked at, 0, 1...; NULL: nothing there. false: no more
+bool  files_bios_at(int i, const char **path);      // the places looked at, 0, 1..., then all else in ~/.local/v32emu/bios/; NULL: nothing there. false: no more
 const char *files_name(const char *path);           // without its folders
 
 // GAME.memc in cards/, made if it is not there; NULL with a message if there can be none. To be freed.

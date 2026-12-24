@@ -43,6 +43,7 @@ programme sous macOS et y a joué avec un contrôleur Bluetooth. Une vraie souri
 - [Des exécutions qui se répètent](#des-exécutions-qui-se-répètent)
   - [Nombres aléatoires et horloge figés](#nombres-aléatoires-et-horloge-figés)
   - [Les calculs de l’hôte](#les-calculs-de-lhôte)
+  - [Turbo](#turbo)
 - [Le débogueur dans la fenêtre](#le-débogueur-dans-la-fenêtre)
 - [L’enregistrement V32TRACE](#lenregistrement-v32trace)
 - [À l’intérieur : le menu et les fichiers](#à-lintérieur-le-menu-et-les-fichiers)
@@ -71,7 +72,7 @@ Vircon32 ne fait rien sans BIOS. Le programme prend le premier de :
 2. la variable d’environnement `V32BIOS`
 3. celui des [réglages](#le-fichier-des-réglages), `bios=` : celui choisi dans le menu, ou le premier `StandardBios.v32` trouvé
 4. `StandardBios.v32` dans le répertoire du programme lui-même (et non le répertoire courant)
-5. `StandardBios.v32` dans `~/.local/v32emu/`, ou dans `~/.local/v32emu/bios/`
+5. `StandardBios.v32` dans `~/.local/v32emu/bios/`, l’endroit pour vos propres BIOS ; le menu montre tous les `.v32` qui s’y trouvent
 6. là où l’émulateur d’origine le place : `/usr/local/Vircon32/Emulator/Bios/StandardBios.v32` (avec un autre `PREFIX` à la
    compilation, sous celui-ci), ou le même endroit relativement au programme, `../Vircon32/Emulator/Bios/`
 7. le StubBios installé avec v32emu
@@ -102,6 +103,8 @@ commande est alors abandonnée : déposez le BIOS, puis la cartouche.
 | `--features=LIST` | ne permettre que certaines choses ([plus bas](#restreindre-les-fonctions)) |
 | `--fixed-rng[=N]` | les mêmes nombres aléatoires (graine `N`, 1 par défaut) et la même horloge à chaque exécution |
 | `--host-math` | les instructions flottantes comme les calcule cet ordinateur |
+| `--turbo` | jusqu’à 500000 cycles par trame, le double de la console ([turbo](#turbo)) |
+| `--version` | afficher la version et terminer |
 | `--v32kbd[=PORT]` | un clavier v32io sur le port de manette `PORT`, de 0 à 3, 2 par défaut |
 | `--v32mouse[=PORT]` | une souris v32io sur le port `PORT`, 3 par défaut |
 | `--mouse-counts=N` | de combien la vraie souris se déplace pour un pas du v32mouse, de 1 à 16, 2 par défaut |
@@ -199,7 +202,7 @@ l’Entrée qui a choisi **Continuer à jouer** n’appuie donc pas sur Start.
 | **Carte mémoire** | **Actuellement :** le fichier utilisé ; **À chaque jeu sa carte, créée toute seule** ; **Une autre carte** ; **Une nouvelle carte vide** ; **Sans carte** |
 | **Commandes** | quelle manette le clavier joue ; quel contrôleur est sur quelle manette ([c’est conservé](#manettes)) ; **Touches** et **Boutons du contrôleur** (choisissez une ligne, puis appuyez sur la nouvelle) ; **Touches et boutons d’origine** ; le clavier et la souris v32io, et de combien la souris se déplace pour un pas |
 | **Image et son** | plein écran, taille de la fenêtre, image lissée, son, volume |
-| **Options** | langue, [BIOS](#le-bios), [CPU et GPU sur l’image](#cpu-et-gpu-sur-limage), panneau de débogage, **Arrêter dans le débogueur**, nombres aléatoires figés, les calculs flottants de cet ordinateur, enregistrer une V32TRACE ; le dossier de vos fichiers et la version |
+| **Options** | langue, [BIOS](#le-bios), [CPU et GPU sur l’image](#cpu-et-gpu-sur-limage), panneau de débogage, **Arrêter dans le débogueur**, nombres aléatoires figés, les calculs flottants de cet ordinateur, [turbo](#turbo), enregistrer une V32TRACE ; le dossier de vos fichiers et la version |
 
 Une touche ou un bouton qu’une autre fonction possède déjà échange sa place avec elle. Échap, F1 à F12 et la touche à gauche du `1`
 restent propres à v32emu, et Back et Guide restent ceux du menu. La liste de fichiers montre les dossiers et les fichiers du genre
@@ -223,6 +226,7 @@ essayé), ou dans le dossier nommé par la variable d’environnement `V32EMU_HO
 
 | dedans | quoi |
 |---|---|
+| `~/.local/v32emu/bios/` | vos propres BIOS ; le menu les montre |
 | `~/.local/v32emu/cards/` | les cartes mémoire |
 | `~/.local/v32emu/states/` | les sauvegardes d’état |
 | `~/.local/v32emu/screenshots/` | les images enregistrées depuis le menu (`.png` ; `.bmp` avec une SDL antérieure à la 3.4) |
@@ -483,6 +487,18 @@ seconde 0).
 Par défaut, les résultats flottants et le dessin avec rotation sont les mêmes sur tous les ordinateurs et navigateurs ([chapitre
 2](02-building.fr.md#options-de-compilation-et-déterminisme)). `--host-math` les calcule avec la bibliothèque mathématique de votre système et le comportement de son
 compilateur, comme le fait la ConsoleLogic d’origine. Utilisez-la pour comparer avec une ConsoleLogic compilée sur la même machine.
+
+### Turbo
+
+La console exécute au plus 250000 instructions par trame. Avec `--turbo`, ou **Turbo** dans les Options du menu, c’est jusqu’à 500000, et rien d’autre ne
+change : 60 trames par seconde, le même son, la même limite pour le GPU. Un programme qui n’a pas besoin de plus se comporte de la même façon, sauf
+s’il compte lui-même les cycles. Cela sert à voir si un jeu saccadé ne manque que de cycles, et pour des programmes qui ne sont pas (encore)
+destinés à une vraie console.
+
+Un programme qui a besoin du turbo ne tourne pas aussi bien sur une vraie console ni dans l’émulateur d’origine. Pour que personne ne l’oublie, le turbo
+n’est pas conservé pour la fois suivante, le coin de l’image affiche `TURBO`, et les pourcentages se rapportent toujours aux 250000 d’une vraie console :
+au-delà de 100 %, le programme a besoin du turbo. En le changeant, les mesures recommencent. L’option `--turbo` de v32sim est autre chose : elle
+arrive seulement plus vite au même résultat.
 
 ## Le débogueur dans la fenêtre
 

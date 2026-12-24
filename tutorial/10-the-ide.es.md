@@ -307,7 +307,7 @@ En una máquina nativa ejecutarías primero `png2vircon` y `wav2vircon`. En el I
 
 Las texturas miden como máximo 1024 x 1024 píxeles, un título tiene como máximo 63 caracteres, y una BIOS tiene exactamente una textura y un sonido. Un archivo que no se encuentra produce un error que lo nombra y dice que ningún archivo de construcción explica de dónde sale.
 
-Los editores de texturas, mapas de baldosas, música y sonidos se abren al hacer clic en un archivo `.png`, `.tmx`, `.tone` o de sonido. Los capítulos [13](13-textures.es.md), [20](20-tile-maps.es.md) y [14](14-sound.es.md) tratan de ellos. **Ancho** oculta el emulador para dejarles sitio.
+Los editores de texturas, mapas de baldosas, música y sonidos se abren al hacer clic en un archivo `.png`, `.tmx`, `.tone` o de sonido. Los capítulos [13](13-textures.es.md), [20](20-tile-maps.es.md) y [14](14-sound.es.md) tratan de ellos. **Ancho** oculta el emulador para dejarles sitio, y los bordes entre los paneles, también dentro de los editores, se pueden arrastrar; un doble clic devuelve el tamaño habitual.
 
 ## Abrir carpeta, Importar y Exportar
 

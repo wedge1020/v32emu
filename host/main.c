@@ -9,6 +9,7 @@
 #define EMSCRIPTEN_KEEPALIVE
 #endif
 #include "v32core.h"
+#include <stdio.h>
 #include "version.h"
 #include "panel.h"
 #include "trace.h"
@@ -36,6 +37,7 @@ static char *bios_path, *cart_path, *card_path;
 static char  cart_name[1024];                      // of the cartridge that is in, "" = none
 static char  notice[256], bios_name[256], bios_in[1024];      // bios_in: the file, "" = none
 static bool  host_math;
+static bool  turbo;                                // twice the console's instructions a frame. Not kept: a game that needs it does not run well on a real one
 static Uint64 notice_until;
 static host_load host;
 static int  corner, last_corner = 1;               // where CPU and GPU are shown: 0 nowhere, 1 top left, 2 top right, 3 bottom left, 4 bottom right
@@ -500,6 +502,7 @@ EMSCRIPTEN_KEEPALIVE double v32web_ms(void) { return host.ms; }
 EMSCRIPTEN_KEEPALIVE double v32web_fps(void) { return host.fps; }
 EMSCRIPTEN_KEEPALIVE int  v32web_recording(void) { return trace_recording(); }
 EMSCRIPTEN_KEEPALIVE void v32web_host_math(int yes) { v32_set_host_math(yes); }
+EMSCRIPTEN_KEEPALIVE void v32web_turbo(int yes) { turbo = yes; v32_set_frame_cycles(yes ? TURBO_CYCLES : 0); panel_restart(); }
 EMSCRIPTEN_KEEPALIVE int  v32web_frames(void) { v32_stats s; v32_get_stats(&s); return (int)s.frame; }
 
 EMSCRIPTEN_KEEPALIVE void v32web_keyboard(int port) { if (port != devices_keyboard_port()) set_devices(port, devices_mouse_port() == port ? -1 : devices_mouse_port()); }
@@ -806,7 +809,7 @@ enum { OWN_CARD, OPEN_CARD, NEW_CARD, NO_CARD };
 enum { KEYBOARD, PAD_0, KEYS = PAD_0 + PADS, BUTTONS, STANDARD, V32KBD, V32MOUSE, COUNTS };
 enum { FULLSCREEN, SIZE, SMOOTH, VOLUME, SOUND };
 enum { OTHER_BIOS = 100 };                          // before it: the BIOSes that were found
-enum { LANGUAGE, BIOS, CORNER, PANEL, DEBUGGER, RANDOM, HOST_MATH, TRACE, FOLDER };
+enum { LANGUAGE, BIOS, CORNER, PANEL, DEBUGGER, RANDOM, HOST_MATH, TURBO, TRACE, FOLDER };
 
 static void cart_build(void)
 {
@@ -1051,6 +1054,7 @@ static void options_build(void)
     if (features & F_DEBUGGER) menu_add(DEBUGGER, running ? 0 : MENU_OFF, T("Stop in the debugger (F9)"), "");
     if (features & F_RANDOM) menu_add(RANDOM, MENU_TURN, T("The same random numbers in every run (F6)"), on_off(fixed_random));
     menu_add(HOST_MATH, MENU_TURN, T("This computer's own float arithmetic"), on_off(host_math));
+    menu_add(TURBO, MENU_TURN, T("Turbo: 500000 cycles a frame, not 250000"), on_off(turbo));
     if (features & F_TRACE) menu_add(TRACE, cart_name[0] ? 0 : MENU_OFF, T("Record a V32TRACE (F7)"), on_off(trace_recording()));
     menu_add(-1, MENU_TEXT, "", "");
     menu_add(-1, MENU_TEXT, T("Your files:"), files_home(""));
@@ -1072,6 +1076,7 @@ static void options_act(int id, int turn)
     case DEBUGGER: menu_close(); if (!v32dbg_stopped()) v32web_command('b'); break;
     case RANDOM: v32web_command('e'); break;
     case HOST_MATH: v32_set_host_math(host_math = !host_math); break;
+    case TURBO: v32web_turbo(!turbo); break;
     case TRACE: v32web_command('t'); break;
     }
 }
@@ -1155,6 +1160,7 @@ static void choose_language(int argc, char **argv)
 SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
 {
     (void)state;
+    for (int i = 1; i < argc; i++) if (!SDL_strcmp(argv[i], "--version")) { printf("v32emu " VERSION "\n"); return SDL_APP_SUCCESS; }
     choose_language(argc, argv);
     for (int i = 1; i < argc; i++) {
         int used = trace_option(argc, argv, i);
@@ -1169,21 +1175,24 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
             if (argv[i][11] == '=') seed = (uint32_t)SDL_strtoul(argv[i] + 12, NULL, 0);
             fix_random(true);
         }
+        else if (!SDL_strcmp(argv[i], "--turbo")) v32web_turbo(1);
         else if (!SDL_strcmp(argv[i], "--host-math")) v32_set_host_math(host_math = true);
         else if (!SDL_strncmp(argv[i], "--mouse-counts=", 15)) mouse_counts = SDL_clamp(SDL_atoi(argv[i] + 15), 1, 16);
         else if (argv[i][0] != '-') cart_path = argv[i];
         else if (SDL_strncmp(argv[i], "--lang=", 7)) {     // --lang has been read
-            SDL_Log("v32emu " VERSION "\n%s%s%s%s%s%s%s%s%s%s",
+            SDL_Log("v32emu " VERSION "\n%s%s%s%s%s%s%s%s%s%s%s%s",
                     T("usage: v32emu [-B BIOS.v32] [-M CARD.memc] [options] [CART.v32]\n"),
-                    T("The BIOS: -B, else $V32BIOS, else StandardBios.v32 beside the program, in ~/.local/v32emu or in /usr/local/Vircon32/Emulator/Bios.\n"),
+                    T("The BIOS: -B, else $V32BIOS, else StandardBios.v32 beside the program, in ~/.local/v32emu/bios or in /usr/local/Vircon32/Emulator/Bios.\n"),
                     T("  --panel               start with the debug panel open\n"),
                     T("  --features=LIST       only these of open,restart,panel,random,trace,fullscreen,devices,debugger,menu; or -panel,-trace: all but these\n"),
                     T("  --fixed-rng[=N]       the same random numbers (seed N, default 1) and clock in every run (F6)\n"),
                     T("  --host-math           float instructions as this computer does them, not the same everywhere\n"),
+                    T("  --turbo               up to 500000 cycles a frame, twice what the console has\n"),
                     devices_help(),
                     T("  --mouse-counts=N      how far the mouse moves for one step, 1-16 (default 2)\n"),
                     T("  --lang=en|es|fr       the language of v32emu's own texts (default: $V32EMU_LANG, else the computer's)\n"),
-                    trace_help());
+                    trace_help(),
+                    T("  --version             print the version and end\n"));
             return SDL_APP_FAILURE;
         }
     }
@@ -1230,6 +1239,7 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
     if (!bios_path && !(bios_path = (char *)SDL_getenv("V32BIOS"))) bios_path = found = files_bios();
     if (found && !setting("bios", "")[0] && !SDL_strcmp(name_of(found), "StandardBios.v32")) set_setting("bios", found);    // from now on it is this one, until another is chosen
     settings_begin();
+    files_home("bios/");                           // there to put them in
     size_t size;
     void *data = bios_path ? SDL_LoadFile(bios_path, &size) : NULL;
     if (data && !v32_load_bios(bios_path, data, size)) { SDL_strlcpy(bios_name, name_of(bios_path), sizeof bios_name); SDL_strlcpy(bios_in, bios_path, sizeof bios_in); }

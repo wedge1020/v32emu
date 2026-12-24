@@ -307,7 +307,7 @@ En natif, vous exécuteriez d’abord `png2vircon` et `wav2vircon`. Dans l’IDE
 
 Les textures font au plus 1024 x 1024 pixels, un titre au plus 63 caractères, et un BIOS a exactement une texture et un son. Un fichier introuvable donne une erreur qui le nomme et dit qu’aucun fichier de compilation n’explique d’où il vient.
 
-Les éditeurs de textures, de cartes de tuiles, de musique et de sons s’ouvrent quand vous cliquez sur un fichier `.png`, `.tmx`, `.tone` ou un fichier son. Les chapitres [13](13-textures.fr.md), [20](20-tile-maps.fr.md) et [14](14-sound.fr.md) en traitent. **Élargir** range l’émulateur pour leur laisser de la place.
+Les éditeurs de textures, de cartes de tuiles, de musique et de sons s’ouvrent quand vous cliquez sur un fichier `.png`, `.tmx`, `.tone` ou un fichier son. Les chapitres [13](13-textures.fr.md), [20](20-tile-maps.fr.md) et [14](14-sound.fr.md) en traitent. **Élargir** range l’émulateur pour leur laisser de la place, et les bords entre les volets, à l’intérieur des éditeurs aussi, se font glisser ; un double-clic rend la taille habituelle.
 
 ## Ouvrir dossier, Importer et Exporter
 
