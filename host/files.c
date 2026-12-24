@@ -251,7 +251,8 @@ void settings_begin(void)
         "#   keyboard=N           the gamepad that the keyboard plays: 1 to 4, or 0",
         "#   controller.ID=N ...  the gamepad of that controller: 1 to 4, or 0. Written when you choose in the menu, Controls",
         "#   key.A=X  button.A=b  keys and controller buttons for Left Right Up Down Start A B X Y L R",
-        "#   language=en|es|fr  size=N  fullscreen=1  smooth=1  volume=0..100  muted=1  panel=1", "" };
+        "#   language=en|es|fr  size=N  fullscreen=1  smooth=1  volume=0..100  muted=1  panel=1",
+        "#   load=N               CPU and GPU over the picture: 1 top left, 2 top right, 3 bottom left, 4 bottom right, or 0", "" };
     read_settings();
     for (int i = 0; i < lines; i++) if (!line[i].value) return;
     line = SDL_realloc(line, (size_t)(lines + (int)SDL_arraysize(about)) * sizeof *line);

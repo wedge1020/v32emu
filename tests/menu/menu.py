@@ -60,6 +60,7 @@ try:
     check('Esc, Quit', e.end() == 0); check('a card of its own is made in ~/.local/v32emu/cards', os.path.getsize(at_home('a', 'cards/game.memc')) == 8 + 0x100000)
     e = Emulator('a', 'one/game.v32'); x0 = e.star(); n1, s4 = e.number(40), e.number(80); check('what the program saved is there the next time', n1 != n0 and s4 != s2)
     e.key('F2'); time.sleep(4); n2 = e.number(40); check('and after F2', n2 not in (n0, n1) and e.number(80) == s4); e.p.kill(); e.p.wait()
+    e = Emulator('a', 'one/game.v32'); e.key('F3'); check('F3: the load in the corner', e.picture().getpixel((6, 60)) != (0, 0, 255) or e.picture().getpixel((6, 10)) != (0, 0, 255)); e.key('F3'); check('and off', e.picture().getpixel((6, 10)) == (0, 0, 255) and settings('a')['load'] == '0'); e.p.kill(); e.p.wait()
     e = Emulator('a', 'two/game.v32'); check('another cartridge called game.v32 has its own card', e.number(80) == s2 and os.path.exists(at_home('a', 'cards/game (Two).memc')), os.listdir(at_home('a', 'cards'))); e.end()
 
     e = Emulator('a', 'one/game.v32'); e.press('Right', True); time.sleep(1); e.press('Right', False); x1 = e.star(); check('it plays', x1 > 150, x1)

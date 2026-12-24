@@ -74,7 +74,7 @@ file and load it back). The browser page starts with StubBios, and remembers ano
 | A, B | X, Z | X, Y | S, A |
 | L, R | Q, W | | |
 
-Controllers take gamepads 1 to 4 in the order found; the menu gives each its own gamepad, and v32emu remembers it. F2 restarts, F6 to F8 are described below, F11 is full screen, **Esc opens the menu** (not in a browser, whose page has its buttons).
+Controllers take gamepads 1 to 4 in the order found; the menu gives each its own gamepad, and v32emu remembers it. F2 restarts, **F3 shows CPU and GPU load over the picture** (not in a browser), F6 to F8 are described below, F11 is full screen, **Esc opens the menu** (not in a browser, whose page has its buttons).
 
 ## The menu
 
@@ -88,7 +88,7 @@ Ctrl+Alt+Esc). It works with the arrow keys and Enter, the mouse, or a controlle
 | Save, Load the state | nine slots for each cartridge (left and right choose). The files are v32sim's: `restore FILE` reads them there too. A state has the memory card in it, so loading one also puts the card back |
 | Controls | which gamepad the keyboard plays, which controller is on which gamepad (kept for each controller), keys and controller buttons, the v32io keyboard and mouse |
 | Picture and sound | full screen, size, smooth, volume |
-| Options | language, BIOS (another one restarts the console, with the same cartridge), debug panel and debugger, fixed random numbers, this computer's float arithmetic, V32TRACE |
+| Options | CPU and GPU over the picture, language, BIOS (another one restarts the console, with the same cartridge), debug panel and debugger, fixed random numbers, this computer's float arithmetic, V32TRACE |
 | Save a picture of the screen | 640 x 360, as the console draws it |
 
 Settings are kept, but for those that make a run different (random numbers, float arithmetic, trace, v32io devices, another card): these last until v32emu ends. What the command line says goes first and is not kept.

@@ -138,6 +138,7 @@ Le débogueur est le code même de v32sim et répond en anglais, comme la plupar
 | Q, W | boutons L, R |
 | `` ` `` (à gauche du `1`) | ouvre et ferme le panneau de débogage |
 | F2 | redémarrer (éteindre puis rallumer) |
+| F3 | afficher ou masquer [CPU et GPU sur l’image](#cpu-et-gpu-sur-limage) |
 | F6 | active et désactive les nombres aléatoires figés |
 | F7, F8 | active et désactive l’enregistrement ; place un marqueur |
 | F9 | débogueur : arrêter, ou continuer |
@@ -198,7 +199,7 @@ l’Entrée qui a choisi **Continuer à jouer** n’appuie donc pas sur Start.
 | **Carte mémoire** | **Actuellement :** le fichier utilisé ; **À chaque jeu sa carte, créée toute seule** ; **Une autre carte** ; **Une nouvelle carte vide** ; **Sans carte** |
 | **Commandes** | quelle manette le clavier joue ; quel contrôleur est sur quelle manette ([c’est conservé](#manettes)) ; **Touches** et **Boutons du contrôleur** (choisissez une ligne, puis appuyez sur la nouvelle) ; **Touches et boutons d’origine** ; le clavier et la souris v32io, et de combien la souris se déplace pour un pas |
 | **Image et son** | plein écran, taille de la fenêtre, image lissée, son, volume |
-| **Options** | langue, BIOS, panneau de débogage, **Arrêter dans le débogueur**, nombres aléatoires figés, les calculs flottants de cet ordinateur, enregistrer une V32TRACE ; le dossier de vos fichiers et la version |
+| **Options** | langue, [BIOS](#le-bios), [CPU et GPU sur l’image](#cpu-et-gpu-sur-limage), panneau de débogage, **Arrêter dans le débogueur**, nombres aléatoires figés, les calculs flottants de cet ordinateur, enregistrer une V32TRACE ; le dossier de vos fichiers et la version |
 
 Une touche ou un bouton qu’une autre fonction possède déjà échange sa place avec elle. Échap, F1 à F12 et la touche à gauche du `1`
 restent propres à v32emu, et Back et Guide restent ceux du menu. La liste de fichiers montre les dossiers et les fichiers du genre
@@ -425,11 +426,26 @@ chargement d’un niveau. Un programme peut être à 20 % en moyenne et quand m�
 
 Sous le tableau : le nombre de trames mesurées ; les **WAIT manqués**, les trames qui ont épuisé leurs cycles avant que le programme n’exécute
 `WAIT`, leur logique a donc pris plus de 1/60 de seconde ; les **dessins perdus**, les trames dans lesquelles le budget du GPU s’est épuisé et où des commandes
-de dessin ont été abandonnées ; les trames dans lesquelles se sont produits les maxima du CPU et du GPU ; le numéro de trame et la fréquence d’images de l’hôte ; et
-le nombre d’effacements d’écran et de changements de texture dans la dernière trame.
+de dessin ont été abandonnées ; les trames dans lesquelles se sont produits les maxima du CPU et du GPU ; le numéro de trame et la fréquence d’images de l’hôte ; la
+quantité de son en attente et le nombre de fois où il a été interrompu (**coupures**) ; et le nombre d’effacements d’écran et de changements de texture dans la dernière trame.
 
 La mesure commence avec la première trame de la cartouche, le logo du BIOS ne compte donc pas, et repart à zéro au redémarrage ou quand
 vous appuyez sur `R`.
+
+### CPU et GPU sur l’image
+
+La version courte, sans le panneau. **Options** dans le menu la met en haut à gauche, en haut à droite, en bas à gauche ou en bas à droite, ou
+nulle part ; F3 l’affiche et la masque dans le dernier coin choisi. C’est conservé pour la fois suivante.
+
+```text
+CPU  34%  max  71%
+GPU  12%  max  40%
+```
+
+Le premier nombre est la trame la plus chargée de la dernière demi-seconde, le second la plus chargée depuis le début de la cartouche (ou depuis `R` sur la page Charge).
+La ligne devient ambre dès qu’une trame a manqué de cycles, ou que des dessins ont été abandonnés. Deux autres lignes n’apparaissent que si quelque chose ne va pas
+du côté de **votre ordinateur** : `48 images/s sur 60`, il ne suit pas, et `coupures du son : 2`, le son a été interrompu depuis le début de la cartouche.
+Si quelque chose paraît anormal, la page 4 du panneau donne les détails. Les images enregistrées depuis le menu ne le montrent pas. La page web n’a que le panneau.
 
 ## Restreindre les fonctions
 
