@@ -1,8 +1,8 @@
 diff --git a/Makefile b/Makefile
-index 82d9210..4c4c4cb 100644
+index 86cb11a..5e662db 100644
 --- a/Makefile
 +++ b/Makefile
-@@ -80,13 +80,14 @@ V32LUA ?= ../v32lua
+@@ -84,13 +84,14 @@ V32LUA ?= ../v32lua
  V32CS  ?= ../v32cs
  V32CXX ?= ../v32cxx
  V32BASIC ?= ../V32BASIC
@@ -18,7 +18,7 @@ index 82d9210..4c4c4cb 100644
             $(if $(V32OPT),$(if $(filter-out asm,$(LANGS)),v32opt))
  $(W)/ide.js: $(IDETOOLS:%=$(I)/%.js) $(I)/v32sound.js $(I)/langs $(if $(FFMPEG_WEB),$(I)/v32media.js) $(I)/sdk.made $(W)/embed.js tools/ide.py $(wildcard ide/*) tools/lang.py lang/lang.js $(wildcard lang/ide.*)
  	python3 -I tools/ide.py $(I) $(W) $(LANGS) $(if $(filter v32opt,$(IDETOOLS)),opt) $(if $(FFMPEG_WEB),media)
-@@ -119,6 +120,8 @@ $(I)/v32basic.js: $(wildcard $(V32BASIC)/src/*.c $(V32BASIC)/inc/*.h) ide/handov
+@@ -123,6 +124,8 @@ $(I)/v32basic.js: $(wildcard $(V32BASIC)/src/*.c $(V32BASIC)/inc/*.h) ide/handov
  $(I)/v32opt.js: $(wildcard $(V32OPT)/src/*.c $(V32OPT)/src/peephole/*.c $(V32OPT)/inc/*.h) ide/handover.c | $(I)
  	@test -f $(V32OPT)/src/peephole/movs.c || { echo "make ide: no v32opt at V32OPT=$(V32OPT) (V32OPT= builds the IDE without it)"; exit 2; }
  	$(EMCC) -std=gnu11 -I$(V32OPT)/inc -I$(V32OPT)/src -Dexecvp=ide_execvp $(TOOLF) -sEXPORT_NAME=V32OPT -o $@ $(V32OPT)/src/*.c $(V32OPT)/src/peephole/*.c ide/handover.c -lm

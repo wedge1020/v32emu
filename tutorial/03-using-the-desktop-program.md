@@ -9,8 +9,9 @@ how.
 
 On Linux under a virtual X server (Xvfb), with simulated keys and mouse clicks, the menu, save states, memory cards, the
 folders and the settings were run by `tests/menu/menu.py` ([chapter 4](04-headless-and-tests.md)); the panel, the debugger,
-the recorder key, the keyboard device and the Spanish texts were tried the same way. The rest is taken from `host/*.c`. Real
-controllers, a real mouse, drag and drop, sound, macOS and Windows were not tried.
+the recorder key, the keyboard device and the Spanish texts were tried the same way; controllers were simulated ones. The rest is
+taken from `host/*.c`. The project's user has built the program on macOS and played with a Bluetooth controller. A real mouse,
+drag and drop, sound and Windows were not tried.
 
 ## Contents
 
@@ -67,7 +68,7 @@ Vircon32 does nothing without a BIOS. The program takes the first of:
 
 1. `-B FILE`
 2. the environment variable `V32BIOS`
-3. the one chosen in the menu
+3. the one in the [settings](#the-settings-file), `bios=`: chosen in the menu, or the first `StandardBios.v32` that was found
 4. `StandardBios.v32` in the directory of the program itself (not the current directory)
 5. `StandardBios.v32` in `~/.local/v32emu/`, or in `~/.local/v32emu/bios/`
 6. where the stock emulator has it: `/usr/local/Vircon32/Emulator/Bios/StandardBios.v32` (with another `PREFIX` at build
@@ -80,6 +81,11 @@ starts at once. A program built and not installed has only the places 1 to 6, so
 ```sh
 export V32BIOS=$HOME/projects/v32sim/bios/StubBios.v32
 ```
+
+At the first start the file that was found is written into the settings, so the BIOS stays the same until you choose another one. If
+that file is gone, the search begins again. **Options**, **BIOS** in the menu shows the file in use, lists those in the places above
+and opens any other. A new BIOS means a new start: the console is powered on again, with the cartridge that was in. If the file is not a
+BIOS, or does not load, the old one stays.
 
 Without any BIOS the window says `No BIOS: use -B, or drop StandardBios.v32 on the window`. A cartridge named on the command
 line is discarded in that case: drop the BIOS, then the cartridge.
@@ -188,9 +194,9 @@ chose **Go on playing** does not press Start.
 |---|---|
 | **Cartridge** | **Load a cartridge** (a list of files), **Take it out**, up to nine **Played last**, **Forget this list** |
 | **Memory card** | **Now:** the file in use; **Each game its own card, made by itself**; **Another card**; **A new, empty card**; **No card** |
-| **Controls** | which gamepad the keyboard plays; which controller is on which gamepad (Left and Right swap them); **Keys** and **Controller buttons** (choose a line, then press the new one); **Keys and buttons as they were at first**; the v32io keyboard and mouse, and how far the mouse moves for one step |
+| **Controls** | which gamepad the keyboard plays; which controller is on which gamepad ([kept](#gamepads)); **Keys** and **Controller buttons** (choose a line, then press the new one); **Keys and buttons as they were at first**; the v32io keyboard and mouse, and how far the mouse moves for one step |
 | **Picture and sound** | full screen, size of the window, smooth picture, sound, volume |
-| **Options** | language, BIOS, debug panel, **Stop in the debugger**, fixed random numbers, this computer's float arithmetic, record a V32TRACE; the folder of your files and the version |
+| **Options** | language, [BIOS](#the-bios), debug panel, **Stop in the debugger**, fixed random numbers, this computer's float arithmetic, record a V32TRACE; the folder of your files and the version |
 
 A key or button that another function already has changes places with it. Esc, F1 to F12 and the key left of `1` stay
 v32emu's own, and Back and Guide stay the menu's. The list of files shows folders and the files of the wanted kind (`.v32`,
@@ -214,11 +220,14 @@ or the folder named by the environment variable `V32EMU_HOME`. It is made when n
 
 | in it | what |
 |---|---|
-| `cards/` | memory cards |
-| `states/` | save states |
-| `screenshots/` | pictures saved from the menu (`.png`; `.bmp` with an SDL older than 3.4) |
-| `traces/` | V32TRACE recordings |
-| `settings` | what was set in the menu |
+| `~/.local/v32emu/cards/` | memory cards |
+| `~/.local/v32emu/states/` | save states |
+| `~/.local/v32emu/screenshots/` | pictures saved from the menu (`.png`; `.bmp` with an SDL older than 3.4) |
+| `~/.local/v32emu/traces/` | V32TRACE recordings |
+| `~/.local/v32emu/settings` | the BIOS, and what was set in the menu |
+| `~/.local/v32emu/gamecontrollerdb.txt` | only if you put it there: [controllers](#gamepads) that SDL does not know |
+
+Nothing goes into the directory the program is started in.
 
 `V32EMU_HOME` gives each of several setups its own of all these, for instance one a student on a shared account:
 
@@ -230,24 +239,29 @@ V32EMU_HOME=$HOME/marking/ann v32emu ann/game.v32
 
 ### The settings file
 
-`settings` is plain text, one `name=value` a line; without it everything is as at first. After a cartridge was loaded once and
-nothing changed:
+`~/.local/v32emu/settings` is plain text, one `name=value` a line, made at the first start. It can be changed by hand while v32emu is not
+running; comments and empty lines stay. After a cartridge was loaded once and nothing changed, below a comment with the names:
 
 ```text
+bios=/usr/local/Vircon32/Emulator/Bios/StandardBios.v32
 card.game=One
 recent.0=/tmp/.../one/game.v32
 ```
 
 The menu keeps the language, the BIOS, full screen, window size, smooth picture, sound and volume, the debug panel, which gamepad the
-keyboard plays, keys and buttons, the folder last browsed and the cartridges played last. It does not keep what makes a run
+keyboard plays, the gamepad of each controller, keys and buttons, the folder last browsed and the cartridges played last. It does not keep what makes a run
 differ from another: fixed random numbers, float arithmetic, recording, the v32io devices, a card other than the game's own.
 What the command line says goes first and is not kept.
+
+A file `/usr/local/Vircon32/v32tools/v32emu/settings` (with another `PREFIX` at build time, under that) holds the same lines for
+everyone on the computer, for instance `bios=` in a lab. v32emu only reads it, and a user's own line goes first. `make install` does
+not make one.
 
 ## Memory cards
 
 ### Which card a game gets
 
-With neither `-M` nor a choice in the menu, every cartridge has its own card in `cards/`, made empty the first time and
+With neither `-M` nor a choice in the menu, every cartridge has its own card in `~/.local/v32emu/cards/`, made empty the first time and
 written at the end of each frame in which the game saved. `game.v32` gets `game.memc`.
 
 The first game to use a name owns it: the title in its ROM definition is noted in the settings (`card.game=One` above). If
@@ -257,7 +271,7 @@ share the card; use `V32EMU_HOME` or `-M` then. A program whose title you change
 chosen in the menu.
 
 Cards of v32emu before 20261224 were in `~/.local/share/v32tools/v32emu/` (or under `$XDG_DATA_HOME`). Such a card is
-**copied** to `cards/` when its cartridge is next played, unless `cards/` has one already or `V32EMU_HOME` is set.
+**copied** to `~/.local/v32emu/cards/` when its cartridge is next played, unless there is one already or `V32EMU_HOME` is set.
 
 `-M card.memc` uses one file for whatever is loaded, and makes it if it is not there. A blank card is the eight bytes
 `V32-MEMC` followed by 1 MiB of zeros, so a script can make one too:
@@ -282,10 +296,30 @@ chosen.
 
 ## Gamepads
 
-Gamepad 1 is always connected and always answers to the keyboard (unless a v32kbd has taken the keyboard). Controllers that
+The keyboard plays gamepad 1 at first, which is therefore always connected (unless a v32kbd has taken the keyboard). Controllers that
 SDL recognizes take gamepads 1 to 4 in the order they are found, so the first one shares gamepad 1 with the keys. Unplugging
-one disconnects its gamepad, except the one the keyboard plays. A notice gives the port and the controller's name. **Controls** in
-the menu moves controllers between gamepads and gives the keyboard another one. Back and Guide open the menu.
+one disconnects its gamepad, except the one the keyboard plays; if it comes back, it has the same gamepad again. A notice gives the
+gamepad and the controller's name. Back and Guide open the menu.
+
+**Controls** in the menu decides who plays what:
+
+- **The keyboard plays**: gamepad 1 to 4, or none (**no**).
+- **Controller of gamepad 1** to **4**: Left and Right go through the controllers that are connected, and **none**. A controller that was
+  on another gamepad changes places with the one that was here. Two of the same name are told apart by a number.
+
+This is kept, and is as it was the next time: the settings then have a line for each controller that was connected,
+
+```text
+controller.030081b8de2800000112000001000000=2 Xbox Wireless Controller
+```
+
+The number after `=` is the gamepad, 0 for none; the name is only for the reader. The long name in front is the controller's serial number if
+it tells one (Bluetooth controllers often do), else its kind; a second one of the same kind gets `-2`, in the order in which they are
+found. A controller with a gamepad of its own takes it even if another one, which has none, sits there: that one moves to the next free
+gamepad. Up to eight controllers can be connected; those without a gamepad wait.
+
+A controller that SDL does not know does nothing. Put a line for it, as the SDL_GameControllerDB project collects them, into
+`~/.local/v32emu/gamecontrollerdb.txt`.
 
 At first, buttons are mapped **by position**, as on a SNES pad, not by the letters printed on your controller:
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """menu.py V32EMU BIOS TC: the desktop program's menu, its folders and memory cards, in a window on an X server of its own.
-TC: a folder with compile, assemble, packrom and include/. Needs Xvfb, ImageMagick's import, and the Python packages python-xlib and pillow."""
+TC: a folder with compile, assemble, packrom and include/. Needs Xvfb, ImageMagick's import, and the Python packages python-xlib and pillow.
+The controllers are tried if `make pads` has made v32emu-pads beside V32EMU."""
 import os, shutil, subprocess, sys, tempfile, time
 from PIL import Image
 from Xlib import X, XK, display
@@ -53,7 +54,7 @@ class Emulator:
         try: return self.p.wait(3)
         except subprocess.TimeoutExpired: self.p.kill(); self.p.wait(); return 'did not end'
 at_home = lambda home, *f: os.path.join(T, home, '.local/v32emu', *f)
-settings = lambda home: dict(l.split('=', 1) for l in open(at_home(home, 'settings')).read().splitlines())
+settings = lambda home: dict(l.split('=', 1) for l in open(at_home(home, 'settings')).read().splitlines() if '=' in l and l[0] != '#')
 try:
     e = Emulator('a', 'one/game.v32'); first = e.picture(); n0, s2 = e.number(40, first), e.number(80, first)
     check('Esc, Quit', e.end() == 0); check('a card of its own is made in ~/.local/v32emu/cards', os.path.getsize(at_home('a', 'cards/game.memc')) == 8 + 0x100000)
@@ -86,7 +87,29 @@ try:
     e = Emulator('c', 'one/game.v32', '--features=-menu'); check('without the menu Esc quits', e.end('Escape') == 0)
     # a BIOS that is found by itself: as `make install` leaves it
     os.makedirs(os.path.join(T, 'prefix/bin')); os.makedirs(os.path.join(T, 'prefix/Vircon32/Emulator/Bios')); shutil.copy(emulator, os.path.join(T, 'prefix/bin/v32emu')); shutil.copy(bios, os.path.join(T, 'prefix/Vircon32/Emulator/Bios/StandardBios.v32'))
-    e = Emulator('d', 'one/game.v32', bios=None, program=os.path.join(T, 'prefix/bin/v32emu')); check('the BIOS in Vircon32/Emulator/Bios', e.star() == x0); e.end()
+    e = Emulator('d', 'one/game.v32', bios=None, program=os.path.join(T, 'prefix/bin/v32emu')); check('the BIOS in Vircon32/Emulator/Bios', e.star() == x0)
+    where = settings('d').get('bios', ''); check('is written down in the settings, below a few words about them', where.endswith('prefix/Vircon32/Emulator/Bios/StandardBios.v32') and open(at_home('d', 'settings')).read().startswith('# '), where)
+    # another one, from the menu: the console starts again, with the cartridge
+    shutil.copy(bios, at_home('d', 'StandardBios.v32')); open(at_home('d', 'settings'), 'a').write('# mine\n'); e.end(); e = Emulator('d', 'one/game.v32', bios=None, program=os.path.join(T, 'prefix/bin/v32emu')); e.press('Right', True); time.sleep(.5); e.press('Right', False); x1 = e.star()
+    e.key('Escape'); e.keys('Up Up Up Return Down Return Down Return'); time.sleep(6); check('another BIOS: it starts again, with the cartridge', x1 != x0 and e.star() == x0, (x0, x1, e.star())); check('and it is the one from now on', settings('d')['bios'] == at_home('d', 'StandardBios.v32'), settings('d')); check('a comment in the settings stays', '# mine' in open(at_home('d', 'settings')).read()); e.end()
+    open(at_home('d', 'StandardBios.v32'), 'wb').write(open(bios, 'rb').read()[:3000]); open(at_home('d', 'settings'), 'w').write('bios=%s\n' % where); e = Emulator('d', 'one/game.v32', bios=None, program=os.path.join(T, 'prefix/bin/v32emu')); e.key('Escape'); e.keys('Up Up Up Return Down Return Down Return'); time.sleep(6)
+    e.keys('Escape Escape Escape') if e.star() != x0 else None; check('a BIOS that is cut short: the old one stays, and the cartridge', e.star() == x0 and settings('d')['bios'] == where, (e.star(), settings('d'))); e.end()
+    # settings for everyone on the computer cannot be tried here: their place is compiled in
+
+    # controllers
+    if not os.path.exists(emulator + '-pads'): print('left out: controllers (make pads)')
+    else:
+        pads = os.path.join(T, 'pads'); RIGHT = 14
+        def pad(line, wait=.5): open(pads, 'a').write(line + '\n'); time.sleep(wait)
+        def moves(e, n): x = e.star(); pad('%d %d 1' % (n, RIGHT)); pad('%d %d 0' % (n, RIGHT)); return e.star() != x
+        def begin(*lines): open(pads, 'w').write(''.join(l + '\n' for l in lines)); return Emulator('p', 'one/game.v32', program=emulator + '-pads', PADS=pads)
+        ids = lambda: {v.split(' ', 1)[1]: v.split()[0] for k, v in settings('p').items() if k.startswith('controller.')}
+        e = begin('+ Red 1', '+ Blue 2'); check('the first controller plays gamepad 1, the second not', moves(e, 0) and not moves(e, 1)); check('nothing is written down unasked', not ids(), ids())
+        pad('- 0'); pad('+ Red 1'); check('one that comes back has its gamepad again', moves(e, 2) and not moves(e, 1))
+        e.key('Escape'); e.keys('Down Down Down Down Down Return Down Right'); e.keys('Escape Escape'); check('the menu: gamepad 1 is for the other one', moves(e, 1) and not moves(e, 2), ids()); check('and it is written down', ids() == {'Red': '2', 'Blue': '1'}, ids()); e.end()
+        e = begin('+ Red 1', '+ Blue 2'); check('the next time too', moves(e, 1) and not moves(e, 0)); e.end()
+        e = begin('+ Green 3'); check('an unknown one takes the first free gamepad', moves(e, 0)); pad('+ Blue 2'); check('and makes room for the one that has it', moves(e, 1) and not moves(e, 0)); e.end()
+        e = begin('+ Green 3', '+ Green 3'); check('two of a kind', moves(e, 0) and not moves(e, 1)); e.key('Escape'); e.keys('Down Down Down Down Down Return Down Right'); e.keys('Escape Escape'); check('can be told apart in the menu', moves(e, 1) and not moves(e, 0), ids()); e.end()
 finally:
     server.terminate(); shutil.rmtree(T, ignore_errors=True)
 print('%d failures' % failures if failures else 'all is well'); sys.exit(failures > 0)

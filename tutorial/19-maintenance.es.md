@@ -229,8 +229,8 @@ Con estas se midieron las cifras de este capítulo, en Linux x86-64. Otras versi
 | Playwright, Chromium | 1.63, 159 |
 
 El [README](../README.es.md) anota qué más se probó (ARM64, Firefox, una ventana bajo Xvfb; hay usuarios que informan de que el IDE funciona en Windows,
-y en macOS en Safari y Chrome) y qué no (las construcciones del programa de escritorio en macOS, Windows y OpenBSD, teléfonos, mandos
-físicos).
+y en macOS en Safari y Chrome; el programa de escritorio en macOS con un mando Bluetooth) y qué no (las construcciones del programa de
+escritorio en Windows y OpenBSD, teléfonos).
 
 ## Las pruebas
 

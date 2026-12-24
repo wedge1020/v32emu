@@ -34,7 +34,7 @@ static bool  running, paused, panel, smooth;
 static bool  muted;
 static char *bios_path, *cart_path, *card_path;
 static char  cart_name[1024];                      // of the cartridge that is in, "" = none
-static char  notice[256], bios_name[256];
+static char  notice[256], bios_name[256], bios_in[1024];      // bios_in: the file, "" = none
 static bool  host_math;
 static Uint64 notice_until;
 static host_load host;
@@ -117,26 +117,97 @@ static void connect_pads(void)
     for (int p = 0; p < PADS; p++) if (!devices_on(p)) v32_connect(p, p == key_pad || pad[p]);
 }
 
+// Every controller, and the gamepad it plays. pad[] above is the same seen from the other side. A choice in the menu is kept under the controller's
+// serial number, or its kind if it does not tell one; without a choice it takes the gamepad it had, else the first free one
+#define CONTROLLERS 8
+static struct { SDL_Gamepad *g; char id[80]; int port; } ctl[CONTROLLERS];      // port -1: none
+static struct { char id[80]; int port; } had[16];                               // of those that were here before
+
+static int ctl_on(int port) { for (int i = 0; i < CONTROLLERS; i++) if (ctl[i].g && ctl[i].port == port) return i; return -1; }
+static int free_port(void) { for (int p = 0; p < PADS; p++) if (!devices_on(p) && ctl_on(p) < 0) return p; return -1; }
+static void sit(void) { for (int p = 0; p < PADS; p++) { int i = ctl_on(p); pad[p] = i < 0 ? NULL : ctl[i].g; } }
+
+static bool ctl_known(const char *id)
+{
+    for (int i = 0; i < CONTROLLERS; i++) if (ctl[i].g && !SDL_strcmp(ctl[i].id, id)) return true;
+    return false;
+}
+static void ctl_name(char *out, size_t size, SDL_Gamepad *g)      // letters and digits only: it is the name of a setting
+{
+    const char *serial = SDL_GetGamepadSerial(g);
+    char guid[40], base[72];
+    size_t n = 0;
+    SDL_GUIDToString(SDL_GetGamepadGUIDForID(SDL_GetGamepadID(g)), guid, sizeof guid);
+    for (const char *s = serial && *serial ? serial : guid; *s && n < sizeof base - 1; s++) if (SDL_isalnum((unsigned char)*s)) base[n++] = *s;
+    base[n] = 0;
+    SDL_strlcpy(out, base, size);
+    for (int k = 2; ctl_known(out); k++) SDL_snprintf(out, size, "%s-%d", base, k);      // two of a kind
+}
+static int kept_port(const char *id, bool *chosen)                // -2: nothing is known
+{
+#ifndef __EMSCRIPTEN__
+    char name[100];
+    SDL_snprintf(name, sizeof name, "controller.%s", id);
+    const char *v = setting(name, NULL);
+    if ((*chosen = v && *v)) return SDL_clamp(SDL_atoi(v), 0, PADS) - 1;
+#endif
+    *chosen = false;
+    for (unsigned i = 0; i < SDL_arraysize(had); i++) if (had[i].id[0] && !SDL_strcmp(had[i].id, id)) return had[i].port;
+    return -2;
+}
+static void seat(int i)
+{
+    bool chosen, other;
+    int want = kept_port(ctl[i].id, &chosen), who = want >= 0 ? ctl_on(want) : -1;
+    ctl[i].port = -1;
+    if (want == -1 && chosen) return;
+    if (want >= 0 && !devices_on(want)) {
+        if (who < 0) { ctl[i].port = want; return; }
+        if (chosen && (kept_port(ctl[who].id, &other) != want || !other)) {      // that one was there only because it was free
+            ctl[i].port = want;
+            ctl[who].port = -1;
+            ctl[who].port = free_port();
+            return;
+        }
+    }
+    ctl[i].port = free_port();
+}
+
 static void plug(SDL_JoystickID id)
 {
-    int p = 0;
-    for (int i = 0; i < PADS; i++) if (pad[i] && SDL_GetGamepadID(pad[i]) == id) return;
-    while (p < PADS && (pad[p] || devices_on(p))) p++;
-    if (p == PADS || !(pad[p] = SDL_OpenGamepad(id))) return;
-    v32_connect(p, 1);
-    char t[128];
-    SDL_snprintf(t, sizeof t, T("Gamepad %d: %s"), p + 1, SDL_GetGamepadName(pad[p]));
-    say(t);
+    int i = 0;
+    char name[80], t[128];
+    for (int k = 0; k < CONTROLLERS; k++) if (ctl[k].g && SDL_GetGamepadID(ctl[k].g) == id) return;
+    while (i < CONTROLLERS && ctl[i].g) i++;
+    SDL_Gamepad *g = i < CONTROLLERS ? SDL_OpenGamepad(id) : NULL;
+    if (!g) return;
+    ctl_name(name, sizeof name, g);
+    ctl[i].g = g;
+    ctl[i].port = -1;
+    SDL_strlcpy(ctl[i].id, name, sizeof ctl[i].id);
+    input();
+    seat(i);
+    sit();
+    if (running) connect_pads();
+    if (ctl[i].port >= 0) { SDL_snprintf(t, sizeof t, T("Gamepad %d: %s"), ctl[i].port + 1, SDL_GetGamepadName(g)); say(t); }
 }
 
 static void unplug(SDL_JoystickID id)
 {
-    for (int p = 0; p < PADS; p++)
-        if (pad[p] && SDL_GetGamepadID(pad[p]) == id) {
-            SDL_CloseGamepad(pad[p]);
-            pad[p] = NULL;
+    static unsigned next;
+    for (int i = 0; i < CONTROLLERS; i++)
+        if (ctl[i].g && SDL_GetGamepadID(ctl[i].g) == id) {
+            unsigned k = 0;
+            while (k < SDL_arraysize(had) && SDL_strcmp(had[k].id, ctl[i].id)) k++;
+            if (k == SDL_arraysize(had)) k = next++ % SDL_arraysize(had);
+            SDL_strlcpy(had[k].id, ctl[i].id, sizeof had[k].id);
+            had[k].port = ctl[i].port;
+            int p = ctl[i].port;
+            SDL_CloseGamepad(ctl[i].g);
+            ctl[i].g = NULL;
+            sit();
             input();                               // let go of what it was holding
-            if (p != key_pad) v32_connect(p, 0);
+            if (p >= 0 && p != key_pad && running) v32_connect(p, 0);
         }
 }
 
@@ -168,16 +239,15 @@ static void let_go(void)                           // of every key and button, a
 
 static void set_devices(int keyboard, int mouse)   // on these gamepad ports; -1: not at all
 {
-    SDL_JoystickID *ids;
     let_go();
     input();                                       // the buttons held
     devices_keyboard(keyboard);
     devices_mouse(mouse);
-    // the controllers move over
-    for (int p = 0; p < PADS; p++) if (pad[p]) { SDL_CloseGamepad(pad[p]); pad[p] = NULL; }
+    // the controllers move over, or back
+    for (int i = 0; i < CONTROLLERS; i++) if (ctl[i].g && ctl[i].port >= 0 && devices_on(ctl[i].port)) ctl[i].port = -1;
+    for (int i = 0; i < CONTROLLERS; i++) if (ctl[i].g && ctl[i].port < 0) seat(i);
+    sit();
     if (running) connect_pads();
-    if ((ids = SDL_GetGamepads(NULL))) for (int i = 0; ids[i]; i++) plug(ids[i]);
-    SDL_free(ids);
     if (devices_keyboard_port() >= 0) SDL_StartTextInput(window); else SDL_StopTextInput(window);
     char t[256] = "", *end = t;
     if (keyboard >= 0) end += SDL_snprintf(t, sizeof t, T("Keyboard (v32kbd) on gamepad %d: Ctrl+Alt with v32emu's own keys. "), keyboard + 1);
@@ -378,7 +448,7 @@ static bool insert_file(const char *path)
     void *data = SDL_LoadFile(path, &size);
     if (!data) { say(SDL_GetError()); return false; }
     bool bios = is_bios(data, size), ok = insert(path, data, size);
-    (void)bios;
+    if (ok && bios) SDL_strlcpy(bios_in, path, sizeof bios_in);
 #ifndef __EMSCRIPTEN__
     if (ok) { menu_close(); if (!bios) recent_add(path); }
 #endif
@@ -597,7 +667,7 @@ static void use_settings(void)                     // at the start, before there
     muted = setting_int("muted", 0);
     smooth = setting_int("smooth", 0);
     if (setting_int("panel", 0)) panel = true;
-    key_pad = SDL_clamp(setting_int("keyboard", 1), 1, PADS) - 1;
+    key_pad = SDL_clamp(setting_int("keyboard", 1), 0, PADS) - 1;
     for (int b = 0; b < V32_BUTTONS; b++) {
         char name[32];
         SDL_snprintf(name, sizeof name, "key.%s", button_names[b]);
@@ -685,20 +755,33 @@ static void cart_chosen(const char *path)
     set_setting("folder", dir);
     insert_file(path);
 }
-static void bios_chosen(const char *path)
+// Another BIOS: the console starts again with it, and with the cartridge that is in. One that does not start is taken out again
+static bool change_bios(const char *path)
 {
     size_t size;
+    char was[1024], cart[1024];
     void *data = SDL_LoadFile(path, &size);
-    if (data && is_bios(data, size)) { set_setting("bios", path); insert_file(path); }
-    else say(T("This file is not a BIOS"));
+    if (!data || !is_bios(data, size)) { SDL_free(data); say(T("This file is not a BIOS")); return false; }
+    SDL_strlcpy(was, bios_in, sizeof was);
+    SDL_strlcpy(cart, cart_name, sizeof cart);
+    bool ok = insert_file(path);
     SDL_free(data);
+    if (ok) return true;
+    char why[256];
+    SDL_strlcpy(why, notice, sizeof why);
+    if (was[0]) insert_file(was);
+    if (cart[0]) insert_file(cart);
+    say(why);
+    return false;
 }
+static void bios_chosen(const char *path) { char p[1024]; SDL_strlcpy(p, path, sizeof p); if (change_bios(p)) set_setting("bios", p); }
 
 enum { GO_ON, RESTART, CARTRIDGE, CARD, SAVE, LOAD, CONTROLS, PICTURE, OPTIONS, SHOT, QUIT };
 enum { OPEN_CART, TAKE_CART, FORGET, RECENT_0 };
 enum { OWN_CARD, OPEN_CARD, NEW_CARD, NO_CARD };
 enum { KEYBOARD, PAD_0, KEYS = PAD_0 + PADS, BUTTONS, STANDARD, V32KBD, V32MOUSE, COUNTS };
 enum { FULLSCREEN, SIZE, SMOOTH, VOLUME, SOUND };
+enum { OTHER_BIOS = 100 };                          // before it: the BIOSes that were found
 enum { LANGUAGE, BIOS, PANEL, DEBUGGER, RANDOM, HOST_MATH, TRACE, FOLDER };
 
 static void cart_build(void)
@@ -779,6 +862,7 @@ static void keys_act(int id, int turn) { (void)turn; asked = id; menu_capture(T(
 static void buttons_act(int id, int turn) { (void)turn; asked = id; menu_capture(T("Press the controller's button for it (Esc: leave it)"), true, got_button); }
 static const menu_page keys_page = { T_("Keys"), keys_build, keys_act }, buttons_page = { T_("Controller buttons"), buttons_build, buttons_act };
 
+static int around(int port, int turn) { return (port + 1 + turn + PADS + 1) % (PADS + 1) - 1; }      // none, 1 to 4, none...
 static const char *port_name(int port)
 {
     static char t[2][32];
@@ -787,14 +871,34 @@ static const char *port_name(int port)
     SDL_snprintf(t[n ^= 1], sizeof t[0], T("gamepad %d"), port + 1);
     return t[n];
 }
+static const char *ctl_title(int i)                // two of the same name get their places in the list as numbers
+{
+    static char t[128];
+    const char *name = SDL_GetGamepadName(ctl[i].g);
+    int same = 0, me = 0;
+    for (int k = 0; k < CONTROLLERS; k++) if (ctl[k].g && !SDL_strcmp(SDL_GetGamepadName(ctl[k].g), name)) { same++; if (k <= i) me++; }
+    if (same > 1) SDL_snprintf(t, sizeof t, "%s (%d)", name, me); else SDL_strlcpy(t, name, sizeof t);
+    return t;
+}
+static void keep_seats(void)
+{
+    for (int i = 0; i < CONTROLLERS; i++) if (ctl[i].g) {
+        char name[100], v[160];
+        SDL_snprintf(name, sizeof name, "controller.%s", ctl[i].id);
+        SDL_snprintf(v, sizeof v, "%d %s", ctl[i].port + 1, SDL_GetGamepadName(ctl[i].g));     // the number counts; the name is for the reader
+        set_setting(name, v);
+    }
+}
 static void controls_build(void)
 {
     char t[64], v[128];
+    bool any = false;
+    for (int i = 0; i < CONTROLLERS; i++) any |= ctl[i].g != NULL;
     menu_add(KEYBOARD, MENU_TURN, T("The keyboard plays"), devices_keyboard_port() >= 0 ? T("nothing: it is a v32kbd") : port_name(key_pad));
     for (int p = 0; p < PADS; p++) {
         SDL_snprintf(t, sizeof t, T("Controller of gamepad %d"), p + 1);
-        SDL_snprintf(v, sizeof v, "%s", p == devices_keyboard_port() ? "v32kbd" : p == devices_mouse_port() ? "v32mouse" : pad[p] ? SDL_GetGamepadName(pad[p]) : T("none"));
-        menu_add(PAD_0 + p, pad[p] ? MENU_TURN : MENU_OFF, t, v);
+        SDL_snprintf(v, sizeof v, "%s", p == devices_keyboard_port() ? "v32kbd" : p == devices_mouse_port() ? "v32mouse" : pad[p] ? ctl_title(ctl_on(p)) : T("none"));
+        menu_add(PAD_0 + p, any && !devices_on(p) ? MENU_TURN : MENU_OFF, t, v);
     }
     menu_add(KEYS, MENU_MORE, T("Keys"), "");
     menu_add(BUTTONS, MENU_MORE, T("Controller buttons"), "");
@@ -806,7 +910,6 @@ static void controls_build(void)
     SDL_snprintf(v, sizeof v, "%d", mouse_counts);
     menu_add(COUNTS, MENU_TURN, T("Mouse movement for one step"), v);
 }
-static int around(int port, int turn) { return (port + 1 + turn + PADS + 1) % (PADS + 1) - 1; }      // none, 1 to 4, none...
 static void controls_act(int id, int turn)
 {
     static SDL_Scancode first_key[V32_BUTTONS];
@@ -814,13 +917,18 @@ static void controls_act(int id, int turn)
     if (!turn) turn = 1;
     if (id == KEYBOARD) {
         input();
-        key_pad = (key_pad + turn + PADS) % PADS;
+        key_pad = around(key_pad, turn);
         set_setting_int("keyboard", key_pad + 1);
         if (running) connect_pads();
-    } else if (id >= PAD_0 && id < PAD_0 + PADS) {     // this controller and what is on the next gamepad change places
-        int p = id - PAD_0, q = p;
-        do q = (q + turn + PADS) % PADS; while (devices_on(q));
-        SDL_Gamepad *g = pad[p]; pad[p] = pad[q]; pad[q] = g;
+    } else if (id >= PAD_0 && id < PAD_0 + PADS) {     // none, each controller, none... One that was on another gamepad changes places with the one here
+        int p = id - PAD_0, now = ctl_on(p), i = now;
+        do i = (i + 1 + turn + CONTROLLERS + 1) % (CONTROLLERS + 1) - 1; while (i >= 0 && !ctl[i].g);
+        input();
+        int from = i >= 0 ? ctl[i].port : -1;
+        if (now >= 0) ctl[now].port = from;
+        if (i >= 0) ctl[i].port = p;
+        sit();
+        keep_seats();
         if (running) connect_pads();
     } else if (id == KEYS) menu_open(&keys_page);
     else if (id == BUTTONS) menu_open(&buttons_page);
@@ -882,6 +990,25 @@ static void picture_act(int id, int turn)
 }
 static const menu_page picture_page = { T_("Picture and sound"), picture_build, picture_act };
 
+static void bios_build(void)
+{
+    const char *path;
+    menu_add(-1, MENU_TEXT, T("Now:"), bios_in[0] ? bios_in : T("none"));
+    menu_add(OTHER_BIOS, MENU_MORE, T("Another file"), "");
+    for (int i = 0, n = 0; i < OTHER_BIOS; i++) if (files_bios_at(i, &path) && path) { if (!n++) menu_add(-1, MENU_TEXT, T("Found:"), ""); menu_add(i, 0, "", path); }
+    menu_add(-1, MENU_TEXT, "", "");
+    menu_add(-1, MENU_TEXT, T("Another BIOS starts the console again, with the same"), "");
+    menu_add(-1, MENU_TEXT, T("cartridge. v32emu begins with it from now on."), "");
+}
+static void bios_act(int id, int turn)
+{
+    const char *path;
+    (void)turn;
+    if (id == OTHER_BIOS) menu_browse(SDL_GetPathInfo(VIRCON32_ROOT "/Emulator/Bios", NULL) ? VIRCON32_ROOT "/Emulator/Bios" : "", ".v32", bios_chosen);
+    else if (files_bios_at(id, &path) && path) bios_chosen(path);
+}
+static const menu_page bios_page = { "BIOS", bios_build, bios_act };
+
 static void options_build(void)
 {
     menu_add(LANGUAGE, MENU_TURN, T("Language"), T("English"));
@@ -905,7 +1032,7 @@ static void options_act(int id, int turn)
         lang_use(code[now]);
         set_setting("language", code[now]);
         break; }
-    case BIOS: menu_browse(SDL_GetPathInfo(VIRCON32_ROOT "/Emulator/Bios", NULL) ? VIRCON32_ROOT "/Emulator/Bios" : "", ".v32", bios_chosen); break;
+    case BIOS: menu_open(&bios_page); break;
     case PANEL: v32web_command('d'); set_setting_int("panel", panel); break;
     case DEBUGGER: menu_close(); if (!v32dbg_stopped()) v32web_command('b'); break;
     case RANDOM: v32web_command('e'); break;
@@ -1037,6 +1164,11 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
     int size_ = 2;
 #endif
     if (!SDL_Init(SDL_INIT_VIDEO)) { SDL_Log(T("video: %s"), SDL_GetError()); return SDL_APP_FAILURE; }
+#ifndef __EMSCRIPTEN__
+    char maps[1100];                               // controllers that SDL does not know: the lines of the SDL_GameControllerDB project
+    SDL_snprintf(maps, sizeof maps, "%sgamecontrollerdb.txt", files_home(""));
+    if (SDL_GetPathInfo(maps, NULL)) SDL_SetHint(SDL_HINT_GAMECONTROLLERCONFIG_FILE, maps);
+#endif
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) SDL_Log(T("no controllers: %s"), SDL_GetError());
     if (!SDL_CreateWindowAndRenderer("v32emu", (V32_WIDTH + (panel ? PANEL_W : 0)) * size_, V32_HEIGHT * size_, SDL_WINDOW_RESIZABLE, &window, &renderer)) {
         SDL_Log(T("window: %s"), SDL_GetError());
@@ -1061,9 +1193,11 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
     trace_folder(files_home("traces/"));
     char *found = NULL;
     if (!bios_path && !(bios_path = (char *)SDL_getenv("V32BIOS"))) bios_path = found = files_bios();
+    if (found && !setting("bios", "")[0] && !SDL_strcmp(name_of(found), "StandardBios.v32")) set_setting("bios", found);    // from now on it is this one, until another is chosen
+    settings_begin();
     size_t size;
     void *data = bios_path ? SDL_LoadFile(bios_path, &size) : NULL;
-    if (data && !v32_load_bios(bios_path, data, size)) SDL_strlcpy(bios_name, name_of(bios_path), sizeof bios_name);
+    if (data && !v32_load_bios(bios_path, data, size)) { SDL_strlcpy(bios_name, name_of(bios_path), sizeof bios_name); SDL_strlcpy(bios_in, bios_path, sizeof bios_in); }
     else say(T("No BIOS: use -B, or drop StandardBios.v32 on the window"));
     SDL_free(data);
     SDL_free(found);

@@ -47,6 +47,10 @@ web-headless: $(W)/v32emu-headless.js
 
 $(N)/v32emu: $(APP:%=$(N)/%) $(DESK:%=$(N)/%) $(DEVS:%=$(N)/%) $(N)/$(CORE)
 	$(CC) -o $@ $^ $(SDLL) -lm
+# for tests/menu/menu.py: the same program with controllers that are not there
+pads: $(N)/v32emu-pads
+$(N)/v32emu-pads: $(APP:%=$(N)/%) $(DESK:%=$(N)/%) $(DEVS:%=$(N)/%) $(N)/$(CORE) tests/menu/pads.c
+	$(CC) $(SDLC) -o $@ tests/menu/pads.c $(filter-out %.c,$^) $(SDLL) -lm
 $(N)/v32emu-headless: $(HEAD:%=$(N)/%) $(DEVS:%=$(N)/%) $(N)/$(CORE)
 	$(CC) -o $@ $^ -lm
 

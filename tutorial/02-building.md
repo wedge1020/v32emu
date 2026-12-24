@@ -8,7 +8,7 @@ what the Makefile does, target by target and step by step, installing included. 
 [docs/BUILD.md](../docs/BUILD.md).
 
 The commands and outputs shown were run on Linux x86-64 with gcc 13 and GNU make 4.3, with SDL 3.4.22 built as a static
-library. macOS, Windows and the BSDs were not tried for this chapter.
+library. For this chapter macOS, Windows and the BSDs were not tried; the project's user has built the window program on macOS.
 
 ## Contents
 
@@ -352,8 +352,8 @@ and `tools/checklinks.py` (relative links and anchors lead somewhere). [Chapter 
 
 **Nothing in this section was tested.**
 
-- **macOS**: install Xcode's command-line tools, then SDL3 and pkg-config (for instance with Homebrew). `make` should apply as
-  written. The project's README lists the macOS build as not yet run.
+- **macOS**: install Xcode's command-line tools, then SDL3 and pkg-config (for instance with Homebrew). `make` applies as
+  written: the project's user has built and played the window program there.
 - **OpenBSD, FreeBSD**: the Makefile uses GNU make constructs, so use `gmake`, and pass `CC=clang` if `cc` is not what you
   want. v32sim has its own BSD support.
 - **Windows**: the README lists a Windows build as missing. The likely route is an MSYS2 shell with its gcc, make and SDL3

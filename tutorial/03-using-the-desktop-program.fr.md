@@ -11,7 +11,8 @@ comment.
 Sous Linux, avec un serveur X virtuel (Xvfb), des frappes et des clics simulés, le menu, les sauvegardes d’état, les cartes mémoire,
 les dossiers et les réglages ont été exécutés par `tests/menu/menu.py` ([chapitre 4](04-headless-and-tests.fr.md)) ; le panneau,
 le débogueur, la touche de l’enregistreur, le périphérique clavier et les textes espagnols ont été essayés de la même façon. Le reste
-est tiré de `host/*.c`. Les vrais contrôleurs, une vraie souris, le glisser-déposer, le son, macOS et Windows n’ont pas été essayés.
+est tiré de `host/*.c`. Les contrôleurs étaient simulés. L’utilisateur du projet a compilé le
+programme sous macOS et y a joué avec un contrôleur Bluetooth. Une vraie souris, le glisser-déposer, le son et Windows n’ont pas été essayés.
 
 ## Sommaire
 
@@ -68,12 +69,17 @@ Vircon32 ne fait rien sans BIOS. Le programme prend le premier de :
 
 1. `-B FILE`
 2. la variable d’environnement `V32BIOS`
-3. celui choisi dans le menu
+3. celui des [réglages](#le-fichier-des-réglages), `bios=` : celui choisi dans le menu, ou le premier `StandardBios.v32` trouvé
 4. `StandardBios.v32` dans le répertoire du programme lui-même (et non le répertoire courant)
 5. `StandardBios.v32` dans `~/.local/v32emu/`, ou dans `~/.local/v32emu/bios/`
 6. là où l’émulateur d’origine le place : `/usr/local/Vircon32/Emulator/Bios/StandardBios.v32` (avec un autre `PREFIX` à la
    compilation, sous celui-ci), ou le même endroit relativement au programme, `../Vircon32/Emulator/Bios/`
 7. le StubBios installé avec v32emu
+
+Au premier démarrage, le fichier trouvé est écrit dans les réglages : le BIOS reste donc le même jusqu’à ce que vous en choisissiez un autre. Si ce
+fichier n’est plus là, la recherche recommence. **Options**, **BIOS** dans le menu montre le fichier utilisé, énumère ceux des emplacements
+ci-dessus et en ouvre tout autre. Un nouveau BIOS veut dire un nouveau démarrage : la console est rallumée, avec la cartouche qui était en place.
+Si le fichier n’est pas un BIOS, ou ne se charge pas, l’ancien reste.
 
 Les deux premiers sont pris tels quels : si le fichier n’est pas un BIOS, rien d’autre n’est essayé. Un programme compilé et non
 installé n’a que les emplacements 1 à 6, donc sur un ordinateur sans l’émulateur d’origine, définissez
@@ -190,7 +196,7 @@ l’Entrée qui a choisi **Continuer à jouer** n’appuie donc pas sur Start.
 |---|---|
 | **Cartouche** | **Charger une cartouche** (une liste de fichiers), **La retirer**, jusqu’à neuf **Les dernières jouées**, **Oublier cette liste** |
 | **Carte mémoire** | **Actuellement :** le fichier utilisé ; **À chaque jeu sa carte, créée toute seule** ; **Une autre carte** ; **Une nouvelle carte vide** ; **Sans carte** |
-| **Commandes** | quelle manette le clavier joue ; quel contrôleur est sur quelle manette (Gauche et Droite les échangent) ; **Touches** et **Boutons du contrôleur** (choisissez une ligne, puis appuyez sur la nouvelle) ; **Touches et boutons d’origine** ; le clavier et la souris v32io, et de combien la souris se déplace pour un pas |
+| **Commandes** | quelle manette le clavier joue ; quel contrôleur est sur quelle manette ([c’est conservé](#manettes)) ; **Touches** et **Boutons du contrôleur** (choisissez une ligne, puis appuyez sur la nouvelle) ; **Touches et boutons d’origine** ; le clavier et la souris v32io, et de combien la souris se déplace pour un pas |
 | **Image et son** | plein écran, taille de la fenêtre, image lissée, son, volume |
 | **Options** | langue, BIOS, panneau de débogage, **Arrêter dans le débogueur**, nombres aléatoires figés, les calculs flottants de cet ordinateur, enregistrer une V32TRACE ; le dossier de vos fichiers et la version |
 
@@ -216,11 +222,14 @@ essayé), ou dans le dossier nommé par la variable d’environnement `V32EMU_HO
 
 | dedans | quoi |
 |---|---|
-| `cards/` | les cartes mémoire |
-| `states/` | les sauvegardes d’état |
-| `screenshots/` | les images enregistrées depuis le menu (`.png` ; `.bmp` avec une SDL antérieure à la 3.4) |
-| `traces/` | les enregistrements V32TRACE |
-| `settings` | ce qui a été réglé dans le menu |
+| `~/.local/v32emu/cards/` | les cartes mémoire |
+| `~/.local/v32emu/states/` | les sauvegardes d’état |
+| `~/.local/v32emu/screenshots/` | les images enregistrées depuis le menu (`.png` ; `.bmp` avec une SDL antérieure à la 3.4) |
+| `~/.local/v32emu/traces/` | les enregistrements V32TRACE |
+| `~/.local/v32emu/settings` | le BIOS, et ce qui a été réglé dans le menu |
+| `~/.local/v32emu/gamecontrollerdb.txt` | seulement si vous l’y mettez : les [contrôleurs](#manettes) que SDL ne connaît pas |
+
+Rien ne va dans le répertoire d’où le programme est lancé.
 
 `V32EMU_HOME` donne à chacune de plusieurs installations ses propres exemplaires de tout cela, par exemple un par étudiant sur un
 compte partagé :
@@ -233,24 +242,30 @@ V32EMU_HOME=$HOME/marking/ann v32emu ann/game.v32
 
 ### Le fichier des réglages
 
-`settings` est du texte brut, un `nom=valeur` par ligne ; sans lui, tout est comme au départ. Après qu’une cartouche a été chargée
-une fois, sans rien changer :
+`~/.local/v32emu/settings` est du texte brut, un `nom=valeur` par ligne, créé au premier démarrage. On peut le modifier à la main quand v32emu ne
+tourne pas ; les commentaires et les lignes vides restent. Après qu’une cartouche a été chargée une fois, sans rien changer, sous un
+commentaire (en anglais) qui donne les noms :
 
 ```text
+bios=/usr/local/Vircon32/Emulator/Bios/StandardBios.v32
 card.game=One
 recent.0=/tmp/.../one/game.v32
 ```
 
 Le menu conserve la langue, le BIOS, le plein écran, la taille de la fenêtre, l’image lissée, le son et le volume, le panneau de
-débogage, la manette que joue le clavier, les touches et les boutons, le dernier dossier parcouru et les dernières cartouches jouées.
+débogage, la manette que joue le clavier, la manette de chaque contrôleur, les touches et les boutons, le dernier dossier parcouru et les dernières cartouches jouées.
 Il ne conserve pas ce qui rend une exécution différente d’une autre : nombres aléatoires figés, calculs flottants, enregistrement,
 périphériques v32io, une carte autre que celle du jeu. Ce que dit la ligne de commande passe avant et n’est pas conservé.
+
+Un fichier `/usr/local/Vircon32/v32tools/v32emu/settings` (avec un autre `PREFIX` à la compilation, sous celui-ci) contient les mêmes lignes pour
+tous les utilisateurs de l’ordinateur, par exemple `bios=` dans une salle de cours. v32emu ne fait que le lire, et les lignes de chaque utilisateur passent
+d’abord. `make install` ne le crée pas.
 
 ## Cartes mémoire
 
 ### Quelle carte reçoit un jeu
 
-Sans `-M` ni choix dans le menu, chaque cartouche a sa propre carte dans `cards/`, créée vide la première fois et écrite à la fin de
+Sans `-M` ni choix dans le menu, chaque cartouche a sa propre carte dans `~/.local/v32emu/cards/`, créée vide la première fois et écrite à la fin de
 chaque trame dans laquelle le jeu a sauvegardé. `game.v32` reçoit `game.memc`.
 
 Le premier jeu à utiliser un nom le possède : le titre de sa définition de ROM est noté dans les réglages (`card.game=One`
@@ -260,7 +275,7 @@ titres diffèrent. Avec des titres égaux, ils partagent la carte ; utilisez al
 changez le titre commence avec une carte vide ; l’ancienne peut être choisie dans le menu.
 
 Les cartes des v32emu antérieurs à 20261224 étaient dans `~/.local/share/v32tools/v32emu/` (ou sous `$XDG_DATA_HOME`). Une telle
-carte est **copiée** dans `cards/` la prochaine fois que sa cartouche est jouée, sauf si `cards/` en a déjà une ou si
+carte est **copiée** dans `~/.local/v32emu/cards/` la prochaine fois que sa cartouche est jouée, sauf s’il y en a déjà une ou si
 `V32EMU_HOME` est définie.
 
 `-M card.memc` utilise un seul fichier pour tout ce qui est chargé, et le crée s’il n’existe pas. Une carte vierge est faite des huit octets
@@ -287,10 +302,30 @@ ce que **À chaque jeu sa carte** soit choisi.
 
 ## Manettes
 
-La manette 1 est toujours connectée et répond toujours au clavier (sauf si un v32kbd a pris le clavier). Les contrôleurs que
+Au départ le clavier joue la manette 1, qui est donc toujours connectée (sauf si un v32kbd a pris le clavier). Les contrôleurs que
 SDL reconnaît prennent les manettes 1 à 4 dans l’ordre où ils sont trouvés, le premier partage donc la manette 1 avec les touches. En débrancher
-un déconnecte sa manette, sauf celle que joue le clavier. Un message donne le port et le nom du contrôleur. **Commandes** dans
-le menu déplace les contrôleurs d’une manette à l’autre et donne le clavier à une autre. Back et Guide ouvrent le menu.
+un déconnecte sa manette, sauf celle que joue le clavier ; s’il revient, il retrouve la même manette. Un message donne la manette et le nom du
+contrôleur. Back et Guide ouvrent le menu.
+
+**Commandes** dans le menu décide qui joue quoi :
+
+- **Le clavier joue la** : la manette 1 à 4, ou aucune (**non**).
+- **Contrôleur de la manette** 1 à 4 : Gauche et Droite parcourent les contrôleurs connectés, et **aucun**. Un contrôleur qui était sur une autre manette
+  change de place avec celui qui était ici. Deux du même nom se distinguent par un numéro.
+
+C’est conservé, et se retrouve la fois suivante : les réglages ont alors une ligne pour chaque contrôleur qui était connecté,
+
+```text
+controller.030081b8de2800000112000001000000=2 Xbox Wireless Controller
+```
+
+Le nombre après `=` est la manette, 0 pour aucune ; le nom n’est là que pour le lecteur. Le long nom de devant est le numéro de série du contrôleur s’il en
+donne un (ceux en Bluetooth le font souvent), sinon son modèle ; un second du même modèle reçoit `-2`, dans l’ordre où ils sont trouvés. Un
+contrôleur qui a sa propre manette la prend même si un autre, qui n’en a pas, s’y trouve : celui-là passe à la prochaine manette libre. Huit
+contrôleurs au plus peuvent être connectés ; ceux qui n’ont pas de manette attendent.
+
+Un contrôleur que SDL ne connaît pas ne fait rien. Mettez une ligne pour lui, comme celles que réunit le projet SDL_GameControllerDB, dans
+`~/.local/v32emu/gamecontrollerdb.txt`.
 
 Au départ, les boutons sont associés **d’après leur position**, comme sur une manette SNES, et non d’après les lettres imprimées sur votre contrôleur :
 

@@ -203,7 +203,7 @@ C’est avec elles que les chiffres de ce chapitre ont été mesurés, sous Linu
 | Node, Python | 22.24, 3.13 |
 | Playwright, Chromium | 1.63, 159 |
 
-Le [README](../README.fr.md) consigne ce qui a été essayé d’autre (ARM64, Firefox, une fenêtre sous Xvfb ; des utilisateurs signalent que l’IDE fonctionne sous Windows, et sous macOS dans Safari et Chrome) et ce qui ne l’a pas été (les compilations du programme de bureau pour macOS, Windows et OpenBSD, les téléphones, les vraies manettes).
+Le [README](../README.fr.md) consigne ce qui a été essayé d’autre (ARM64, Firefox, une fenêtre sous Xvfb ; des utilisateurs signalent que l’IDE fonctionne sous Windows, et sous macOS dans Safari et Chrome ; le programme de bureau sous macOS avec un contrôleur Bluetooth) et ce qui ne l’a pas été (les compilations du programme de bureau pour Windows et OpenBSD, les téléphones).
 
 ## Les tests
 
