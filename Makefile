@@ -62,20 +62,22 @@ $(W)/index.html: web/index.html | $(W)
 $(W)/v32emu.html: tools/v32page.py $(W)/embed.js
 	python3 -I tools/v32page.py --embed $(W)/embed.js -o $@
 
-# The IDE: v32cc, v32as, v32lua and v32cs in WebAssembly, an editor, and the emulator. ide.js goes beside embed.js; v32ide.html is all in one file.
-#   make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs      the projects' trees, 20261220 or later; v32cc and v32as built (make in each)
+# The IDE: v32cc, v32as, v32lua, v32cs, v32c++ and V32BASIC in WebAssembly, an editor, and the emulator. ide.js goes beside embed.js; v32ide.html is all in one file.
+#   make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC      the projects' trees, 20261220 or later; v32cc and v32as built (make in each)
 V32CC  ?= ../v32cc
 V32AS  ?= ../v32as
 I       = build/ide
 TOOLF   = -O2 -w -sMODULARIZE -sINVOKE_RUN=0 -sEXIT_RUNTIME -sEXPORTED_RUNTIME_METHODS=FS,callMain -sALLOW_MEMORY_GROWTH -sENVIRONMENT=worker,node -sSTACK_SIZE=4MB -sINITIAL_MEMORY=32MB
 V32LUA ?= ../v32lua
 V32CS  ?= ../v32cs
+V32CXX ?= ../v32cxx
+V32BASIC ?= ../V32BASIC
 # MEDIAtoVIRCON, for the rarer kinds of sounds and pictures: build/web/media.js, about 1.4 MB, which a page loads only when a project needs it.
 # Optional. FFMPEG_WEB: what tools/ffmpeg-web.sh made
 MEDIACONV  ?= ../MEDIAtoVIRCON
 FFMPEG_WEB ?=
 ide: $(W)/ide.js
-$(W)/ide.js: $(I)/v32cc.js $(I)/v32as.js $(I)/v32lua.js $(I)/v32cs.js $(I)/v32sound.js $(if $(FFMPEG_WEB),$(I)/v32media.js) $(I)/sdk.made $(W)/embed.js tools/ide.py $(wildcard ide/*)
+$(W)/ide.js: $(I)/v32cc.js $(I)/v32as.js $(I)/v32lua.js $(I)/v32cs.js $(I)/v32cxx.js $(I)/v32basic.js $(I)/v32sound.js $(if $(FFMPEG_WEB),$(I)/v32media.js) $(I)/sdk.made $(W)/embed.js tools/ide.py $(wildcard ide/*)
 	python3 -I tools/ide.py $(I) $(W)
 $(I)/v32cc.js: $(wildcard $(V32CC)/src/*.c $(V32CC)/inc/v32cc.h) | $(I)
 	@test -f $(V32CC)/src/link.c || { echo "make ide: no v32cc at V32CC=$(V32CC)"; exit 2; }
@@ -93,17 +95,26 @@ $(I)/v32cs.js: $(wildcard $(V32CS)/src/*.c $(V32CS)/inc/*.h) ide/handover.c | $(
 	@test -f $(V32CS)/src/sema.c || { echo "make ide: no v32cs at V32CS=$(V32CS)"; exit 2; }
 	$(EMCC) -std=gnu99 -I$(V32CS)/inc -DV32CS_LIBDIR='"/sdk/cs"' -Dfork=ide_fork -Dexecvp=ide_execvp -Dwaitpid=ide_waitpid $(TOOLF) -sEXPORT_NAME=V32CS -o $@ \
 	    $(V32CS)/src/*.c ide/handover.c -lm
+$(I)/v32cxx.js: $(wildcard $(V32CXX)/src/*.[cly] $(V32CXX)/inc/*.h) | $(I)
+	@test -f $(V32CXX)/src/parser.c -a -f $(V32CXX)/src/lexer.c || { echo "make ide: no v32cxx at V32CXX=$(V32CXX)"; exit 2; }
+	$(EMCC) -std=gnu17 -I$(V32CXX)/inc -DV32CXX_INCLUDE_PATH='"/sdk/cxx"' -DV32CXX_SDK_INCLUDE_PATH='"/sdk/include/vircon32"' $(TOOLF) -sEXPORT_NAME=V32CXX -o $@ $(V32CXX)/src/*.c -lm
+$(I)/v32basic.js: $(wildcard $(V32BASIC)/src/*.c $(V32BASIC)/inc/*.h) ide/handover.c | $(I)
+	@test -f $(V32BASIC)/src/sema.c || { echo "make ide: no V32BASIC at V32BASIC=$(V32BASIC)"; exit 2; }
+	$(EMCC) -std=gnu99 -I$(V32BASIC)/inc -DV32BASIC_LIBDIR='"/sdk/basic"' -Dfork=ide_fork -Dexecvp=ide_execvp -Dwaitpid=ide_waitpid $(TOOLF) -sEXPORT_NAME=V32BASIC -o $@ \
+	    $(V32BASIC)/src/*.c ide/handover.c -lm
 $(I)/v32media.js: $(wildcard $(MEDIACONV)/src/*.c $(MEDIACONV)/inc/*.h) | $(I)
 	$(EMCC) -std=gnu11 -I$(MEDIACONV)/inc -I$(FFMPEG_WEB)/include $(TOOLF) -sEXPORT_NAME=V32MEDIA -o $@ $(MEDIACONV)/src/*.c -L$(FFMPEG_WEB)/lib -lavformat -lavcodec -lswscale -lswresample -lavutil -lm
 # sound: decoders, and V32SYNTH from v32lua
 $(I)/v32sound.js: ide/audio/audio.c $(wildcard ide/audio/*) $(V32LUA)/src/v32synth.c | $(I)
 	$(EMCC) -O3 -w -ffp-contract=off -Iide/audio -I$(V32LUA)/inc -sMODULARIZE -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=2GB -sENVIRONMENT=web,worker,node -sFILESYSTEM=0 -sSTACK_SIZE=1MB \
 	    -sEXPORT_NAME=V32SOUND -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8,UTF8ToString -o $@ ide/audio/audio.c $(V32LUA)/src/v32synth.c -lm
-$(I)/sdk.made: $(V32CC)/bin/lib/libc.v32a $(wildcard $(V32CC)/inc/* $(V32CC)/inc/*/* $(V32AS)/lib/* $(V32LUA)/lib/* $(V32CS)/lib/v32cs/*) $(V32LUA)/doc/API.md tools/luawords.py | $(I)
+$(I)/sdk.made: $(V32CC)/bin/lib/libc.v32a $(wildcard $(V32CC)/inc/* $(V32CC)/inc/*/* $(V32AS)/lib/* $(V32LUA)/lib/* $(V32CS)/lib/v32cs/* $(V32CXX)/v32/* $(V32CXX)/libc/* $(V32BASIC)/lib/V32BASIC/*) $(V32LUA)/doc/API.md tools/luawords.py tools/basicwords.py | $(I)
 	rm -rf $(I)/sdk && mkdir -p $(I)/sdk/lib
 	cp -R $(V32CC)/inc $(I)/sdk/include && cp -R $(V32AS)/lib $(I)/sdk/aslib && cp $(filter-out %-std.v32a $(wildcard $(V32CC)/bin/lib/libc-v32nix*),$(wildcard $(V32CC)/bin/lib/*.v32a)) $(I)/sdk/lib
 	cp -R $(V32LUA)/lib $(I)/sdk/lua && python3 -I tools/luawords.py $(V32LUA)/doc/API.md > $(I)/sdk/lua/words.json
-	cp -R $(V32CS)/lib/v32cs $(I)/sdk/cs && touch $@
+	cp -R $(V32CS)/lib/v32cs $(I)/sdk/cs
+	mkdir $(I)/sdk/cxx && cp -R $(V32CXX)/v32 $(V32CXX)/libc $(I)/sdk/cxx/
+	cp -R $(V32BASIC)/lib/V32BASIC $(I)/sdk/basic && python3 -I tools/basicwords.py $(V32BASIC)/docs/USAGE.md > $(I)/sdk/basic/words.json && touch $@
 $(I):
 	mkdir -p $@
 

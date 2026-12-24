@@ -11,7 +11,12 @@ const drawer = 'storage' in set ? set.storage : location.pathname.replace(/[^/]*
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const { extension, nameOf, stem } = V32BUILD, bytes = s => new TextEncoder().encode(s), text = b => new TextDecoder().decode(b);
-const isText = f => /^(c|h|cs|asm|inc|p8|regions|xml|txt|md|tone|csv|tmx|tsx|json|lua|py|sh|bat|mk|meta)$/.test(extension(f)) || /^(makefile|readme|license)$/i.test(nameOf(f));
+const textual = /^(c|h|cs|cpp|cc|cxx|hpp|hh|hxx|bas|bi|asm|inc|p8|regions|xml|txt|md|tone|csv|tmx|tsx|json|lua|py|sh|bat|mk|meta)$/, opaque = /^(png|jpe?g|gif|bmp|webp|tga|tiff?|pcx|p[pgb]m|xpm|ico|wav|ogg|mp3|flac|aiff?|opus|m4a|aac|wma|au|voc|vtex|vsnd|vmap|tic|zip)$/;
+const isText = f => textual.test(extension(f)) || /^(makefile|readme|license)$/i.test(nameOf(f)) || !opaque.test(extension(f)) && !!files[f] && looksText(files[f]);
+const looksText = d => {                               // a file of the project's own kind, level.lev perhaps: is it something to read?
+  const some = d.subarray(0, 4000); if (some.some(b => b < 32 && b !== 9 && b !== 10 && b !== 13 || b === 127)) return false;
+  try { new TextDecoder('utf-8', { fatal: true }).decode(some.length < d.length ? some.subarray(0, some.lastIndexOf(10) + 1) : some); return some.length === d.length || some.includes(10); } catch (e) { return false; }
+};
 const usable = p => p.replace(/\\/g, '/').split('/').filter(s => s && s !== '.' && s !== '..').join('/').replace(/[\0-\x1f:*?"<>|]/g, '_');
 
 const style = document.createElement('style'); style.textContent = V32IDE_CSS; document.head.append(style);
@@ -98,12 +103,13 @@ addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 addEventListener('beforeunload', e => { if (dirty.size) { save(); e.preventDefault(); } });
 
 // ---- a folder of the visitor's disk (Chrome, Edge) ----
-const skip = /^(\.|node_modules$|obj$|bin$|build$)/, TOO_MUCH = 64 << 20;
+// Any file may be one that the program is built from (level.lev), so all are read but what a build makes and what is no use here
+const skip = /^(\.|node_modules$|obj$|bin$|build$)/, useless = /~$|\.(v32|exe|dll|so|dylib|o|obj|zip|7z|rar|gz|tar|memc|psd|xcf|blend|mov|avi|mkv|webm|pdf)$/i, TOO_MUCH = 64 << 20;
 async function readFolder(dir, to = '', out = {}) {
   for await (const h of dir.values()) {
     if (skip.test(h.name)) continue;
     if (h.kind === 'directory') { await readFolder(h, to + h.name + '/', out); continue; }
-    if (!isText(h.name) && !/^(png|jpe?g|gif|bmp|webp|tga|tiff?|pcx|p[pgb]m|xpm|ico|wav|ogg|mp3|flac|aiff?|opus|m4a|aac|wma|au|voc|vtex|vsnd|vmap|tic|bin|dat)$/.test(extension(h.name))) continue;
+    if (useless.test(h.name)) continue;
     const f = await h.getFile(), p = to + h.name;
     if (files[p] && times[p] === f.lastModified) { out[p] = files[p]; continue; }
     if (f.size > TOO_MUCH) continue;
@@ -164,11 +170,14 @@ const settled = async () => { await art; await flushed(); };
 function changedElsewhere(f, data) { files[f] = data; dirty.add(f); $('saved').textContent = 'saving…'; clearTimeout(timer); timer = setTimeout(save, 200); }
 const language = () => {                               // of the project: what generated code is written in
   const has = e => Object.keys(files).some(f => e.test(f) && !/_regions\.\w+$/.test(f));
-  return has(/\.cs$/i) ? 'cs' : has(/\.c$/i) ? 'c' : has(/\.(lua|p8)$/i) ? 'lua' : has(/\.asm$/i) ? 'asm' : 'c';
+  return has(/\.cs$/i) ? 'cs' : has(/\.(cpp|cc|cxx)$/i) ? 'cpp' : has(/\.bas$/i) ? 'bas' : has(/\.c$/i) ? 'c' : has(/\.(lua|p8)$/i) ? 'lua' : has(/\.asm$/i) ? 'asm' : 'c';
 };
-function regionsChanged(t, name) {                     // NAME.regions is what the editor reads; NAME_regions.h, .cs, .lua or .inc is for the program
-  const l = language(), s = stem(name), code = `${s}_regions.${{ c: 'h', cs: 'cs', lua: 'lua', asm: 'inc' }[l]}`, fresh = !files[s + '.regions'] || !files[code];
-  changedElsewhere(s + '.regions', bytes(t)); changedElsewhere(code, bytes(V32PIXELS.code(V32PIXELS.parse(t), nameOf(s), l)));
+function regionsChanged(t, name) {                     // NAME.regions is what the editor reads; NAME_regions.h, .hpp, .cs, .bi, .lua or .inc is for the program
+  const l = language(), s = stem(name), code = `${s}_regions.${{ c: 'h', cpp: 'hpp', bas: 'bi', cs: 'cs', lua: 'lua', asm: 'inc' }[l]}`, fresh = !files[s + '.regions'] || !files[code];
+  // BASIC counts the sprites of all pictures together, so each picture's begin at a number of their own, which stays
+  const numbers = f => [...text(files[f]).matchAll(/^CONST \w+ = (\d+)$/gm)].map(m => +m[1]), others = l === 'bas' ? Object.keys(files).filter(f => f !== code && /_regions\.bi$/.test(f)).flatMap(numbers) : [];
+  const from = l !== 'bas' ? 0 : files[code] && numbers(code).length ? numbers(code)[0] : others.length ? (Math.max(...others) >> 8) + 1 << 8 : 0;
+  changedElsewhere(s + '.regions', bytes(t)); changedElsewhere(code, bytes(V32PIXELS.code(V32PIXELS.parse(t), nameOf(s), l, from)));
   for (const f of [s + '.regions', code]) editor.forget(f);
   if (fresh) listFiles();
 }
@@ -200,7 +209,7 @@ async function openProject(n) {
   try { localStorage.setItem('v32ide:' + drawer, n); } catch (e) {}
   await listProjects(); listFiles(); showFile(files[about.file] ? about.file : first());
 }
-const first = () => { const l = Object.keys(files).sort(); return l.find(f => /^(main|program)\.(c|cs|lua|asm)$/i.test(nameOf(f))) || l.find(f => /\.(c|cs|lua|p8|asm)$/i.test(f)) || l.find(isText) || l[0] || null; };
+const first = () => { const l = Object.keys(files).sort(); return l.find(f => /^(main|program)\.(c|cs|cpp|bas|lua|asm)$/i.test(nameOf(f))) || l.find(f => /\.(c|cs|cpp|cc|cxx|bas|lua|p8|asm)$/i.test(f)) || l.find(isText) || l[0] || null; };
 async function listProjects() {
   const l = await kept.projects(); $('projects').innerHTML = l.map(n => `<option>${esc(n)}</option>`).join(''); $('projects').value = name;
 }
@@ -314,14 +323,13 @@ const download = (n, data) => { const a = document.createElement('a'); a.href = 
 on('zip', async () => { await settled(); await save(); download(name + '.zip', zip(files)); });
 on('rom', () => last && last.rom && download(last.base + '.v32', last.rom));
 on('options', async () => {
-  const o = about.options || {};
+  const o = about.options || {}, l = language(), has = (...k) => k.includes(l), more = (n, what, hint = '') => `<label>More options for ${what} <input name="${n}" value="${esc(o[n] || '')}" spellcheck="false" placeholder="${hint}"></label>`;
   const v = await ask('Options', `<label>Project name <input name="name" value="${esc(name)}" required></label>
-    <label class="row"><input type="checkbox" name="stock" ${o.stock ? 'checked' : ''}> Compile C as the stock compiler does: its dialect, one source file and what it includes</label>
+    ${has('c') ? `<label class="row"><input type="checkbox" name="stock" ${o.stock ?? V32BUILD.forStock(files) ? 'checked' : ''}> Compile C as the stock compiler does: its dialect, one source file and what it includes</label>
     <label class="row"><input type="checkbox" name="hosted" ${o.hosted ? 'checked' : ''}> Use the C library (stdio.h, stdlib.h and the rest)</label>
-    <label>More options for v32cc <input name="cc" value="${esc(o.cc || '')}" spellcheck="false"></label>
-    <label>More options for v32lua <input name="lua" value="${esc(o.lua || '')}" spellcheck="false"></label>
-    <label>More options for v32cs <input name="cs" value="${esc(o.cs || '')}" spellcheck="false" placeholder="--exceptions --alloc=gc"></label>
-    <label>More options for v32as <input name="as" value="${esc(o.as || '')}" spellcheck="false"></label>
+    <label class="row"><input type="checkbox" name="v32c" ${o.v32c ?? V32BUILD.forV32c(files) ? 'checked' : ''}> Compile C through v32c: old Unix C, with its own C library</label>` : ''}
+    ${has('cpp', 'c') ? more('cxx', has('c') ? 'v32c' : 'v32c++', '--alloc=gc') : ''}${has('bas') ? more('bas', 'V32BASIC', '--no-bounds-check') : ''}${has('lua') ? more('lua', 'v32lua') : ''}${has('cs') ? more('cs', 'v32cs', '--exceptions --alloc=gc') : ''}
+    ${has('c', 'cpp', 'bas') ? more('cc', 'v32cc') : ''}${more('as', 'v32as')}
     <label class="row"><input type="checkbox" name="gone"> Delete this project${folder ? ' from the list (the folder on your disk stays)' : ' and its files'}</label>`, 'Save');
   if (!v) return;
   if (v.gone) {
@@ -329,7 +337,8 @@ on('options', async () => {
     dirty.clear(); await kept.drop(name); await kept.forget(name);
     const rest = await kept.projects(); name = ''; return rest.length ? openProject(rest[0]) : create('hello', await V32TEMPLATES.c.files());
   }
-  about.options = { stock: !!v.stock, hosted: !!v.hosted, cc: v.cc.trim(), lua: v.lua.trim(), cs: v.cs.trim(), as: v.as.trim() };
+  about.options = { ...o, ...(has('c') ? { stock: !!v.stock, hosted: !!v.hosted, v32c: !!v.v32c } : {}) };      // what the form did not show stays
+  for (const n of ['cc', 'cxx', 'bas', 'lua', 'cs', 'as']) if (n in v) about.options[n] = v[n].trim();
   const to = usable(v.name).replace(/\//g, '-');
   if (to && to !== name) {
     if ((await kept.projects()).includes(to)) return tell('Not renamed', `There is a project ${to} already.`);
@@ -378,7 +387,7 @@ async function unzip(b) {
 
 // ---- building ----
 let worker, number = 0, last = null, busy = false; const answers = {};
-let known = V32EDITOR.opcodes.map(o => ({ label: o.toUpperCase(), type: 'keyword' })), headers = [], luaWords = [], csWords = [];
+let words, known = V32EDITOR.opcodes.map(o => ({ label: o.toUpperCase(), type: 'keyword' })), headers = [], luaWords = [], csWords = [], cxxWords = [], basWords = [];
 let media = null;
 const loadMedia = () => window.V32IDE_MEDIA ? Promise.resolve(window.V32IDE_MEDIA) : new Promise((ok, no) => {
   const s = document.createElement('script'); s.src = new URL('media.js', here.src || location.href).href;
@@ -491,14 +500,14 @@ function startEmulator() {
 }
 
 (async () => {
-  const names = shown => { const mine = new Set(), lua = /\.(lua|p8)$/i.test(shown); for (const f in files) if (lua && /\.(lua|p8)$/i.test(f)) for (const m of text(files[f]).matchAll(/\bfunction\s+([\w.:]+)|^[ \t]*(?:local\s+)?(\w+)\s*=[^=]|^--#(?:texture|sound|tilemap|tone)\s+(\w+)/gm)) mine.add(m[1] || m[2] || m[3]); else if (!lua && /\.(c|h|cs|asm|inc)$/i.test(f)) for (const m of text(files[f]).matchAll(/^[ \t]*(?:#\s*define\s+(\w+)|(?:[\w*]+\s+)+\*?(\w+)\s*\(|(\w+):)/gm)) mine.add(m[1] || m[2] || m[3]); return [...mine].map(label => ({ label, type: 'variable' })); };
+  const names = shown => { const mine = new Set(), lua = /\.(lua|p8)$/i.test(shown), basic = /\.(bas|bi)$/i.test(shown); for (const f in files) if (basic) { if (/\.(bas|bi)$/i.test(f)) for (const m of text(files[f]).matchAll(/^[ \t]*(?:SUB|FUNCTION|CONST|TYPE|DIM(?:[ \t]+SHARED)?)[ \t]+(\w+[$%&!#]?)/gmi)) mine.add(m[1]); } else if (lua && /\.(lua|p8)$/i.test(f)) for (const m of text(files[f]).matchAll(/\bfunction\s+([\w.:]+)|^[ \t]*(?:local\s+)?(\w+)\s*=[^=]|^--#(?:texture|sound|tilemap|tone)\s+(\w+)/gm)) mine.add(m[1] || m[2] || m[3]); else if (!lua && /\.(c|h|cs|cpp|cc|cxx|hpp|hh|hxx|asm|inc)$/i.test(f)) for (const m of text(files[f]).matchAll(/^[ \t]*(?:#\s*define\s+(\w+)|(?:[\w*]+\s+)+\*?(\w+)\s*\(|(\w+):)/gm)) mine.add(m[1] || m[2] || m[3]); return [...mine].map(label => ({ label, type: 'variable' })); };
   editor = V32EDITOR.make($('editor'), {
     changed, breaksChanged(lines) { if (lines.length) breaks()[file] = lines; else delete breaks()[file]; remember(); if (emulator() && last && last.ok) sync(false); },
-    words: f => [...(/\.(asm|inc)$/i.test(f) ? known : /\.(lua|p8)$/i.test(f) ? luaWords : /\.cs$/i.test(f) ? csWords : headers), ...names(f)],
+    words: words = f => [...(/\.(asm|inc)$/i.test(f) ? known : /\.(lua|p8)$/i.test(f) ? luaWords : /\.cs$/i.test(f) ? csWords : /\.(bas|bi)$/i.test(f) ? basWords : /\.(cpp|cc|cxx|hpp|hh|hxx)$/i.test(f) ? [...headers, ...cxxWords] : headers), ...names(f)],
     keys: { 'Mod-Enter': run, 'Mod-b': build, 'Mod-s': () => { save(); }, F9: debugKey('b'), F10: debugKey('x'), 'Shift-F10': debugKey('z'), 'Ctrl-F10': debugKey('g') }
   });
   addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.defaultPrevented && (e.key === 'Enter' || e.key === 'b') && !e.target.closest('.machine, dialog')) { e.preventDefault(); e.key === 'b' ? build() : run(); } });
-  startWorker(); request({ headers: true }).then(h => { if (h.c) { headers = h.c; luaWords = h.lua; csWords = h.cs; } });
+  startWorker(); request({ headers: true }).then(h => { if (h.c) { headers = h.c; luaWords = h.lua; csWords = h.cs; cxxWords = h.cxx; basWords = h.bas; } });
   try { db = await open(); } catch (e) { return tell('Nothing can be kept here', 'This browser does not let the page store files (' + (e && e.message) + '). A private window may be the reason.'); }
   // a page for an assignment: data-project="NAME" data-files="main.c,ball.png", beside the page; copied into the browser the first time
   if (set.project && set.files && !(await kept.projects()).includes(set.project)) {
@@ -509,13 +518,13 @@ function startEmulator() {
       else try { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw 0; got[usable(u)] = new Uint8Array(await r.arrayBuffer()); } catch (e) { missing.push(u); }
     }
     if (missing.length) tell('Some files did not load', missing.join(', '));
-    if (Object.keys(got).length) await create(set.project, got, { options: { stock: 'stock' in set } });
+    if (Object.keys(got).length) await create(set.project, got, { options: 'stock' in set ? { stock: true } : {} });
   }
   if (!name) {
     const l = await kept.projects(); let recent; try { recent = localStorage.getItem('v32ide:' + drawer); } catch (e) {}
     if (l.length) await openProject(set.project && l.includes(set.project) ? set.project : l.includes(recent) ? recent : l[0]); else await create('hello', await V32TEMPLATES.c.files());
   }
   starting = startEmulator().catch(e => { $('machine').append(el(`<p class="dim">${esc(e.message)}</p>`)); });
-  window.v32ide = { build, run, files: () => files, result: () => last, studio, settled, stoppedAt: () => stoppedAt, editor };
+  window.v32ide = { build, run, files: () => files, result: () => last, studio, settled, stoppedAt: () => stoppedAt, editor, words };
 })();
 })();

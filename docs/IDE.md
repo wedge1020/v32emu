@@ -1,6 +1,6 @@
 # The IDE
 
-An editor, `v32cc`, `v32cs`, `v32lua` and `v32as`, editors for textures, music and sounds, a cartridge packer, the emulator and its debugger in one web page. Everything runs in the browser: no
+An editor, `v32cc`, `v32c++`, `v32cs`, `V32BASIC`, `v32lua` and `v32as`, editors for textures, music and sounds, a cartridge packer, the emulator and its debugger in one web page. Everything runs in the browser: no
 server program, nothing to install.
 
 | file | what |
@@ -9,12 +9,12 @@ server program, nothing to install.
 | `v32ide.html` | all in one file, also works from disk |
 
 ```
-make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs     # with the options of `make web`; v32cc and v32as built before (make in each)
+make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC     # with the options of `make web`; v32cc and v32as built before (make in each)
 ```
 
 For `media.js`, once `tools/ffmpeg-web.sh FFMPEG_SOURCE PREFIX`, then `FFMPEG_WEB=PREFIX MEDIACONV=../MEDIAtoVIRCON` as well.
 
-`v32cc`, `v32cs`, `v32lua` and `v32as` are those projects' own sources, compiled to WebAssembly, so what they accept and produce is what the
+`v32cc`, `v32c++`, `v32cs`, `V32BASIC`, `v32lua` and `v32as` are those projects' own sources, compiled to WebAssembly, so what they accept and produce is what the
 command line does.
 
 ## Working in it
@@ -33,7 +33,8 @@ files. A browser's storage is lost with "clear site data", and is another one on
 
 **Open folder** (Chrome, Edge) works on a folder of your computer instead: files are read from it and saved to it, and what another
 editor has changed meanwhile is read before each build. Names beginning with a dot, and folders named `obj`, `bin`, `build` and
-`node_modules`, are left out. The browser asks again for each visit.
+`node_modules`, are left out, and so are cartridges, archives and programs, and files of more than 64 MB. Everything else is read, whatever its
+name ends in, since the program may be built from it. The browser asks again for each visit.
 Firefox and Safari do not let a page do that. There the button is **Import folder**: it makes a project from a copy of the folder, as dropping a folder on the page does in
 every browser. Changes stay in the browser until you **Export**.
 
@@ -41,9 +42,13 @@ every browser. Changes stay in the browser until you **Export**.
 
 - **C**: all the `.c` files of the project, together (`v32cc -g -Wall`). With *Compile C as the stock compiler does* (Options) it is
   `main.c`, or the only `.c` file, and what it includes, in the stock dialect. *Use the C library* is `v32cc`'s hosted mode.
+- **C++**: a project with `.cpp` files goes through `v32c++ -g`, all that no other one includes together, then `v32cc` and `v32as`. The headers `<v32/...>` are there, and folders
+  called `inc`, `include` and `src` are searched for yours. v32c++ does not join C and C++ in one program, so `.c` files beside the `.cpp` files count only where they are included. Its
+  libraries (`.v32a`) are not available here. *Compile C through v32c* (Options) takes old Unix C the same way, with v32c++'s C library.
+- **BASIC**: a project with `.bas` files goes through `V32BASIC -g`, `v32cc` and `v32as`. The program is `main.bas`, or the only file that no other one names in `'$INCLUDE`.
 - **C#**: a project with `.cs` files goes through `v32cs -g`, all of them together, then `v32cc` and `v32as`. `--exceptions`, `--alloc=gc` and the like
   go into Options. There is no `v32opt` in the IDE, so `-O2` and the like are left out.
-- **Lua**: a project with `.lua` files and no `.c` or `.cs` files goes through `v32lua -g`. The program is `main.lua`, or the only file that no other one
+- **Lua**: a project with `.lua` files and none of the above goes through `v32lua -g`. The program is `main.lua`, or the only file that no other one
   names in `--#include`. `--#texture`, `--#sound`, `--#tilemap` and `--#tone` work as on the command line; more options (`--int`, `--gc arena`...)
   go into Options. PICO-8 (`.p8`) and TIC-80 (`.tic`, or Lua) cartridges are compiled as well.
 - **Assembly**: a project without any of these is assembled from `main.asm`, or the only `.asm`.
@@ -54,7 +59,9 @@ every browser. Changes stay in the browser until you **Export**.
   GIF, BMP, WebP, TGA, TIFF, PCX...) go through **MEDIAtoVIRCON**, in `media.js` (1.4 MB), which a page loads when a project first needs it. Without that file the browser
   is asked, and not every browser knows them all.
 - **Tiled maps**: each layer of a `.tmx` file becomes `obj/LAYER.vmap`, for `embed`-style includes.
-- Makefiles and build scripts are not run.
+- Makefiles and build scripts are not run, but some things are read from `Make.bat`, `Make.sh` and `Makefile`: which file a texture or sound of the ROM definition is
+  converted from (`png2vircon art\ship\all.png -o obj\ship_all.vtex`), and whether C is compiled with the stock `compile`, whose dialect is then used,
+  or through `v32c`; and the folders given with `-I`.
 
 The debugger knows files by name without their folder: two files of one name in different folders are the same to it.
 

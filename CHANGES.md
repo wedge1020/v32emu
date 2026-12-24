@@ -1,5 +1,13 @@
 # Changes
 
+## 20261223-dev, seventh build
+- **IDE: C++ and BASIC**, with v32c++ and V32BASIC in WebAssembly: errors, breakpoints, completion, a template each, regions and loop code in the project's language. C through v32c, too.
+- IDE: **Open folder reads files of every kind** (`one.lev`), not only the kinds it knows: levels and other data that a program embeds were missing. Files that are text open in the editor.
+- IDE: Options shows what the project's language has; `-I` folders of the build file are used.
+- IDE: **projects whose pictures and sounds are converted to other names build** (`assets\graphics\kenney\all.png` to `obj\kenney_all.vtex`): the conversion lines of Make.bat, Make.sh or a Makefile are read.
+- IDE: a project whose build file calls the stock `compile` is compiled in the stock dialect unless Options says otherwise.
+- The v32io keyboard demo is on gamepad 3 now (v32io 20261223), like everything else.
+
 ## 20261223-dev, sixth build
 - **IDE: C#**, with v32cs in WebAssembly: errors, breakpoints, completion from its library, a template.
 - **IDE: a music editor** for `.tone` files (V32SYNTH) with a piano roll, MML, instruments, MIDI import; **a sound editor** for recordings.

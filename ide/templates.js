@@ -166,6 +166,98 @@ function main()
     end
 end
 `, 'ball.png': await ball(), 'bounce.wav': bounce(), 'ball.regions': 'WHOLE 0 0 31 31 0 0\n', 'ball_regions.lua': V32PIXELS.code(V32PIXELS.parse('WHOLE 0 0 31 31 0 0\n'), 'ball', 'lua') }) },
+cxx: { what: 'C++: a sprite and a sound', files: async () => ({ 'main.cpp': `#include <v32/video.hpp>
+#include <v32/audio.hpp>
+#include <v32/input.hpp>
+#include <v32/time.hpp>
+#include "ball_regions.hpp"      // from the texture editor: click ball.png, then Regions
+
+#title "Bounce"
+#texture BallTexture "ball.png"
+#sound   BounceSound "bounce.wav"
+
+const int BallSize = 32;
+
+class Ball
+{
+    int x, y;
+    int dx, dy;
+
+public:
+    Ball( int startX, int startY ) : x( startX ), y( startY ), dx( 3 ), dy( 2 ) {}
+
+    // moves the ball; true if it has hit an edge of the screen
+    bool move()
+    {
+        bool hit = false;
+
+        x += dx;
+        y += dy;
+
+        if( x < 0 || x > screen_width - BallSize )
+        {
+            dx = -dx;
+            hit = true;
+        }
+        if( y < 0 || y > screen_height - BallSize )
+        {
+            dy = -dy;
+            hit = true;
+        }
+        return hit;
+    }
+
+    void draw() const
+    {
+        select_texture( BallTexture );
+        v32::draw( BALL_WHOLE, x, y );
+    }
+};
+
+int main()
+{
+    Ball ball( 100, 80 );
+
+    define_regions_ball( BallTexture );
+    select_gamepad( 0 );
+
+    while( true )
+    {
+        // A stops the ball while it is held
+        if( !v32::button_a() && ball.move() )
+            play_sound( BounceSound );
+
+        clear_screen( color_black );
+        ball.draw();
+        end_frame();
+    }
+}
+`, 'ball.png': await ball(), 'bounce.wav': bounce(), 'ball.regions': 'WHOLE 0 0 31 31 0 0\n', 'ball_regions.hpp': V32PIXELS.code(V32PIXELS.parse('WHOLE 0 0 31 31 0 0\n'), 'ball', 'cpp') }) },
+bas: { what: 'BASIC: a sprite and a sound', files: async () => ({ 'main.bas': `'$TITLE: 'Bounce'
+'$INCLUDE: 'ball_regions.bi'     (from the texture editor: click ball.png, then Regions)
+CONST BOUNCE = SOUNDFILE("bounce.wav")
+CONST SIZE = 32
+
+define_regions_ball TEXTURE("ball.png")
+x = 100: y = 80
+dx = 3: dy = 2
+
+DO
+    IF NOT PAD(4) THEN                       ' A stops the ball while it is held
+        x = x + dx
+        y = y + dy
+        hit = 0
+        IF x < 0 OR x > 640 - SIZE THEN dx = -dx: hit = 1
+        IF y < 0 OR y > 360 - SIZE THEN dy = -dy: hit = 1
+        IF hit THEN PLAYSOUND BOUNCE
+    END IF
+
+    CLS
+    SPRITE BALL_WHOLE, (x, y)
+    LOCATE 1, 1: PRINT "A holds the ball"
+    VSYNC
+LOOP
+`, 'ball.png': await ball(), 'bounce.wav': bounce(), 'ball.regions': 'WHOLE 0 0 31 31 0 0\n', 'ball_regions.bi': V32PIXELS.code(V32PIXELS.parse('WHOLE 0 0 31 31 0 0\n'), 'ball', 'bas') }) },
 cs: { what: 'C#: a sprite, a sound and music', files: async () => ({ 'main.cs': `#title "Bounce"
 #texture BallTexture "ball.png"
 #sound   BounceSound "bounce.wav"

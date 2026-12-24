@@ -41,6 +41,28 @@ const assembly = StreamLanguage.define({
   languageData: { commentTokens: { line: ';' } }
 });
 
+const basicWords = new Set(('abs access all and append as asc asm atn beep byval call case cdbl chr$ cint circle clng close cls color const cos csng csrlin data declare def defdbl defint deflng defsng defstr dim do double draw drawtext else elseif end eof eqv erase exit exp fix for frames freefile function get gosub goto hex$ if imp inkey$ input input$ inp instr int integer is keydown kill lbound lcase$ left$ len let line locate log long loop lset ltrim$ mid$ mod name next not oct$ off on open option or output pad padheld padpressed paint palette peek play playsound point poke pos preset print pset put randomize read redim rem restore resume return rgb rgba right$ rnd rtrim$ savedata loaddata screen seek select sgn shared sin single sleep sound soundfile space$ spc sprite spritedef sqr static step stick stop stopsound str$ strig string string$ sub swap synthplay synthsfx synthstop synthnote system tab tan texture then time$ timer to tone type ubound ucase$ until using val varptr view vsync wend while width window write xor').split(' '));
+const basicCode = StreamLanguage.define({
+  name: 'v32basic',
+  startState: () => ({ fresh: true }),
+  token(s, st) {
+    if (s.sol()) st.fresh = true;
+    if (s.eatSpace()) return null;
+    const first = st.fresh; st.fresh = false;
+    if (s.match(/^(?:'|rem\b)[ \t]*\$\w+[ \t]*:.*/i)) return 'meta';
+    if (s.match(/^(?:'|rem\b).*/i)) return 'comment';
+    if (s.match(/^"[^"]*"?/)) return 'string';
+    if (first && s.match(/^\d+(?=\s|:|$)/) || first && s.match(/^[A-Za-z]\w*(?=:(?!=))/) && !basicWords.has(s.current().toLowerCase())) return 'labelName';
+    if (s.match(/^(&h[\da-f]+|&o?[0-7]+|\d+\.?\d*([ed][+-]?\d+)?|\.\d+([ed][+-]?\d+)?)[%&!#]?/i)) return 'number';
+    const w = s.match(/^[A-Za-z]\w*[$%&!#]?/);
+    if (w) return basicWords.has(w[0].toLowerCase()) ? 'keyword' : 'variableName';
+    if (s.eat(':')) { st.fresh = false; return 'punctuation'; }
+    s.next();
+    return 'operator';
+  },
+  languageData: { commentTokens: { line: "'" }, indentOnInput: /^\s*(end (if|sub|function|select|type)|else|elseif|next|wend|loop|case)$/i }
+});
+
 const csCode = StreamLanguage.define({ ...csharp, languageData: { ...csharp.languageData, commentTokens: { line: '//', block: { open: '/*', close: '*/' } } } });
 const luaCode = StreamLanguage.define({ ...lua, languageData: { ...lua.languageData, commentTokens: { line: '--', block: { open: '--[[', close: ']]' } } } });
 
@@ -92,16 +114,16 @@ const breakLines = state => { const out = [], i = state.field(breaks).iter(); fo
 export function make(parent, on) {
   const states = new Map(), readOnly = new Compartment();
   let current = null, quiet = false;
-  const source = ctx => { const w = ctx.matchBefore(/\.(lua|p8|cs)$/i.test(current) ? /[\w$]+(\.\w*)*/ : /[\w$]+/); return w && (ctx.explicit || w.text.length > 1) ? { from: w.from, options: on.words(current), validFor: /^[\w$.]*$/ } : null; };
+  const source = ctx => { const w = ctx.matchBefore(/\.(bas|bi)$/i.test(current) ? /'?[\w$]+/ : /\.(lua|p8|cs)$/i.test(current) ? /[\w$]+(\.\w*)*/ : /[\w$]+/); return w && (ctx.explicit || w.text.length > 1) ? { from: w.from, options: on.words(current), validFor: /^[\w$.]*$/ } : null; };
   const extensions = file => {
-    const c = /\.(c|h)$/i.test(file), asm = /\.(asm|inc)$/i.test(file), script = /\.(lua|p8)$/i.test(file), cs = /\.cs$/i.test(file);
+    const c = /\.(c|h|cpp|cc|cxx|hpp|hh|hxx)$/i.test(file), basic = /\.(bas|bi)$/i.test(file), asm = /\.(asm|inc)$/i.test(file), script = /\.(lua|p8)$/i.test(file), cs = /\.cs$/i.test(file);
     return [
-      c || asm || script || cs ? [breaks, gutter({ class: 'cm-breaks', markers: v => v.state.field(breaks), initialSpacer: () => dot, domEventHandlers: { mousedown(v, l) {
+      c || asm || script || cs || basic ? [breaks, gutter({ class: 'cm-breaks', markers: v => v.state.field(breaks), initialSpacer: () => dot, domEventHandlers: { mousedown(v, l) {
         const n = v.state.doc.lineAt(l.from).number, set = breakLines(v.state);
         v.dispatch({ effects: setBreaks.of(set.includes(n) ? set.filter(x => x !== n) : [...set, n]) }); on.breaksChanged(breakLines(v.state)); return true; } } })] : [breaks],
       here, lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), foldGutter(), drawSelection(), indentOnInput(), bracketMatching(), closeBrackets(),
-      autocompletion({ override: c || asm || script || cs ? [source, completeAnyWord] : [completeAnyWord] }), highlightActiveLine(), highlightSelectionMatches(), syntaxHighlighting(colors), look, indentUnit.of('    '), EditorState.tabSize.of(4),
-      c ? cpp() : asm ? assembly : script ? luaCode : cs ? csCode : [],
+      autocompletion({ override: c || asm || script || cs || basic ? [source, completeAnyWord] : [completeAnyWord] }), highlightActiveLine(), highlightSelectionMatches(), syntaxHighlighting(colors), look, indentUnit.of('    '), EditorState.tabSize.of(4),
+      c ? cpp() : asm ? assembly : script ? luaCode : cs ? csCode : basic ? basicCode : [],
       Prec.highest(keymap.of(Object.entries(on.keys).map(([key, run]) => ({ key, run: () => { run(); return true; }, preventDefault: true })))),
       keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, ...lintKeymap, indentWithTab]),
       readOnly.of([]),
