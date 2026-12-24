@@ -1,0 +1,17 @@
+# An IDE for one course: make ide CONF=conf/example.mk
+# Copy this file, and keep one for each IDE you hand out. Lines are `make`'s: NAME = value.
+
+# the languages, of: c cpp cs bas lua asm. Assembly's assembler is always in, since the others need it
+LANGS   = c asm
+
+# left out, of: pixels tiles tone wave (the editors for textures, tile maps, music and sounds), vi, reader (the tutorials), es fr
+WITHOUT = tone wave
+
+# the optimizer: empty for none
+V32OPT  =
+
+# the folder it goes to, with a copy of embed.js. Put all of it on the web server
+IDEOUT  = build/course
+
+# the tutorials: a v32ref tree, copied to IDEOUT/library
+#V32REF = ../v32ref

@@ -49,9 +49,9 @@ In `build/web/`, with approximate sizes (the translations in `embed.js` grow as 
 
 | File | Size | What it is | Deploy it? |
 |---|---|---|---|
-| `embed.js` | 3.6 MB (1.2 MB gzipped) | the whole emulator with its page controls and StubBios | yes |
+| `embed.js` | 2.7 MB (1.2 MB gzipped) | the whole emulator with its page controls and StubBios | yes |
 | `index.html` | 503 bytes | a page that loads `embed.js` | yes |
-| `v32emu.html` | 3.6 MB | that page with `embed.js` inside; works from disk | for handing out |
+| `v32emu.html` | 2.7 MB | that page with `embed.js` inside; works from disk | for handing out |
 | `v32emu-headless.js`, `.wasm` | 79 KB, 464 KB | the test program, for Node | no |
 | `single.js` | 2.1 MB | the linked emulator, an intermediate | no |
 | `*.o`, `lib/` | | objects and libraries | no |
@@ -162,7 +162,7 @@ grep -o 'base64Decode("AGFzbQ' build/web/single.js      # "AGFzbQ" is "\0asm" in
 |---|---|---|---|
 | 1 | a licence comment: v32emu, SDL, the Arm and Sun math functions, the StandardBios material | here-document | 0.4 KB |
 | 2 | ``const V32EMU_CSS = `...`;`` | `web/page.css` | 4 KB |
-| 3 | `const V32EMU_BIOS = '...';` | `base64` of v32sim's `bios/StubBios.v32` | 1.4 MB |
+| 3 | `const V32EMU_BIOS = '...';` | `gzip` and `base64` of v32sim's `bios/StubBios.v32` | 0.6 MB |
 | 4 | `V32LANG` and its tables | `tools/lang.py js page` from `lang/` | 10 KB |
 | 5 | the page's controls | `web/page.js` | 33 KB |
 | 6 | the emulator | `single.js` | 2.1 MB |
@@ -171,7 +171,7 @@ The filter, `tools/lang.py ascii`, replaces every non-ASCII character with a `\u
 
 The order matters because these are classic scripts, run top to bottom ([chapter 5](05-the-browser-as-a-platform.md#loading-scripts-and-scope)). page.js uses `V32EMU_CSS`, `V32EMU_BIOS` and `V32LANG`, so they come first. It also comes **before** the emulator: the glue looks for an existing global `Module` when it starts, and page.js has by then built one with the canvas, the `preRun` steps and `onRuntimeInitialized`.
 
-The BIOS is inside because a page opened from disk may not fetch it, and so that one file is enough to play.
+The BIOS is inside because a page opened from disk may not fetch it, and so that one file is enough to play. It is compressed, and page.js unpacks it with the browser's `DecompressionStream`.
 
 ### index.html and v32emu.html
 
@@ -314,7 +314,7 @@ A second `make web` with nothing changed prints nothing and takes a fraction of 
 $ make web SDL3_WEB=~/sdl3-web
 sh web/embed.sh build/web/single.js ../v32sim/bios/StubBios.v32 > build/web/embed.js
 python3 -I tools/v32page.py --embed build/web/embed.js -o build/web/v32emu.html
-wrote build/web/v32emu.html (3487 KB)
+wrote build/web/v32emu.html (2686 KB)
 ```
 
 Reload the page: the **Open a cartridge** button is blue. For quick experiments with CSS, edit the rule live in the browser's Elements panel first.

@@ -39,7 +39,7 @@ Emscripten's in [chapter 6](06-emscripten.md).
 | Part | From | What |
 |---|---|---|
 | `const V32EMU_CSS` | `web/page.css` | the style sheet, as a string |
-| `const V32EMU_BIOS` | v32sim's `bios/StubBios.v32` | the BIOS in base64 |
+| `const V32EMU_BIOS` | v32sim's `bios/StubBios.v32` | the BIOS, compressed with gzip, in base64 |
 | `V32LANG` | `lang/lang.js`, `lang/page.*.json` | the translations ([chapter 18](18-translating.md)) |
 | the page | `web/page.js` | everything in this chapter |
 | the glue | `build/web/single.js` | what `emcc` wrote: the loader, the C library's JavaScript side, SDL's, and the WebAssembly itself (`-sSINGLE_FILE`) |

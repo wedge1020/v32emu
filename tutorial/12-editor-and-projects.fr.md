@@ -15,6 +15,7 @@ Le chapitre [11](11-inside-the-ide.fr.md) était le worker : des fichiers en en
   - [Les marques de lint](#les-marques-de-lint)
   - [La complétion](#la-complétion)
   - [Reconstruire editor.js](#reconstruire-editorjs)
+  - [Les touches de vi](#les-touches-de-vi)
 - [Le modèle de projet](#le-modèle-de-projet)
   - [IndexedDB](#indexeddb)
   - [Quand les choses sont enregistrées](#quand-les-choses-sont-enregistrées)
@@ -22,6 +23,7 @@ Le chapitre [11](11-inside-the-ide.fr.md) était le worker : des fichiers en en
   - [Dossiers déposés et fichiers zip](#dossiers-déposés-et-fichiers-zip)
 - [Les studios](#les-studios)
   - [Le code de régions généré](#le-code-de-régions-généré)
+- [Les exemples des tutoriels comme projets](#les-exemples-des-tutoriels-comme-projets)
 - [Les modèles, et comment en ajouter un](#les-modèles-et-comment-en-ajouter-un)
 - [window.v32ide](#windowv32ide)
 - [Tester la page](#tester-la-page)
@@ -40,7 +42,7 @@ Le chapitre [11](11-inside-the-ide.fr.md) était le worker : des fichiers en en
 
 ## Comment un seul fichier est fabriqué
 
-`ide.js` est une concaténation. Il n’y a pas de système de compilation web : `tools/ide.py`, environ 70 lignes de Python, lit les morceaux et les écrit l’un après l’autre avec une bannière de licence en tête.
+`ide.js` est une concaténation. Il n’y a pas de système de compilation web : `tools/ide.py`, environ 110 lignes de Python, lit les morceaux et les écrit l’un après l’autre avec une bannière de licence en tête.
 
 | partie | provenance | taille dans la compilation utilisée ici |
 |---|---|---|
@@ -165,23 +167,23 @@ CodeMirror est publié sous la forme de nombreux petits paquets sur **npm**, l�
 
 ```sh
 $ tools/editor.sh
-
-  editor.js  550.3kb
-
-⚡ Done in 176ms
 ```
 
-Il lui faut Node, npm et une connexion au registre npm. Le script crée un répertoire temporaire, écrit un `package.json` qui nomme les paquets par leur version majeure (`"6"`), exécute `npm install` et assemble le tout :
+Il écrit `editor.js` et `vi.js` et affiche les deux. Il lui faut Node, npm et une connexion au registre npm. Le script crée un répertoire temporaire, écrit un `package.json` qui nomme les paquets par leur version majeure (`"6"`), exécute `npm install` et assemble le tout :
 
 | option d’esbuild | signification |
 |---|---|
 | `--bundle` | intégrer les imports |
 | `--minify` | raccourcir les noms et supprimer les espaces |
 | `--format=iife` | envelopper dans une fonction appelée aussitôt, et non en module ES, pour qu’un simple `<script>` fonctionne |
-| `--global-name=V32EDITOR` | les exports deviennent des membres de ce nom global |
+| `--global-name=V32EDITOR` | les exports deviennent des membres de ce nom global ; `vi.js` a `V32VI` |
 | `--legal-comments=none` | les commentaires de licence sont retirés ; le script remet le texte de la licence MIT en tête |
 
 Comme seules les versions majeures sont fixées, une reconstruction à un autre moment peut apporter des versions mineures plus récentes et un fichier différent. Au moment de la rédaction, la reconstruction reproduisait exactement le fichier versionné. Testez la page après tout changement de ce fichier.
+
+### Les touches de vi
+
+**Options**, *touches de vi dans l’éditeur*, les active : un choix de la personne, gardé dans localStorage pour tous les projets, pas un réglage du projet. Les touches sont celles de codemirror-vim ; `ide/vi.mjs` ajoute `:w`, `:make`, `:run`, `:e FILE`, `:cn`, `:cp` et `K` (chercher le mot dans les tutoriels). Là où Ctrl est la touche de commande, Ctrl avec une lettre appartient à vi. Une page peut fixer le choix ou le prérégler ([chapitre 21](21-configuring-the-ide.fr.md#data-options-data-defaults-data-fixed)), et `make ide WITHOUT=vi` écarte les touches.
 
 ## Le modèle de projet
 
@@ -274,7 +276,7 @@ L’interface tient en cinq éléments, une classe abstraite par convention :
 | `flush()` | transmettre maintenant les changements en attente ; peut renvoyer une promesse |
 | `hooks.changed(data, name)` | la façon pour le studio d’écrire un fichier : octets ou texte |
 
-`hooks` offre aussi `audio()` (les décodeurs), `error(text)` et `language()` ; l’éditeur de cartes reçoit `files()`, pour lire l’image des tuiles, et `stock()`. L’affichage d’un fichier est sérialisé sur une chaîne de promesses (`art`), de sorte qu’un flush lent d’un fichier ne peut pas écrire dans le suivant. Un cinquième studio, qui montrerait un fichier `.vtex` comme une image par exemple, demande un objet avec ces membres, une ligne dans la table, son nom dans la liste `EDITORS` pour qu’une page puisse le laisser de côté, son script et sa feuille de style dans `tools/ide.py`, et rien dans le `Makefile`, dont le `$(wildcard ide/*)` les couvre déjà. Les studios qu’a une page sont fixés par `data-editors` ([chapitre 21](21-configuring-the-ide.fr.md#data-editors)), et aucun studio ne s’ouvre pour un fichier verrouillé. Les chapitres [13](13-textures.fr.md), [20](20-tile-maps.fr.md) et [14](14-sound.fr.md) décrivent les quatre qui existent.
+`hooks` offre aussi `audio()` (les décodeurs), `error(text)` et `language()` ; l’éditeur de cartes reçoit `files()`, pour lire l’image des tuiles, et `stock()`. L’affichage d’un fichier est sérialisé sur une chaîne de promesses (`art`), de sorte qu’un flush lent d’un fichier ne peut pas écrire dans le suivant. Un cinquième studio, qui montrerait un fichier `.vtex` comme une image par exemple, demande un objet avec ces membres, une ligne dans la table, son nom dans la liste `EDITORS` pour qu’une page puisse le laisser de côté, son script et sa feuille de style dans `tools/ide.py` (et son nom dans `PARTS` au même endroit, pour que `WITHOUT=` puisse l’écarter), et rien dans le `Makefile`, dont le `$(wildcard ide/*)` les couvre déjà. Les studios qu’a une page sont fixés par `data-editors` ([chapitre 21](21-configuring-the-ide.fr.md#data-editors)), et aucun studio ne s’ouvre pour un fichier verrouillé. Les chapitres [13](13-textures.fr.md), [20](20-tile-maps.fr.md) et [14](14-sound.fr.md) décrivent les quatre qui existent.
 
 ### Le code de régions généré
 
@@ -292,6 +294,10 @@ L’éditeur de textures enregistre les régions dans `NAME.regions`, une par li
 Le texte vient de `V32PIXELS.code()`, qui fonctionne aussi sans page. Pour une région appelée `WHOLE` dans `ball.png`, la sortie en C contient `#define BALL_WHOLE 0` et une fonction `define_regions_ball( int texture )`. Le fichier est réécrit à chaque changement et le dit dans sa première ligne. Comme c’est un fichier de projet ordinaire, une compilation native du projet exporté n’a besoin de rien venant de l’IDE.
 
 `language()` interroge `V32BUILD.sources(files, name)`, la fonction même par laquelle commence `build()` (chapitre [10](10-the-ide.fr.md#comment-lide-décide-de-ce-quest-un-projet)), de sorte que le code généré est toujours dans le langage qui est compilé. Un projet sans aucune source compte comme du C.
+
+## Les exemples des tutoriels comme projets
+
+Avec les tutoriels à côté du programme ([docs/IDE.fr.md](../docs/IDE.fr.md#lire-à-côté-du-programme)), un lien vers un exemple l’ouvre comme un projet. `library.json` nomme les fichiers qu’il faut au programme, et seuls ceux-là sont téléchargés. Le projet se souvient de l’exemple dont il vient : rouvert, l’IDE demande s’il faut continuer avec votre copie ou en faire une nouvelle. Dès lors, c’est un projet ordinaire.
 
 ## Les modèles, et comment en ajouter un
 

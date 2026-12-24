@@ -1,0 +1,52 @@
+name: CI
+
+# On every push: the program on Linux (gcc and clang), macOS and Windows with the short test, the translations, and the web build with
+# the IDE and its tests in Node. Everything else is in release-builds.yml
+on:
+  push:
+    branches: ['**']
+    paths-ignore: ['**.md']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  headless:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 'Linux (gcc)', runner: ubuntu-latest, cc: gcc }
+          - { name: 'Linux (clang)', runner: ubuntu-latest, cc: clang }
+          - { name: 'macOS', runner: macos-latest, cc: clang }
+          - { name: 'Windows (UCRT64), with SDL3', runner: windows-latest, cc: gcc, windows: true }
+    defaults:
+      run:
+        shell: ${{ matrix.windows && 'msys2 {0}' || 'bash' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        if: matrix.windows
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-sdl3 mingw-w64-ucrt-x86_64-pkgconf make diffutils git
+      - run: sh tools/fetch.sh -b "${{ github.ref_name == 'main' && 'main' || 'dev' }}" -d . v32sim
+      - name: Build and test
+        run: make test CC=${{ matrix.cc }}
+      - name: The program with its window
+        if: matrix.windows
+        run: make CC=gcc WINL="-lws2_32 -lpthread"
+  texts:
+    name: Translations, documents, links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make langcheck

@@ -39,7 +39,7 @@ las de Emscripten en el [capítulo 6](06-emscripten.es.md).
 | Parte | De | Qué es |
 |---|---|---|
 | `const V32EMU_CSS` | `web/page.css` | la hoja de estilo, como cadena |
-| `const V32EMU_BIOS` | `bios/StubBios.v32` de v32sim | la BIOS en base64 |
+| `const V32EMU_BIOS` | `bios/StubBios.v32` de v32sim | la BIOS, comprimida con gzip, en base64 |
 | `V32LANG` | `lang/lang.js`, `lang/page.*.json` | las traducciones ([capítulo 18](18-translating.es.md)) |
 | la página | `web/page.js` | todo lo de este capítulo |
 | el código de enlace | `build/web/single.js` | lo que escribió `emcc`: el cargador, el lado JavaScript de la biblioteca de C, el de SDL y el propio WebAssembly (`-sSINGLE_FILE`) |

@@ -1,0 +1,72 @@
+name: Pages
+
+# The emulator and the IDE at https://OWNER.github.io/v32emu/ : index.html, ide.html, and ide.js and embed.js, which pages of other repositories of the
+# same owner can load (v32ref's do). The tutorials come from https://OWNER.github.io/v32ref/library/, published by v32ref's own workflow.
+# Once, in this repository's Settings, Pages: Source: GitHub Actions. Run by hand (Run workflow), and on each push to main.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'host/windows/**']
+  workflow_dispatch:
+    inputs:
+      tools_branch:
+        description: 'Branch of v32sim, v32cc, ... to build from (where there is none of that name: main)'
+        type: string
+        default: 'main'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  SDL_VERSION: 3.4.22
+  SDL_SHA256: 60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
+  EMSCRIPTEN_VERSION: 4.0.9
+
+jobs:
+  pages:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the Tools
+        run: |
+          sh tools/fetch.sh -b "${{ inputs.tools_branch || 'main' }}"
+          [ -f ../v32sim/core/v32core.h ] || { echo "::error::v32sim on this branch has no core/ (it came with 20261224-dev): run this by hand with tools_branch dev"; exit 1; }
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: ${{ env.EMSCRIPTEN_VERSION }}
+          actions-cache-folder: emsdk-cache
+      - id: sdl
+        uses: actions/cache@v4
+        with:
+          path: ~/sdl3-web
+          key: sdl3-web-${{ env.SDL_VERSION }}-em${{ env.EMSCRIPTEN_VERSION }}
+      - if: steps.sdl.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSLO "https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz"
+          echo "$SDL_SHA256  SDL3-$SDL_VERSION.tar.gz" | sha256sum -c -
+          tar xzf "SDL3-$SDL_VERSION.tar.gz" -C ..
+          sh tools/sdl3-web.sh "../SDL3-$SDL_VERSION" "$HOME/sdl3-web"
+      - name: Build
+        run: |
+          sudo apt-get update && sudo apt-get install -y flex bison
+          make -C ../v32as && make -C ../v32cc
+          make web SDL3_WEB="$HOME/sdl3-web"
+          make ide SDL3_WEB="$HOME/sdl3-web" LIBRARY=../v32ref/library/
+          make test WEB=1 SDL3_WEB="$HOME/sdl3-web"
+          make dist-web WEBNAME=site
+          rm build/dist/site.zip && touch build/dist/site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/dist/site
+      - id: deployment
+        uses: actions/deploy-pages@v4

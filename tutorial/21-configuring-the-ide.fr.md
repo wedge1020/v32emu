@@ -29,6 +29,7 @@ de votre cru.
   - [Un devoir de C hebdomadaire](#un-devoir-de-c-hebdomadaire)
   - [Un atelier ouvert](#un-atelier-ouvert)
   - [Une page proche d’un examen](#une-page-proche-dun-examen)
+  - [Un TP avec ses propres consignes](#un-tp-avec-ses-propres-consignes)
   - [Beaucoup de pages, un seul ide.js](#beaucoup-de-pages-un-seul-idejs)
   - [Changer l’apparence](#changer-lapparence)
 - [Ce que cela ne fait pas](#ce-que-cela-ne-fait-pas)
@@ -56,20 +57,24 @@ qu’une page a imposée n’est pas modifiée par le visiteur.
 |---|---|
 | `LANGS` | les langages, parmi `c cpp cs bas lua asm` ; tous par défaut |
 | `V32OPT=` (vide) | sans l’optimiseur. `LANGS=asm` l’omet aussi, puisqu’il n’y a aucun compilateur sur lequel il puisse travailler |
+| `WITHOUT` | des parties à écarter : `pixels tiles tone wave` (les éditeurs), `vi`, `reader` (les tutoriels), `es fr` |
+| `CONF=FILE` | un fichier avec de telles lignes, `LANGS = c asm`, etc. ([`conf/example.mk`](../conf/example.mk)) |
+| `IDEOUT=DIR` | le dossier où va cet IDE, avec une copie de `embed.js` ; `build/web` par défaut |
+| `V32REF=DIR` | copie les tutoriels de v32ref dans `library/` à côté de `ide.html` |
 | `FFMPEG_WEB` | avec elle, `media.js` est construit (MEDIAtoVIRCON, pour les formats rares de sons et d’images) |
 
 Les outils qui y entrent découlent des langages : `v32as` toujours, `v32cc` pour le C, le C++, le C# et le BASIC, et le traducteur propre à chaque langage. Les tailles, telles que compilées ici (`gzip -6` dans la dernière colonne) :
 
 | `make ide ...` | `ide.js` | compressé |
 |---|---|---|
-| tout | 4112 Ko | 2397 Ko |
-| `V32OPT=` | 3906 Ko | 2273 Ko |
-| `LANGS="c asm"` | 2574 Ko | 1366 Ko |
-| `LANGS="c asm" V32OPT=` | 2367 Ko | 1241 Ko |
-| `LANGS="lua asm"` | 2498 Ko | 1310 Ko |
-| `LANGS=asm` | 1672 Ko | 749 Ko |
+| tout | 4143 Ko | 2348 Ko |
+| `V32OPT=` | 3937 Ko | 2222 Ko |
+| `LANGS="c asm"` | 2604 Ko | 1310 Ko |
+| `LANGS="c asm" V32OPT=` | 2398 Ko | 1186 Ko |
+| `LANGS="lua asm"` | 2528 Ko | 1255 Ko |
+| `LANGS=asm` | 1702 Ko | 692 Ko |
 
-`embed.js` (3486 Ko, 1141 Ko compressé) et `media.js` (1379 Ko, 1005 Ko) ne changent pas avec `LANGS`. `media.js` est un fichier à part qu’une page ne va chercher que quand un projet en a besoin ; un serveur qui ne l’a pas perd donc ces
+`embed.js` (2686 Ko, 1125 Ko compressé) et `media.js` (1379 Ko, 1005 Ko) ne changent pas avec `LANGS`. `media.js` est un fichier à part qu’une page ne va chercher que quand un projet en a besoin ; un serveur qui ne l’a pas perd donc ces
 formats et rien d’autre.
 
 Deux choses à savoir :
@@ -79,7 +84,7 @@ Deux choses à savoir :
 
 Omettez `cpp` et l’IDE n’a pas de `v32c++`, donc pas non plus de `v32c`. Un projet C qui réclame `v32c` (un fichier de compilation qui l’emploie) est alors refusé : « cet IDE a été fait sans v32c ».
 
-Pour servir deux tailles, exécutez `make ide` deux fois et copiez chaque `ide.js` dans son propre dossier à côté d’un `embed.js` : `ide.js` cherche `embed.js` et `media.js` dans son propre dossier.
+Pour servir deux tailles, lancez `make ide` deux fois avec des dossiers `IDEOUT=` différents, ou donnez à chacun son propre fichier `CONF=`. `ide.js` cherche `embed.js` et `media.js` dans son propre dossier.
 
 ## Ce qu’une page permet
 
@@ -131,6 +136,7 @@ nouveau visiteur reçoit un projet vide.
 | `add` | le **+** de la liste des fichiers | |
 | `rename`, `delete` | les deux boutons d’un fichier | |
 | `wide` | **Élargir** | |
+| `read` | **Tutoriels**, le volet à côté du programme, et avec lui F1, `#read=` et `#open=` | les exemples de `data-open` |
 | `log` | le texte de sortie des outils ; la liste des erreurs et des avertissements reste | |
 
 **Exécuter** n’a pas de nom et ne peut pas être omis.
@@ -195,6 +201,9 @@ Les commandes propres à l’émulateur, transmises à `embed.js` ([chapitre 8](
 | `data-project="NAME"`, `data-files="LIST"` | si le navigateur n’a pas de projet `NAME` dans le stockage de cette page, les fichiers (à côté de la page) sont copiés dans un nouveau projet. Dans les deux cas, c’est celui qui est ouvert |
 | `data-stock` | ce nouveau projet a `stock` activé. C’est sa présence qui compte, pas sa valeur |
 | `data-storage="NAME"` | où les projets sont conservés. Sans lui : le dossier de la page ; les pages d’un même dossier partagent donc une seule liste de projets |
+| `data-library="FOLDER/"` | où sont les tutoriels, ou vos propres pages : un dossier avec un `library.json` |
+| `data-read="PAGE"` | la page de cette bibliothèque qui est ouverte pour un nouveau visiteur |
+| `data-open="PROGRAM"` | l’exemple de cette bibliothèque avec lequel un nouveau visiteur commence, à la place d’un modèle : une clé de ses `projects` |
 | `data-bios="FILE"` | un BIOS autre que StubBios |
 | `data-fixed-rng[="N"]` | les mêmes nombres aléatoires et la même horloge à chaque exécution |
 | `data-lang="LL"` | `en`, `es` ou `fr`, sans le menu des langues |
@@ -221,6 +230,8 @@ le dialecte. `data-fixed` passe outre.
 
 Les **Options** sont enregistrées avec le projet, dans l’IndexedDB du navigateur (une petite base de données qui appartient à l’adresse du serveur), avec les points d’arrêt et le fichier ouvert. Elles ne font pas partie des fichiers : une
 **exportation** ne les contient pas, et elles diffèrent d’un ordinateur à l’autre.
+
+Les **touches de vi dans l’éditeur**, aussi dans Options, se choisissent une fois pour tous les projets et sont gardées dans localStorage. `data-defaults='{"vi":true}'` les active pour un visiteur qui n’a pas choisi, et `data-fixed` décide pour tous.
 
 Le visiteur choisit aussi, dans la partie de l’émulateur, les périphériques et le son, et dans l’en-tête de l’IDE la langue de la page.
 
@@ -259,6 +270,7 @@ règle : avec `data-fixed='{"optimize":""}'`, il n’y a pas d’optimiseur, qu
 | `cs` | texte | C# | des mots ajoutés à `v32cs` ; niveaux retirés |
 | `as` | texte | tous | des mots ajoutés à `v32as`, dans tous les langages |
 | `opt` | texte | langages compilés | des mots ajoutés à `v32opt`, seulement quand il s’exécute |
+| `vi` | case | tous, si `ide.js` a les touches de vi | aucune : les touches de l’éditeur. `true` ou `false` dans `data-defaults` et `data-fixed` |
 
 Les mots sont séparés aux espaces ; `"..."` en garde un d’un seul tenant. `cc` n’atteint pas l’exécution de `v32cc` d’un programme C#. La zone de sortie montre toutes les lignes de commande qui ont été exécutées, et c’est ainsi que l’on vérifie une page.
 
@@ -372,6 +384,48 @@ L’en-tête contient **Exporter**, **Compiler**, **Exécuter** et le menu des l
 > [!WARNING]
 > Ce n’est pas un système d’examen. L’étudiant peut coller n’importe quel texte dans l’éditeur, ouvrir une autre copie de l’IDE (ou `v32ide.html` depuis un disque) dans un autre onglet, et employer les outils de développement du navigateur pour lire et modifier
 > tout ce que contient la page. Rien n’enregistre tout cela. Ce qui garde un examen honnête, c’est la salle, et le fait de compiler vous-même les fichiers rendus.
+
+### Un TP avec ses propres consignes
+
+Le texte de la semaine se tient à côté de l’éditeur, et son programme de départ est là à la première visite. Le texte est un fichier Markdown à vous, et `library.json` dit ce qu’il y a :
+
+```text
+/var/www/week3/index.html
+/var/www/week3/course/library.json
+/var/www/week3/course/week3.md
+/var/www/week3/course/week3/main.c
+```
+
+```html
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Week 3</title>
+<body style="margin:0">
+<div data-v32ide data-languages="c" data-actions="-folder"
+     data-library="course/" data-read="week3.md" data-open="week3/main.c"></div>
+<script src="/v32emu/ide.js"></script>
+```
+
+`course/week3.md` :
+
+```markdown
+# Week 3: a moving square
+
+Open [the starting program](week3/main.c), press **Run**, and then make the square move with the gamepad.
+
+Hand in `main.c`: **Export**, then submit the `.zip` as usual.
+```
+
+`course/library.json` :
+
+```json
+{ "format": 1, "name": "CS 1320", "languages": ["en"],
+  "shelves": [{ "dir": "", "kind": "", "title": { "en": "Labs" },
+                "pages": [{ "file": "week3.md", "title": { "en": "Week 3: a moving square" } }] }],
+  "projects": { "week3/main.c": { "name": "week3", "root": "week3", "main": "main.c", "files": ["main.c"] } } }
+```
+
+Un lien dans une page vers une clé de `projects` ouvre ce programme comme un projet ; `root` est son dossier et `files` ce qu’il lui faut, sous `root`. Avec `"languages": ["en", "es", "fr"]`, le lecteur cherche `week3.es.md` et `week3.fr.md` quand l’IDE est en espagnol ou en français. `data-open` ne compte que tant que le visiteur n’a aucun projet dans ce dossier ; changer le programme sur le serveur n’atteint donc pas quelqu’un qui en a un. Le format est décrit dans le `tools/library.py` de v32ref.
 
 ### Beaucoup de pages, un seul ide.js
 

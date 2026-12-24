@@ -18,9 +18,10 @@ const some = (list, all) => { if (list === undefined) return all; const l = list
 const wrongs = [], settings = key => { try { const o = JSON.parse(set[key] || '{}'); for (const k in o) if (o[k] === 'true' || o[k] === 'false') o[k] = o[k] === 'true'; return o; } catch (e) { wrongs.push(`data-${key}: ${e.message}`); return {}; } };
 const LANGUAGES = some(set.languages, ['c', 'cpp', 'cs', 'bas', 'lua', 'asm']).filter(l => V32IDE_HAS.includes(l)), HAS_OPT = V32IDE_HAS.includes('opt');
 if (set.languages && set.languages[0] !== '-') { const order = set.languages.split(',').map(s => s.trim()); LANGUAGES.sort((a, b) => order.indexOf(a) - order.indexOf(b)); }
-const ACTIONS = ['projects', 'new', 'import', 'folder', 'export', 'options', 'get', 'build', 'add', 'rename', 'delete', 'wide', 'log'], may = Object.fromEntries(some(set.actions, ACTIONS).map(a => [a, true]));
-const OPTIONS = ['name', 'delete', 'stock', 'hosted', 'v32c', 'optimize', 'cc', 'cxx', 'bas', 'lua', 'cs', 'as', 'opt'], shown = some(set.options, OPTIONS), FIXED = settings('fixed'), DEFAULTS = settings('defaults');
-const EDITORS = some(set.editors, ['pixels', 'tiles', 'tone', 'wave']);
+const ACTIONS = ['projects', 'new', 'import', 'folder', 'export', 'options', 'get', 'build', 'add', 'rename', 'delete', 'wide', 'log', 'read'], may = Object.fromEntries(some(set.actions, ACTIONS).map(a => [a, true]));
+const OPTIONS = ['name', 'delete', 'stock', 'hosted', 'v32c', 'optimize', 'cc', 'cxx', 'bas', 'lua', 'cs', 'as', 'opt', 'vi'], shown = some(set.options, OPTIONS), FIXED = settings('fixed'), DEFAULTS = settings('defaults');
+const PART = k => V32IDE_PARTS.includes(k);              // what `make ide` was asked to put in
+const EDITORS = some(set.editors, ['pixels', 'tiles', 'tone', 'wave']).filter(PART);
 const LOCKED = (set.readonly || '').split(',').map(s => s.trim()).filter(Boolean).map(p => new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i')), locked = f => LOCKED.some(r => r.test(f));
 const kindOf = f => ({ c: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', cs: 'cs', bas: 'bas', bi: 'bas', lua: 'lua', p8: 'lua', tic: 'lua', asm: 'asm' })[extension(f)];
 const barred = f => { const k = kindOf(f); return !!k && !LANGUAGES.includes(k); };
@@ -39,6 +40,7 @@ const style = document.createElement('style'); style.textContent = V32IDE_CSS; d
 box.classList.add('v32ide');
 box.innerHTML = `
 <header>
+  <button data-id="read" aria-pressed="false" title="${tr('The tutorials, beside your program')}">${tr('Tutorials')}</button>
   <select data-id="projects" aria-label="${tr('Project')}"></select>
   <button data-id="new" title="${tr('A new project')}">${tr('New…')}</button>
   <button data-id="import" title="${tr('Files, or a .zip with a project')}">${tr('Import…')}</button>
@@ -53,6 +55,7 @@ box.innerHTML = `
   <select data-id="language" ${set.lang ? 'hidden' : ''} title="${tr('Language')}" aria-label="${tr('Language')}">${V32LANG.options()}</select>
 </header>
 <main>
+  <section class="read" data-id="reader" hidden></section>
   <aside>
     <div class="title">${tr('Files')} <button data-id="add" title="${tr('A new file')}" aria-label="${tr('New file')}">+</button></div>
     <ul data-id="files"></ul>
@@ -70,18 +73,22 @@ box.innerHTML = `
 <input type="file" data-id="pickfolder" webkitdirectory hidden>
 <dialog data-id="ask"><form method="dialog"></form></dialog>`;
 if (!may.projects) box.querySelector('[data-id=projects]').hidden = true;
-for (const [a, id] of [['new', 'new'], ['import', 'import'], ['export', 'zip'], ['options', 'options'], ['get', 'rom'], ['build', 'build'], ['add', 'add'], ['wide', 'wide'], ['log', 'log']]) if (!may[a]) box.querySelector(`[data-id=${id}]`).hidden = true;
+for (const [a, id] of [['new', 'new'], ['import', 'import'], ['export', 'zip'], ['options', 'options'], ['get', 'rom'], ['build', 'build'], ['add', 'add'], ['wide', 'wide'], ['log', 'log'], ['read', 'read']]) if (!may[a] || a === 'read' && !PART('reader')) box.querySelector(`[data-id=${id}]`).hidden = true;
 const parts = Object.fromEntries([...box.querySelectorAll('[data-id]')].map(e => [e.dataset.id, e]));      // the emulator, added later, has ids of its own
 const $ = id => parts[id], on = (id, f) => { $(id).onclick = f; };
 { // the borders between the files, the editor, the output and the emulator
   const main = box.querySelector('main'), files = main.querySelector('aside'), output = main.querySelector('.output'), wideNow = () => box.classList.contains('wide');
-  const width = e => e.getBoundingClientRect().width, common = { on: main };
+  const width = e => e.getBoundingClientRect().width, common = { on: main }, read = $('reader'), reading = () => read.hidden ? 0 : width(read), key = k => read.hidden ? k : k + '-reading';
   const borders = [
-    V32PANES.border({ pane: files, className: 'split-files', label: tr('Width of the files'), at: () => ({ ...common, key: 'files', down: false, sign: 1, lo: 80, hi: main.clientWidth - 240 - (wideNow() ? 0 : width($('machine'))), name: '--files' }) }),
-    V32PANES.border({ pane: $('machine'), className: 'split-machine', label: tr('Width of the emulator'), at: () => ({ ...common, key: 'machine', down: false, sign: -1, lo: 200, hi: main.clientWidth - 240 - width(files), name: '--machine' }) }),
+    V32PANES.border({ pane: read, className: 'split-read', label: tr('Width of the tutorials'), at: () => ({ ...common, key: 'read', down: false, sign: 1, lo: 200, hi: main.clientWidth - 240 - width(files) - (wideNow() ? 0 : width($('machine'))), name: '--read' }) }),
+    V32PANES.border({ pane: files, className: 'split-files', label: tr('Width of the files'), at: () => ({ ...common, key: key('files'), down: false, sign: 1, lo: 80, hi: main.clientWidth - 240 - reading() - (wideNow() ? 0 : width($('machine'))), name: '--files' }) }),
+    V32PANES.border({ pane: $('machine'), className: 'split-machine', label: tr('Width of the emulator'), at: () => ({ ...common, key: key('machine'), down: false, sign: -1, lo: 200, hi: main.clientWidth - 240 - reading() - width(files), name: '--machine' }) }),
     V32PANES.border({ pane: output, className: 'split-output', label: tr('Height of the output'), at: () => ({ ...common, key: 'output', down: true, sign: -1, lo: 37, hi: main.clientHeight - 160, name: '--output' }) })];
   main.append(...borders);
-  new ResizeObserver(() => { if (main.clientWidth) for (const b of borders) if (b.offsetParent) b.place(); }).observe(main);
+  const place = () => { if (main.clientWidth) for (const b of borders) if (b.offsetParent) b.place(); };
+  new ResizeObserver(place).observe(main);
+  borders[0].hidden = true;
+  box.addEventListener('v32reading', () => { borders[0].hidden = read.hidden; place(); });
 }
 
 // ---- what is kept: files by [drawer, project, path], projects by [drawer, name] ----
@@ -285,7 +292,7 @@ async function create(n, what, more = {}) {
 }
 // The beginnings a page offers: those of the languages it has, or data-templates="c,lab3.zip": some of them, and projects of its own beside the page
 const beginnings = () => {
-  const own = Object.keys(V32TEMPLATES).filter(k => LANGUAGES.includes(V32TEMPLATES[k].language || k)).sort((a, b) => LANGUAGES.indexOf(V32TEMPLATES[a].language || a) - LANGUAGES.indexOf(V32TEMPLATES[b].language || b));
+  const own = Object.keys(V32TEMPLATES).filter(k => LANGUAGES.includes(V32TEMPLATES[k].language || k) && (V32TEMPLATES[k].needs || []).every(PART)).sort((a, b) => LANGUAGES.indexOf(V32TEMPLATES[a].language || a) - LANGUAGES.indexOf(V32TEMPLATES[b].language || b));
   if (set.templates === undefined) return own;
   return set.templates.split(',').map(s => s.trim()).filter(s => /\.zip$/i.test(s) || own.includes(s));
 };
@@ -296,7 +303,7 @@ on('new', async () => {
 });
 $('projects').onchange = e => openProject(e.target.value);
 const begin = async () => { const [k] = beginnings(); try { await create(k && /\.zip$/i.test(k) ? stem(nameOf(k)) : 'hello', k ? await template(k).files() : {}); } catch (e) { tell(tr('Not created'), e.message); await create('hello', {}); } };
-on('add', async () => { const v = await ask(tr('New file'), `<label>${tr('Name')} <input name="name" value="" placeholder="${esc(['enemy.' + (LANGUAGES[0] || 'c'), 'gfx/ship.png', 'tunes.tone'].join(', '))}…" required></label><p class="dim">${tr('.png makes a picture, .tmx a tile map, .tone music and effects as notes, .wav a recording. gfx/ship.png puts it into a folder gfx, which is made if it is not there.')}</p>`, tr('Create')); const p = v && usable(v.name); if (!p) return; if (barred(p)) return tell(tr('Not created'), tr('Programs on this page are written in {0}.', titles())); if (/\.tmx$/i.test(p) && !files[p]) addFile(p, bytes(V32TMX.blank(40, 23, 16, 16))); else if (/\.png$/i.test(p) && !files[p]) addFile(p, await V32PIXELS.encode({ width: 64, height: 64, data: new Uint8Array(64 * 64 * 4) })); else if (/\.tone$/i.test(p) && !files[p]) addFile(p, bytes(V32TONE.blank())); else if (/\.wav$/i.test(p) && !files[p]) addFile(p, V32AUDIO.wav(new Int16Array(8820))); else addFile(p, new Uint8Array(0)); });
+on('add', async () => { const v = await ask(tr('New file'), `<label>${tr('Name')} <input name="name" value="" placeholder="${esc(['enemy.' + (LANGUAGES[0] || 'c'), 'gfx/ship.png', 'tunes.tone'].join(', '))}…" required></label><p class="dim">${tr('.png makes a picture, .tmx a tile map, .tone music and effects as notes, .wav a recording. gfx/ship.png puts it into a folder gfx, which is made if it is not there.')}</p>`, tr('Create')); const p = v && usable(v.name); if (!p) return; if (barred(p)) return tell(tr('Not created'), tr('Programs on this page are written in {0}.', titles())); if (/\.tmx$/i.test(p) && !files[p]) addFile(p, bytes(V32TMX.blank(40, 23, 16, 16))); else if (/\.png$/i.test(p) && !files[p] && PART('pixels')) addFile(p, await V32PIXELS.encode({ width: 64, height: 64, data: new Uint8Array(64 * 64 * 4) })); else if (/\.tone$/i.test(p) && !files[p] && PART('tone')) addFile(p, bytes(V32TONE.blank())); else if (/\.wav$/i.test(p) && !files[p] && PART('wave')) addFile(p, V32AUDIO.wav(new Int16Array(8820))); else addFile(p, new Uint8Array(0)); });
 async function addFile(p, data) {
   if (files[p] && (!data.length || locked(p))) return showFile(p);
   files[p] = data; dirty.add(p); editor.forget(p); await save(); listFiles(); showFile(p);
@@ -308,6 +315,7 @@ on('rename', async () => {
   if (barred(to) && !barred(was)) return tell(tr('Not renamed'), tr('Programs on this page are written in {0}.', titles()));
   if (files[to]) return tell(tr('Not renamed'), tr('{0} is there already.', to));
   await settled(); if (opened) studio(opened.k).hide(); opened = null; await save(); const data = files[was]; if (breaks()[was]) { breaks()[to] = breaks()[was]; delete breaks()[was]; remember(); }
+  if (about.options && about.options.main === was) { about.options = { ...about.options, main: to }; remember(); }
   file = null; await dropFile(was); editor.forget(was); await addFile(to, data);
 });
 on('remove', async () => { const f = file; if (locked(f)) return; if (await ask(tr('Delete {0}?', f), `<p>${folder ? tr('It is deleted from the folder on your disk.') : tr('There is no way back, except from an export.')}</p>`, tr('Delete'), true)) { await settled(); if (opened) studio(opened.k).hide(); opened = null; await dropFile(f); editor.forget(f); file = null; listFiles(); showFile(first()); } });
@@ -369,8 +377,10 @@ on('options', async () => {
     ${HAS_OPT && !has('asm') && is('optimize') ? `<label>${tr('Optimize with v32opt')} <select name="optimize" ${fixed('optimize')}>${[['', tr('no: the program as the compiler wrote it')], ['-O1', tr('-O1: small changes in place')], ['-O2', tr('-O2: and variables in registers, unused code left out')], ['-O3', tr('-O3: and loops and functions unfolded, for speed')], ['-Os', tr('-Os: as -O3, but small')]].map(([v, t]) => `<option value="${v}" ${v === (o.optimize || '') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
     ${has('cpp') || has('c') && V32IDE_HAS.includes('cpp') ? more('cxx', has('c') ? 'v32c' : 'v32c++', '--alloc=gc') : ''}${has('bas') ? more('bas', 'V32BASIC', '--no-bounds-check') : ''}${has('lua') ? more('lua', 'v32lua') : ''}${has('cs') ? more('cs', 'v32cs', '--exceptions --alloc=gc') : ''}
     ${has('c', 'cpp', 'bas') ? more('cc', 'v32cc') : ''}${more('as', 'v32as')}${HAS_OPT && !has('asm') ? more('opt', 'v32opt', '-fno-inline') : ''}
+    ${PART('vi') && is('vi') ? `<fieldset><legend>${tr('In this browser, for all projects')}</legend><label class="row"><input type="checkbox" name="vi" ${viWanted() ? 'checked' : ''} ${fixed('vi')}> ${tr('vi keys in the editor. :w saves, :make builds, :run runs, :e opens a file')}</label></fieldset>` : ''}
     ${is('delete') ? `<label class="row"><input type="checkbox" name="gone"> ${folder ? tr('Delete this project from the list (the folder on your disk stays)') : tr('Delete this project and its files')}</label>` : ''}`, tr('Save'));
   if (!v) return;
+  if (PART('vi') && is('vi') && !('vi' in FIXED)) { try { localStorage.setItem('v32ide-vi', v.vi ? '1' : ''); } catch (e) {} vi(!!v.vi); }
   if (v.gone) {
     if (!await ask(tr('Delete {0}?', name), `<p>${folder ? tr('Your folder is not touched.') : tr('There is no way back, except from an export.')}</p>`, tr('Delete'), true)) return;
     dirty.clear(); await kept.drop(name); await kept.forget(name);
@@ -391,6 +401,58 @@ on('options', async () => {
   }
   remember();
 });
+
+// ---- the vi keys: a choice of the person, not of the project ----
+const viWanted = () => { if (!PART('vi')) return false; if ('vi' in FIXED) return !!FIXED.vi; let k = null; try { k = localStorage.getItem('v32ide-vi'); } catch (e) {} return k === null ? !!DEFAULTS.vi : k === '1'; };
+let viKeys = null, viNow = false, seenMessage = -1;
+function vi(yes) {
+  if (yes === viNow) return;
+  viNow = yes;
+  if (yes) viKeys = viKeys || V32VI.make({ save, build, run, look: () => look(), missing: f => tr('{0} is not in the project', f),
+    open: f => { const l = Object.keys(files), p = files[f] ? f : l.find(x => same(x, f)); if (p) showFile(p, isText(p)); return !!p; },
+    next: step => { const l = last ? last.messages.filter(m => m.line) : []; if (l.length) { seenMessage = (seenMessage + step + l.length) % l.length; const m = l[seenMessage]; go(m.file, m.line, m.col); } } });
+  editor.vi(yes ? viKeys : null);
+}
+
+// ---- the tutorials, beside the program ----
+const GITHUB = 'https://raw.githubusercontent.com/wedge1020/v32ref/main/';
+let reader = null;
+function reading(yes) {
+  if (!PART('reader')) return;
+  if (yes && !reader) reader = V32READER.make($('reader'), { home: set.library || '', web: GITHUB, place: drawer, first: set.read || '', kind: () => language(), color: V32EDITOR.color, unzip, open: reading, project: openExample,
+    error: t => tell(tr('Not possible'), t), insert: t => { if (asText && !locked(file)) editor.insert(t); else tell(tr('Not possible'), tr('Open the source file it should go into first.')); },
+    kept: { get: () => store('files', 'readonly', s => s.get(['v32ide library'])), put: d => store('files', 'readwrite', s => d ? s.put(d, ['v32ide library']) : s.delete(['v32ide library'])) } });
+  $('reader').hidden = !yes; box.classList.toggle('reading', yes); $('read').setAttribute('aria-pressed', yes); box.dispatchEvent(new Event('v32reading'));
+  try { localStorage.setItem('v32ide-reading:' + drawer, yes ? '1' : ''); } catch (e) {}
+}
+on('read', () => { const yes = $('reader').hidden; reading(yes); if (yes) reader.show(); });
+async function look() {                                // F1: what the word at the cursor is
+  if (!PART('reader') || !may.read) return;
+  const w = editor.word(); reading(true);
+  if (!w) return reader.show();
+  if (!await reader.look(w)) { await reader.show(); $('result').textContent = tr('Nothing about “{0}” in the tutorials', w); }
+}
+// data-open="v32cc/examples/hello/hello.c": what a new visitor of this page begins with, in place of a template
+async function firstExample() {
+  reading(true); const l = await reader.ready(), s = l && l.projects[set.open];
+  if (!s) { reading(false); return false; }
+  await openExample(set.open, s, l); return !!name;
+}
+// A program of the tutorials, as a project of its own: only the files it needs. Opened again, the visitor's own copy is there still
+async function openExample(key, spec, lib) {
+  const all = await Promise.all((await kept.projects()).map(async n => [n, await kept.project(n)])), mine = all.filter(([, p]) => p && p.example === lib.name + ':' + key).map(([n]) => n).pop();
+  if (spec.files.some(barred)) return tell(tr('Not opened'), tr('Programs on this page are written in {0}.', titles()));
+  if (mine) {
+    const v = await ask(tr('Open {0}?', spec.name), `<fieldset><label class="row"><input type="radio" name="which" value="mine" checked> ${tr('Your copy, as you left it: {0}', esc(mine))}</label><label class="row"><input type="radio" name="which" value="new"> ${tr('A new one, as it is in the tutorial')}</label></fieldset>`, tr('Open'));
+    if (!v) return; if (v.which === 'mine') return openProject(mine);
+  }
+  try {
+    const at = spec.root ? spec.root + '/' : '', got = await Promise.all(spec.files.map(f => reader.get(at + f)));
+    await create(spec.name, Object.fromEntries(spec.files.map((f, i) => [usable(f), got[i]])), { example: lib.name + ':' + key, options: { ...(spec.files.length > 1 && spec.main ? { main: usable(spec.main) } : {}), ...spec.options } });
+    const main = usable(spec.main || key.slice(at.length)); if (files[main]) showFile(main);
+    if (spec.fails) tell(tr('This program does not build, on purpose'), tr('It is there to show what the tools say about its mistakes.'));
+  } catch (e) { tell(tr('Not opened'), e.message); }
+}
 
 // ---- .zip: written without compression; read with or without ----
 function zip(all) {
@@ -549,9 +611,10 @@ function startEmulator() {
   editor = V32EDITOR.make($('editor'), {
     changed, breaksChanged(lines) { if (lines.length) breaks()[file] = lines; else delete breaks()[file]; remember(); if (emulator() && last && last.ok) sync(false); },
     words: words = f => [...(/\.(asm|inc)$/i.test(f) ? known : /\.(lua|p8)$/i.test(f) ? luaWords : /\.cs$/i.test(f) ? csWords : /\.(bas|bi)$/i.test(f) ? basWords : /\.(cpp|cc|cxx|hpp|hh|hxx)$/i.test(f) ? [...headers, ...cxxWords] : headers), ...names(f)],
-    keys: { 'Mod-Enter': run, 'Mod-b': build, 'Mod-s': () => { save(); }, F9: debugKey('b'), F10: debugKey('x'), 'Shift-F10': debugKey('z'), 'Ctrl-F10': debugKey('g') }
+    keys: { 'Mod-Enter': run, 'Mod-b': build, 'Mod-s': () => { save(); }, F1: () => { look(); }, F9: debugKey('b'), F10: debugKey('x'), 'Shift-F10': debugKey('z'), 'Ctrl-F10': debugKey('g') }
   });
-  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.defaultPrevented && (e.key === 'Enter' || e.key === 'b') && !e.target.closest('.machine, dialog')) { e.preventDefault(); e.key === 'b' ? build() : run(); } });
+  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.defaultPrevented && (e.key === 'Enter' || e.key === 'b' && !(viNow && !e.metaKey && e.target.closest('.editor'))) && !e.target.closest('.machine, dialog')) { e.preventDefault(); e.key === 'b' ? build() : run(); } });
+  if (viWanted()) vi(true);
   startWorker(); request({ headers: true }).then(h => { if (h.c) { headers = h.c; luaWords = h.lua; csWords = h.cs; cxxWords = h.cxx; basWords = h.bas; } });
   try { db = await open(); } catch (e) { return tell(tr('Nothing can be kept here'), tr('This browser does not let the page store files ({0}). A private window may be the reason.', e && e.message)); }
   // a page for an assignment: data-project="NAME" data-files="main.c,ball.png", beside the page; copied into the browser the first time
@@ -567,10 +630,16 @@ function startEmulator() {
   }
   if (!name) {
     const l = await kept.projects(); let recent; try { recent = localStorage.getItem('v32ide:' + drawer); } catch (e) {}
-    if (l.length) await openProject(set.project && l.includes(set.project) ? set.project : l.includes(recent) ? recent : l[0]); else await begin();
+    if (l.length) await openProject(set.project && l.includes(set.project) ? set.project : l.includes(recent) ? recent : l[0]); else if (!(PART('reader') && set.open && await firstExample())) await begin();
 if (wrongs.length) tell(tr('This page has a mistake'), wrongs.join('\n'));
   }
+  // #read=v32cc/07-graphics.md opens the tutorials there, #open=v32cc/examples/hello/hello.c a program of theirs; data-read="PAGE" on the page's <div> the tutorials for a new visitor
+  if (PART('reader') && may.read) {
+    const said = new URLSearchParams(location.hash.slice(1)), to = said.get('read'); let was = null; try { was = localStorage.getItem('v32ide-reading:' + drawer); } catch (e) {}
+    if (to || was || was === null && set.read || said.get('open') || !$('reader').hidden) { reading(true); reader.show(to || undefined); }
+    if (said.get('open')) reader.ready().then(l => { const s = l && l.projects[said.get('open')]; if (s) openExample(said.get('open'), s, l); });
+  }
   starting = startEmulator().catch(e => { $('machine').append(el(`<p class="dim">${esc(e.message)}</p>`)); });
-  window.v32ide = { build, run, files: () => files, result: () => last, studio, settled, stoppedAt: () => stoppedAt, editor, words };
+  window.v32ide = { build, run, files: () => files, result: () => last, studio, settled, reader: () => reader, look, stoppedAt: () => stoppedAt, editor, words };
 })();
 })();

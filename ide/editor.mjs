@@ -1,16 +1,17 @@
 // The IDE's text editor: CodeMirror 6 set up for C and Vircon32 assembly, with breakpoints, build messages and the line the
-// debugger stands at. Bundled into editor.js, which is checked in (tools/editor.sh makes it anew; needs npm).
-import { EditorView, keymap, gutter, GutterMarker, Decoration, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, highlightActiveLine } from '@codemirror/view';
-import { EditorState, StateField, StateEffect, RangeSet, Compartment, Prec } from '@codemirror/state';
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+// debugger stands at. Bundled into editor.js, which is checked in (tools/editor.sh makes it anew; needs npm). vi.mjs is a bundle of its
+// own, vi.js, so that an IDE can be built without it; it uses the parts of CodeMirror that are in this one (`parts`, at the end).
+import { EditorView, runScopeHandlers, Direction, ViewPlugin, showPanel, keymap, gutter, GutterMarker, Decoration, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, highlightActiveLine } from '@codemirror/view';
+import { EditorState, EditorSelection, MapMode, RangeSetBuilder, StateField, StateEffect, RangeSet, Compartment, Prec } from '@codemirror/state';
+import { indentMore, indentLess, cursorLineBoundaryBackward, cursorLineBoundaryForward, cursorCharBackward, indentSelection, insertNewlineAndIndent, cursorCharLeft, toggleLineComment, undo, redo, defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap, completeAnyWord } from '@codemirror/autocomplete';
-import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit, StreamLanguage, HighlightStyle, syntaxHighlighting } from '@codemirror/language';
-import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
+import { foldCode, matchBrackets, ensureSyntaxTree, StringStream, bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit, StreamLanguage, HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { SearchQuery, setSearchQuery, RegExpCursor, searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { setDiagnostics, lintKeymap } from '@codemirror/lint';
 import { cpp } from '@codemirror/lang-cpp';
 import { lua } from '@codemirror/legacy-modes/mode/lua';
 import { csharp } from '@codemirror/legacy-modes/mode/clike';
-import { tags as t } from '@lezer/highlight';
+import { highlightCode, tags as t } from '@lezer/highlight';
 
 const opcodes = 'hlt wait jmp call ret jt jf ieq ine igt ige ilt ile feq fne fgt fge flt fle mov lea push pop in out movs sets cmps cif cfi cib cfb not and or xor bnot shl iadd isub imul idiv imod isgn imin imax iabs fadd fsub fmul fdiv fmod fsgn fmin fmax fabs flr ceil round sin acos atan2 log pow'.split(' ');
 const words = new Set(opcodes), registers = /^(r1[0-5]|r[0-9]|cr|sr|dr|bp|sp|ip|ir|iv)$/i;
@@ -71,7 +72,8 @@ const look = EditorView.theme({
   '.cm-scroller': { fontFamily: 'ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace', lineHeight: '1.5' },
   '.cm-gutters': { backgroundColor: '#0c1116', color: '#5d6b78', border: 'none' },
   '.cm-activeLine': { backgroundColor: '#ffffff0a' }, '.cm-activeLineGutter': { backgroundColor: '#ffffff0a', color: '#a9b6c2' },
-  '.cm-cursor': { borderLeftColor: '#ffd060' },
+  '.cm-cursor': { borderLeftColor: '#ffd060' }, '&.cm-focused .cm-fat-cursor': { background: '#ffd060cc', color: '#0c1116' }, '&:not(.cm-focused) .cm-fat-cursor': { background: 'none', outline: '1px solid #ffd060', color: 'transparent' },
+  '.cm-vim-panel': { fontFamily: 'ui-monospace, Menlo, Consolas, monospace', padding: '1px 10px', minHeight: '1.5em' }, '.cm-vim-panel input': { background: 'none !important' },
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': { backgroundColor: '#2f4a63' },
   '.cm-breaks': { width: '18px', cursor: 'pointer' }, '.cm-breaks .cm-gutterElement': { color: '#ff6b5e', textAlign: 'center' },
   '.cm-breaks .cm-gutterElement:hover::before': { content: '"●"', opacity: '.35' }, '.cm-breaks .cm-gutterElement.set:hover::before': { content: 'none' },
@@ -112,9 +114,12 @@ const breakLines = state => { const out = [], i = state.field(breaks).iter(); fo
 
 // make(parent, { changed(), breaksChanged(lines), keys: { 'Mod-Enter': f }, words: () => [{ label, detail, type }] })
 export function make(parent, on) {
-  const states = new Map(), readOnly = new Compartment();
-  let current = null, quiet = false;
+  const states = new Map(), readOnly = new Compartment(), modal = new Compartment();
+  let current = null, quiet = false, vi = null;
   const source = ctx => { const w = ctx.matchBefore(/\.(bas|bi)$/i.test(current) ? /'?[\w$]+/ : /\.(lua|p8|cs)$/i.test(current) ? /[\w$]+(\.\w*)*/ : /[\w$]+/); return w && (ctx.explicit || w.text.length > 1) ? { from: w.from, options: on.words(current), validFor: /^[\w$.]*$/ } : null; };
+  // vi: its keys go before all but those of the IDE that it has no use for
+  const keysOf = () => vi ? [Prec.highest(own(k => !vi.taken.test(k))), Prec.high(vi.extension())] : Prec.highest(own(() => true));
+  const own = which => keymap.of(Object.entries(on.keys).filter(([k]) => which(k)).map(([key, run]) => ({ key, run: () => { run(); return true; }, preventDefault: true })));
   const extensions = file => {
     const c = /\.(c|h|cpp|cc|cxx|hpp|hh|hxx)$/i.test(file), basic = /\.(bas|bi)$/i.test(file), asm = /\.(asm|inc)$/i.test(file), script = /\.(lua|p8)$/i.test(file), cs = /\.cs$/i.test(file);
     return [
@@ -124,7 +129,7 @@ export function make(parent, on) {
       here, lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), foldGutter(), drawSelection(), indentOnInput(), bracketMatching(), closeBrackets(),
       autocompletion({ override: c || asm || script || cs || basic ? [source, completeAnyWord] : [completeAnyWord] }), highlightActiveLine(), highlightSelectionMatches(), syntaxHighlighting(colors), look, indentUnit.of('    '), EditorState.tabSize.of(4),
       c ? cpp() : asm ? assembly : script ? luaCode : cs ? csCode : basic ? basicCode : [],
-      Prec.highest(keymap.of(Object.entries(on.keys).map(([key, run]) => ({ key, run: () => { run(); return true; }, preventDefault: true })))),
+      modal.of(keysOf()),
       keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, ...lintKeymap, indentWithTab]),
       readOnly.of([]),
       EditorView.contentAttributes.of({ 'aria-label': 'Source: ' + file }),
@@ -153,7 +158,23 @@ export function make(parent, on) {
     go(line, col = 1) { const l = view.state.doc.line(Math.max(1, Math.min(line, view.state.doc.lines))); view.dispatch({ selection: { anchor: Math.min(l.to, l.from + Math.max(0, col - 1)) }, effects: EditorView.scrollIntoView(l.from, { y: 'center' }) }); view.focus(); },
     here(line) { view.dispatch({ effects: [setHere.of(line), ...(line ? [EditorView.scrollIntoView(view.state.doc.line(Math.min(line, view.state.doc.lines)).from, { y: 'nearest', yMargin: 60 })] : [])] }); },
     lock(yes) { view.dispatch({ effects: readOnly.reconfigure(yes ? EditorState.readOnly.of(true) : []) }); },
+    // V32VI from vi.js, or null. The files opened before keep their undo history
+    vi(which) { vi = which; view.dispatch({ effects: modal.reconfigure(keysOf()) }); for (const [f, s] of states) states.set(f, s.update({ effects: modal.reconfigure(keysOf()) }).state); },
+    insert(text) { view.dispatch(view.state.replaceSelection(text), { scrollIntoView: true }); view.focus(); },
+    word() { const s = view.state, r = s.selection.main; if (!r.empty) return s.sliceDoc(r.from, r.to).trim(); const w = /[\w$%#]*$/.exec(s.sliceDoc(s.doc.lineAt(r.from).from, r.from))[0], a = /^[\w$]*/.exec(s.sliceDoc(r.from, s.doc.lineAt(r.from).to))[0]; return w + a; },
     focus: () => view.focus()
   };
 }
+// Source text as HTML in the editor's colors, for the reader. kind: what a Markdown block says it is
+const kinds = { c: cpp().language, cpp: cpp().language, h: cpp().language, asm: assembly, lua: luaCode, cs: csCode, csharp: csCode, basic: basicCode, bas: basicCode };
+export function color(text, kind) {
+  const safe = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), l = kinds[kind];
+  if (!l || text.length > 200000) return safe(text);
+  let out = ''; highlightCode(text, l.parser.parse(text), colors, (s, c) => out += c ? `<span class="${c}">${safe(s)}</span>` : safe(s), () => out += '\n');
+  return out;
+}
+export const parts = {
+  state: { EditorSelection, MapMode, Prec, RangeSetBuilder, StateEffect, StateField }, language: { foldCode, matchBrackets, indentUnit, ensureSyntaxTree, StringStream },
+  view: { EditorView, runScopeHandlers, Direction, ViewPlugin, Decoration, showPanel }, search: { SearchQuery, setSearchQuery, RegExpCursor },
+  commands: { indentMore, indentLess, cursorLineBoundaryBackward, cursorLineBoundaryForward, cursorCharBackward, indentSelection, insertNewlineAndIndent, cursorCharLeft, toggleLineComment, undo, redo } };
 export { opcodes };

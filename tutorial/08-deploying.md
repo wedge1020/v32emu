@@ -31,6 +31,11 @@ The commands assume you have built the web files as in [chapter 7](07-building-f
 - [HTTPS and secure contexts](#https-and-secure-contexts)
 - [Content-Security-Policy](#content-security-policy)
 - [Pages and emulator on different hosts](#pages-and-emulator-on-different-hosts)
+- [GitHub Pages](#github-pages)
+  - [v32emu's own](#v32emus-own)
+  - [Another repository](#another-repository)
+  - [One address for all](#one-address-for-all)
+  - [v32ref's site](#v32refs-site)
 - [What is stored where](#what-is-stored-where)
   - [Cards that overwrite each other](#cards-that-overwrite-each-other)
   - [Pages of several people on one origin](#pages-of-several-people-on-one-origin)
@@ -231,7 +236,7 @@ file, give the project a new name (`lab3b`), or tell the students to delete the 
 A page can also leave out languages, beginnings, buttons, editors and options, fix compiler flags and lock given files
 (`data-languages`, `data-templates`, `data-actions`, `data-editors`, `data-options`, `data-defaults`, `data-fixed`,
 `data-readonly`). [Chapter 21](21-configuring-the-ide.md) has all of them, with complete pages for a class. An
-`ide.js` with fewer languages is smaller: `make ide LANGS="c asm"` gave 2.6 MB in place of 4.2 MB.
+`ide.js` with fewer languages is smaller: `make ide LANGS="c asm"` gave 2.7 MB in place of 4.2 MB.
 
 Projects live in the browser of one computer. A student who moves from a lab machine to a laptop starts again unless
 they **Export** the project and **Import** it there. Say so in the assignment. [Chapter 10](10-the-ide.md) covers
@@ -502,11 +507,11 @@ sees the bytes. Measured on the files of one build (yours will differ a little):
 
 | File | As is | gzip -6 | brotli -q 5 | brotli -q 11 |
 |---|---:|---:|---:|---:|
-| `embed.js` | 3,570,337 | 1,174,595 | 1,103,276 | 1,011,638 |
-| `ide.js` | 4,211,585 | 2,464,214 | 2,168,424 | 2,121,972 |
+| `embed.js` | 2,750,211 | 1,152,119 | 1,083,605 | 1,002,686 |
+| `ide.js` | 4,238,580 | 2,400,657 | 2,221,888 | 2,165,221 |
 | `media.js` | 1,412,950 | 1,034,223 | 1,027,878 | 1,021,478 |
 
-`embed.js` shrinks to under a third. The other two hold data that was compressed at build time and gain less.
+All three hold data that was compressed at build time, and shrink to between two fifths and three quarters.
 Cartridges gain the most: two of 7 MB and 15 MB came to 0.74 MB and 0.53 MB with `gzip -6`, because textures with flat
 areas compress very well.
 
@@ -599,6 +604,70 @@ location /carts/ {
 ```
 
 With a CSP, the other host must be listed: in `script-src` for the scripts, in `connect-src` for the files.
+
+## GitHub Pages
+
+GitHub serves the files of a repository as a web site, over HTTPS, at `https://OWNER.github.io/REPOSITORY/`. That is all the emulator and the IDE need.
+
+### v32emu's own
+
+[`.github/workflows/pages.yml`](../.github/workflows/pages.yml) builds `embed.js`, `ide.js` and their pages and publishes them. In the repository's Settings, Pages, set **Source: GitHub Actions**, once. The workflow runs on each push to `main`, and by hand (**Run workflow**), where `tools_branch` says which branch of the other projects to build from. The emulator is then at `https://OWNER.github.io/v32emu/`, and the IDE at `.../v32emu/ide.html`.
+
+### Another repository
+
+All Pages of one owner share an address, `https://OWNER.github.io`. A repository with programs for the IDE therefore needs no build and no copy of it, only a small page that loads `/v32emu/ide.js`. With this as `site/index.html`, and `main.c` beside it:
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 3</title>
+<body style="margin:0">
+<div data-v32ide data-languages="c" data-project="lab3" data-files="main.c" data-library="/v32ref/library/"></div>
+<script src="/v32emu/ide.js"></script>
+```
+
+`data-library` is for the tutorials, and can be left out. This workflow, as `.github/workflows/pages.yml`, publishes the folder (Settings, Pages, as above):
+
+```yaml
+name: Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+```
+
+Whoever has not published a v32emu of their own names another one in full, `https://NAME.github.io/v32emu/ide.js`; it then runs whatever that owner publishes.
+
+### One address for all
+
+Because the address is shared, so is the origin ([below](#what-is-stored-where)). Each folder of pages keeps its own list of projects and its own memory cards, so two repositories do not mix theirs. `data-storage="NAME"` gives pages in different folders one list. Renaming a repository or a folder hides what visitors stored under the old name. And any page of that owner can read and change what the others stored ([pages of several people](#pages-of-several-people-on-one-origin)).
+
+### v32ref's site
+
+[v32ref](https://github.com/wedge1020/v32ref) does this for its tutorials. Its `tools/site.py` writes a first page and, for each series, a page whose `<div>` names the languages, `data-library="../library/"`, the chapter to read (`data-read`) and the program to begin with (`data-open`), and loads `../../v32emu/ide.js`. Its workflow runs `make site SITE=site` and publishes that folder.
 
 ## What is stored where
 

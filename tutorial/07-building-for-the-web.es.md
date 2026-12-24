@@ -49,9 +49,9 @@ En `build/web/`, con tamaños aproximados (las traducciones de `embed.js` crecen
 
 | Archivo | Tamaño | Qué es | ¿Se despliega? |
 |---|---|---|---|
-| `embed.js` | 3.6 MB (1.2 MB con gzip) | el emulador entero con los controles de su página y StubBios | sí |
+| `embed.js` | 2.7 MB (1.2 MB con gzip) | el emulador entero con los controles de su página y StubBios | sí |
 | `index.html` | 503 bytes | una página que carga `embed.js` | sí |
-| `v32emu.html` | 3.6 MB | esa página con `embed.js` dentro; funciona desde el disco | para repartir |
+| `v32emu.html` | 2.7 MB | esa página con `embed.js` dentro; funciona desde el disco | para repartir |
 | `v32emu-headless.js`, `.wasm` | 79 KB, 464 KB | el programa de pruebas, para Node | no |
 | `single.js` | 2.1 MB | el emulador enlazado, un producto intermedio | no |
 | `*.o`, `lib/` | | objetos y bibliotecas | no |
@@ -162,7 +162,7 @@ grep -o 'base64Decode("AGFzbQ' build/web/single.js      # "AGFzbQ" es "\0asm" en
 |---|---|---|---|
 | 1 | un comentario de licencias: v32emu, SDL, las funciones matemáticas de Arm y Sun, el material de StandardBios | *here-document* | 0.4 KB |
 | 2 | ``const V32EMU_CSS = `...`;`` | `web/page.css` | 4 KB |
-| 3 | `const V32EMU_BIOS = '...';` | `base64` de `bios/StubBios.v32` de v32sim | 1.4 MB |
+| 3 | `const V32EMU_BIOS = '...';` | `gzip` y `base64` de `bios/StubBios.v32` de v32sim | 0.6 MB |
 | 4 | `V32LANG` y sus tablas | `tools/lang.py js page` a partir de `lang/` | 10 KB |
 | 5 | los controles de la página | `web/page.js` | 33 KB |
 | 6 | el emulador | `single.js` | 2.1 MB |
@@ -171,7 +171,7 @@ El filtro, `tools/lang.py ascii`, sustituye cada carácter que no es ASCII por u
 
 El orden importa porque son scripts clásicos, ejecutados de arriba abajo ([capítulo 5](05-the-browser-as-a-platform.es.md#la-carga-de-scripts-y-el-ámbito)). page.js usa `V32EMU_CSS`, `V32EMU_BIOS` y `V32LANG`, así que van primero. Además va **antes** que el emulador: el código de enlace busca al arrancar una variable global `Module` ya existente, y para entonces page.js ha construido una con el canvas, los pasos de `preRun` y `onRuntimeInitialized`.
 
-La BIOS va dentro porque una página abierta desde el disco no puede obtenerla con fetch, y para que un solo archivo baste para jugar.
+La BIOS va dentro porque una página abierta desde el disco no puede obtenerla con fetch, y para que un solo archivo baste para jugar. Va comprimida, y page.js la descomprime con `DecompressionStream`, del navegador.
 
 ### index.html y v32emu.html
 
@@ -314,7 +314,7 @@ Un segundo `make web` sin nada cambiado no imprime nada y tarda una fracción de
 $ make web SDL3_WEB=~/sdl3-web
 sh web/embed.sh build/web/single.js ../v32sim/bios/StubBios.v32 > build/web/embed.js
 python3 -I tools/v32page.py --embed build/web/embed.js -o build/web/v32emu.html
-wrote build/web/v32emu.html (3487 KB)
+wrote build/web/v32emu.html (2686 KB)
 ```
 
 Recarga la página: el botón **Abrir un cartucho** es azul. Para experimentos rápidos con CSS, edita primero la regla en vivo en el panel Elements del navegador.

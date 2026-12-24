@@ -30,11 +30,13 @@ build() {
   - [MEDIAtoVIRCON and FFmpeg](#mediatovircon-and-ffmpeg)
 - [Versions that are known to work](#versions-that-are-known-to-work)
 - [The tests](#the-tests)
+  - [Without anything else](#without-anything-else)
   - [The console](#the-console)
   - [The IDE in Node](#the-ide-in-node)
   - [In Chromium and Firefox](#in-chromium-and-firefox)
   - [Translations and links](#translations-and-links)
 - [Releasing](#releasing)
+  - [A release on GitHub](#a-release-on-github)
 - [Measuring size and speed](#measuring-size-and-speed)
 - [Troubleshooting](#troubleshooting)
   - [Building](#building)
@@ -58,10 +60,13 @@ The test names are explained under [The tests](#the-tests). "IDE tests" means th
 | `ide/build.js` | `build` | all IDE tests, `tests/ide_page.py`, `tests/tiles_page.py` |
 | `ide/tmx.js`, `ide/tiles.js`, `ide/tiles.css` | `build` | `tests/ide_paths.js`, `tests/tiles_page.py` |
 | `ide/panes.js` | `build` | `tests/panes_page.py` |
-| the `data-` attributes of the IDE, `LANGS` | `build` | `tests/tiles_page.py`; [chapter 21](21-configuring-the-ide.md) |
+| the `data-` attributes of the IDE, `LANGS`, `WITHOUT` | `build` | `tests/tiles_page.py`; [chapter 21](21-configuring-the-ide.md) |
 | `ide/ide.js`, `ide/ide.css`, `ide/templates.js`, `ide/worker.js` | `build` | `tests/ide_page.py`, `tests/ide_firefox.py` |
 | `ide/pixels.js`, `ide/tone.js`, `ide/wave.js` | `build` | `pixels_page.py`, `tone_page.py`, `wave_page.py` |
 | `ide/editor.mjs` | `sh tools/editor.sh`, then `build` | `tests/ide_page.py` |
+| `ide/vi.mjs` | `sh tools/editor.sh`, then `build` | `tests/reader_page.py` |
+| `ide/reader.js`, `ide/markdown.js`, `ide/reader.css` | `build` | `tests/reader_page.py` |
+| `host/windows/` | `make` for Windows | look at the `.exe`'s properties |
 | `ide/handover.c` | `build` (v32cs and V32BASIC are recompiled) | `ide_cs.js`, `ide_cxx.js` |
 | `ide/audio/` | `build` | `tests/audio.js`, `wave_page.py`, `tone_page.py` |
 | `lang/` | `build` | `make langcheck`, `tests/ide_page.py` |
@@ -231,12 +236,27 @@ These are what the figures in this chapter were measured with, on Linux x86-64. 
 
 The [README](../README.md) records what else was tried (ARM64, Firefox, a window under Xvfb; users report the IDE working on Windows,
 and on macOS in Safari and Chrome; the desktop program on macOS with a Bluetooth controller) and what was not (Windows and OpenBSD
-builds of the desktop program, phones).
+builds of the desktop program on those systems themselves, phones).
 
 ## The tests
 
 All exit with a non-zero status when something fails. The times are wall clock on two cores of a shared x86-64 machine,
 with the builds already made.
+
+### Without anything else
+
+| Command | What it does |
+|---|---|
+| `make test` | `tests/smoke.sh`: builds `v32emu-headless` if needed, plays `tests/smoke/smoke.v32` for 400 frames, compares three screenshots, the sound, all of RAM, the memory card and the load of every frame with `tests/smoke/smoke.sums`, and asks the debugger something |
+| `sh tests/start.sh ../v32sim/bios/StubBios.v32 ./build/native/v32emu` | does the window program start, run for four seconds and make its memory card? It needs no screen |
+
+The sums are the same on every system, so a difference on one of them is a fault to find, not a number to replace. Renew them only when what the test sees is meant to change, for instance after a change of the console in v32sim or of the cartridge itself, and after the full tests below agree with the stock console:
+
+```sh
+sh tests/smoke.sh -w ../v32sim/bios/StubBios.v32 ./build/native/v32emu-headless
+```
+
+`-w` writes `smoke.sums` and prints it. Commit it with the change that caused it.
 
 ### The console
 
@@ -288,6 +308,7 @@ Each builds projects with the IDE's builder under Node and with the native tools
 | `node tests/ide_cxx.js build/ide ../v32cxx ../V32BASIC ../v32cc ../v32as` | | 75 s | 217 the same, 49 refused by both |
 | `node tests/ide.js build/ide ../v32cc ../v32as ../ConsoleSoftware PACKROM` | Pillow; `PACKROM` is the path of `packrom` | 24 s | 46 the same, 6 built only by the IDE, 10 by neither |
 | `node tests/ide_paths.js build/ide` | | 2 s | all ok |
+| `node tests/library.js build/ide ../v32ref` | a v32ref tree; give a copy in which `make examples` was run as a third argument to compare cartridges | | |
 | `sh tests/sounds.sh /tmp/sounds` | ffmpeg | 2 s | makes the files for the next |
 | `node tests/audio.js build/ide /tmp/sounds ../v32lua` | v32lua's `v32tone` | 1 s | all ok |
 
@@ -312,6 +333,8 @@ export V32CS=$V32_TOOLS_SRC/v32cs V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/s
 | `python3 tests/ide_page.py build/web` | | 48 s |
 | `python3 tests/tiles_page.py build/web` | Pillow | 15 s |
 | `python3 tests/panes_page.py build/web` | Pillow | 20 s |
+| `python3 tests/reader_page.py build/web ../v32ref` | a v32ref tree | |
+| `python3 tests/site_page.py FOLDER` | `FOLDER/v32ref` from `make site SITE=FOLDER/v32ref` in v32ref, and a web build in `FOLDER/v32emu` | |
 | `python3 tests/page.py build/web ROMS ../v32io BENCH` | cartridges made as the script's first lines describe | 94 s |
 | `python3 tests/cards_page.py build/web` | | 16 s |
 | `python3 tests/ide_firefox.py build/web FIREFOX GECKODRIVER` | selenium, a Firefox | not run for this chapter |
@@ -342,6 +365,41 @@ For a server, copy from `build/web/` only `embed.js`, `ide.js`, `media.js`, `ind
 directory named after the version and a symbolic link to it. The pages do not display a version number, so that name is how you
 tell what a server runs. Going back is moving the link.
 
+### A release on GitHub
+
+The workflow [`release-builds.yml`](../.github/workflows/release-builds.yml) makes the packages. Before running it:
+
+1. The version in `host/version.h` (`make version VERSION=...`).
+2. A section `## VERSION` in `CHANGES.md`, and `.github/release-notes.md`, which becomes the text of the release.
+3. The other projects pushed to the branch you are going to build from.
+
+Then, in the repository's Actions, run it with these inputs:
+
+| Input | Default | |
+|---|---|---|
+| `build_type` | `test` | `test` builds, tests and keeps the zips for two days, named `...-test`. `release` also makes the release. Run `test` first |
+| `tools_branch` | `dev` | the branch of v32sim, the compilers and v32ref; where a repository has none of that name, its usual one |
+| `publish_release` | off | off leaves a draft to look over; on publishes at once |
+
+A release gets the tag `v` and the version, at the commit that was built, and is a pre-release if the version ends in `-dev`. Run again for the same version, it replaces the zips.
+
+What stops a release:
+
+- no usable version, no section for it in `CHANGES.md`, no `release-notes.md`, or a failing `make langcheck` (in a test run the last three are warnings)
+- a failing test, of the web pages or of a required system
+- a missing package: web, Windows x86_64, macOS (both), Linux x86_64 and arm64 are required
+
+Windows on ARM, the 32-bit Raspberry Pi and OpenBSD are optional: if they fail, the release goes on without them.
+
+The same packages can be made by hand, for the system you are on:
+
+```sh
+make && make dist
+make web ide V32REF=../v32ref && make dist-web
+```
+
+`make` and `make web ide` take their usual variables (`SDL3=`, `SDL3_WEB=`); the zips are in `build/dist/` ([docs/BUILD.md](../docs/BUILD.md#packages)).
+
 ## Measuring size and speed
 
 Sizes, raw and as a server would send them:
@@ -355,11 +413,11 @@ done
 
 | File | Bytes | gzip -9 | brotli |
 |---|---|---|---|
-| `embed.js` | 3,570,337 | 1,168,784 | 1,011,638 |
-| `ide.js` | 4,211,585 | 2,462,770 | 2,121,972 |
+| `embed.js` | 2,750,211 | 1,150,514 | 1,002,686 |
+| `ide.js` | 4,238,580 | 2,399,108 | 2,165,221 |
 | `media.js` | 1,412,950 | 1,034,152 | 1,021,478 |
-| `v32emu.html` | 3,570,827 | 1,168,967 | 1,011,858 |
-| `v32ide.html` | 9,199,218 | 4,665,569 | 4,120,190 |
+| `v32emu.html` | 2,750,701 | 1,150,734 | 1,002,788 |
+| `v32ide.html`, without `media.js` | 6,993,179 | 3,549,843 | 3,154,837 |
 
 `ide.js` compresses badly for a script because most of it is the tools, already compressed and written as text. Compare the
 table with the previous release: a jump usually means a library was linked in whole, or a debug flag stayed on.

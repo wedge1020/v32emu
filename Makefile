@@ -40,19 +40,38 @@ endif
 SDLC    = $(shell $(PCPATH) pkg-config --cflags sdl3)
 SDLL    = $(shell $(PCPATH) pkg-config $(PCSTATIC) --libs sdl3)
 
-all: $(N)/v32emu $(N)/v32emu-headless
-headless: $(N)/v32emu-headless
+# Windows (MinGW-w64: MSYS2's UCRT64, or a cross-compiler): .exe, an icon and a manifest, nothing to install beside it
+WIN     = $(findstring mingw,$(shell $(CC) -dumpmachine 2>/dev/null))$(findstring windows,$(shell $(CC) -dumpmachine 2>/dev/null))
+ifneq ($(WIN),)
+EXE      = .exe
+WINDRES ?= $(if $(filter %gcc,$(CC)),$(CC:%gcc=%windres),windres)
+WINL     = -static -lws2_32 -lpthread
+WINR     = $(N)/v32emu.res.o
+endif
+# where the program looks for the stock emulator's BIOS, and for what everyone on the computer shares
+VIRCON32 ?= $(if $(WIN),C:/Program Files/Vircon32,$(PREFIX)/Vircon32)
+SHARED   ?= $(if $(WIN),$(VIRCON32)/v32tools/library/v32emu,$(VROOT)/v32emu)
+
+# without SDL3 there is still the test program, and a word about the rest
+HAVE_SDL := $(shell $(PCPATH) pkg-config --exists sdl3 2>/dev/null && echo yes)
+all: $(N)/v32emu-headless$(EXE) $(if $(HAVE_SDL),$(N)/v32emu$(EXE),nosdl)
+nosdl: $(N)/v32emu-headless$(EXE)
+	@echo "v32emu itself was NOT built: pkg-config finds no SDL3. Install it, or make one and name it: tools/sdl3-native.sh, make SDL3=PREFIX (docs/BUILD.md)"
+.PHONY: nosdl
+headless: $(N)/v32emu-headless$(EXE)
 web: $(W)/index.html $(W)/embed.js $(W)/v32emu.html web-headless
 web-headless: $(W)/v32emu-headless.js
 
-$(N)/v32emu: $(APP:%=$(N)/%) $(DESK:%=$(N)/%) $(DEVS:%=$(N)/%) $(N)/$(CORE)
-	$(CC) -o $@ $^ $(SDLL) -lm
+$(N)/v32emu$(EXE): $(APP:%=$(N)/%) $(DESK:%=$(N)/%) $(WINR) $(DEVS:%=$(N)/%) $(N)/$(CORE)
+	$(CC) -o $@ $^ $(SDLL) -lm $(WINL) $(if $(WIN),-mwindows)
 # for tests/menu/menu.py: the same program with controllers that are not there
 pads: $(N)/v32emu-pads
 $(N)/v32emu-pads: $(APP:%=$(N)/%) $(DESK:%=$(N)/%) $(DEVS:%=$(N)/%) $(N)/$(CORE) tests/menu/pads.c
 	$(CC) $(SDLC) -o $@ tests/menu/pads.c $(filter-out %.c,$^) $(SDLL) -lm
-$(N)/v32emu-headless: $(HEAD:%=$(N)/%) $(DEVS:%=$(N)/%) $(N)/$(CORE)
-	$(CC) -o $@ $^ -lm
+$(N)/v32emu-headless$(EXE): $(HEAD:%=$(N)/%) $(WINR) $(DEVS:%=$(N)/%) $(N)/$(CORE)
+	$(CC) -o $@ $^ -lm $(WINL)
+$(N)/v32emu.res.o: host/windows/v32emu.rc host/windows/v32emu.ico host/windows/v32emu.manifest host/version.h | $(N)
+	$(WINDRES) -DVERSION_DAY=$(shell echo $(VERSION_NOW) | cut -c1-8) -I host/windows -i $< -o $@
 
 # WebAssembly: a float too large for an integer becomes 0x80000000, as on x86, not the nearest integer
 WEBC    = $(CFLAGS_) -mno-nontrapping-fptoint -msimd128
@@ -75,7 +94,18 @@ $(W)/v32emu.html: tools/v32page.py $(W)/embed.js
 # The IDE: v32cc, v32as, v32lua, v32cs, v32c++, V32BASIC and v32opt in WebAssembly, an editor, and the emulator. ide.js goes beside embed.js; v32ide.html is all in one file.
 #   make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt      the projects' trees, 20261224 or later; v32cc and v32as built (make in each)
 #   LANGS="c asm": the languages to put in, of c cpp cs bas lua asm (all). A smaller IDE; the page can offer fewer still (docs/IDE.md). V32OPT= : without the optimizer
+#   WITHOUT="tone wave vi": what else to leave out: pixels tiles tone wave (the editors for textures, tile maps, music, sounds), vi, reader (the tutorials), es fr. `make ide` says what each part weighs
+#   LIBRARY=library/: where ide.html finds the tutorials of v32ref (data-library in docs/IDE.md). V32REF=../v32ref also puts them there: build/web/library/
+#   CONF=conf/lab.mk: a file with such lines (LANGS = c asm), and IDEOUT = build/lab for its own folder, so that one tree makes several IDEs. See conf/example.mk
+CONF   ?=
+ifneq ($(CONF),)
+include $(CONF)
+endif
 LANGS  ?= c cpp cs bas lua asm
+WITHOUT ?=
+IDEOUT ?= $(W)
+V32REF ?=
+LIBRARY ?= $(if $(V32REF),library/)
 V32CC  ?= ../v32cc
 V32AS  ?= ../v32as
 I       = build/ide
@@ -89,14 +119,23 @@ V32OPT ?= ../v32opt
 # Optional. FFMPEG_WEB: what tools/ffmpeg-web.sh made
 MEDIACONV  ?= ../MEDIAtoVIRCON
 FFMPEG_WEB ?=
-ide: $(W)/ide.js
+ide: $(IDEOUT)/ide.js $(if $(V32REF),$(IDEOUT)/library/library.json)
+$(IDEOUT)/library/library.json: FORCE | $(IDEOUT)
+	@test -f $(V32REF)/tools/library.py || { echo "make ide: no v32ref with tools/library.py at V32REF=$(V32REF)"; exit 2; }
+	rm -rf $(IDEOUT)/library $(IDEOUT)/library.zip && python3 -I $(V32REF)/tools/library.py --zip $(IDEOUT)/library.zip && mkdir $(IDEOUT)/library && python3 -I -m zipfile -e $(IDEOUT)/library.zip $(IDEOUT)/library && rm $(IDEOUT)/library.zip
+ifneq ($(IDEOUT),$(W))
+$(IDEOUT):
+	mkdir -p $@
+$(IDEOUT)/embed.js: $(W)/embed.js | $(IDEOUT)
+	cp $< $@
+endif
 IDETOOLS = v32as $(if $(filter c cpp cs bas,$(LANGS)),v32cc) $(if $(filter cpp,$(LANGS)),v32cxx) $(if $(filter cs,$(LANGS)),v32cs) $(if $(filter bas,$(LANGS)),v32basic) $(if $(filter lua,$(LANGS)),v32lua) \
            $(if $(V32OPT),$(if $(filter-out asm,$(LANGS)),v32opt))
-$(W)/ide.js: $(IDETOOLS:%=$(I)/%.js) $(I)/v32sound.js $(I)/langs $(if $(FFMPEG_WEB),$(I)/v32media.js) $(I)/sdk.made $(W)/embed.js tools/ide.py $(wildcard ide/*) tools/lang.py lang/lang.js $(wildcard lang/ide.*)
-	python3 -I tools/ide.py $(I) $(W) $(LANGS) $(if $(filter v32opt,$(IDETOOLS)),opt) $(if $(FFMPEG_WEB),media)
+$(IDEOUT)/ide.js: $(IDETOOLS:%=$(I)/%.js) $(I)/v32sound.js $(I)/langs $(if $(FFMPEG_WEB),$(I)/v32media.js) $(I)/sdk.made $(IDEOUT)/embed.js tools/ide.py $(wildcard ide/*) tools/lang.py lang/lang.js $(wildcard lang/ide.*)
+	python3 -I tools/ide.py $(I) $(IDEOUT) $(LANGS) $(if $(filter v32opt,$(IDETOOLS)),opt) $(if $(FFMPEG_WEB),media) $(if $(LIBRARY),library=$(LIBRARY)) $(if $(WITHOUT),without $(WITHOUT))
 # written anew only when the choice is another one
 $(I)/langs: FORCE | $(I)
-	@echo "$(IDETOOLS) $(LANGS)" | cmp -s - $@ || echo "$(IDETOOLS) $(LANGS)" > $@
+	@echo "$(IDETOOLS) $(LANGS) / $(WITHOUT) / $(LIBRARY) / $(IDEOUT)" | cmp -s - $@ || echo "$(IDETOOLS) $(LANGS) / $(WITHOUT) / $(LIBRARY) / $(IDEOUT)" > $@
 $(I)/v32cc.js: $(wildcard $(V32CC)/src/*.c $(V32CC)/inc/v32cc.h) | $(I)
 	@test -f $(V32CC)/src/link.c || { echo "make ide: no v32cc at V32CC=$(V32CC)"; exit 2; }
 	$(EMCC) -std=c99 -Wno-implicit-function-declaration -iquote $(V32CC)/inc -DV32CC_INCDIR='"/sdk/include"' -DV32CC_LIBDIR='"/sdk/lib"' $(TOOLF) -sEXPORT_NAME=V32CC -o $@ $(V32CC)/src/*.c -lm
@@ -163,7 +202,7 @@ $(eval $(call rules,$(N),$$(CC),$(CFLAGS_)))
 $(eval $(call rules,$(W),$$(EMCC),$(WEBC)))
 
 $(N)/main.o $(N)/panel.o $(N)/console.o $(N)/trace.o $(N)/files.o $(N)/menu.o: $(N)/%.o: host/%.c $(DEPH) | $(N)
-	$(CC) $(CFLAGS_) -DVIRCON32_ROOT='"$(PREFIX)/Vircon32"' -DV32EMU_DATA='"$(VROOT)/v32emu"' -Wall -Wno-pointer-sign $(INC) $(SDLC) -c $< -o $@
+	$(CC) $(CFLAGS_) -DVIRCON32_ROOT='"$(VIRCON32)"' -DV32EMU_DATA='"$(SHARED)"' -Wall -Wno-pointer-sign $(INC) $(SDLC) -c $< -o $@
 $(W)/main.o $(W)/panel.o $(W)/console.o $(W)/trace.o: $(W)/%.o: host/%.c $(DEPH) | $(W)
 	$(EMCC) $(WEBC) -Wall -Wno-pointer-sign $(INC) -I$(SDL3_WEB)/include -c $< -o $@
 
@@ -172,8 +211,12 @@ $(W)/main.o $(W)/panel.o $(W)/console.o $(W)/trace.o: $(W)/%.o: host/%.c $(DEPH)
 # V32IO: the v32io project, and TC: a folder with compile, assemble, packrom and include/ to build its test cartridges
 V32SIM_BUILT ?= $(V32SIM)
 RUN     = $(if $(WEB),$(NODE) $(W)/v32emu-headless.js,./$(N)/v32emu-headless)
-test: $(if $(WEB),web-headless,headless)
-	@test -n "$(ORACLE)" || { echo "make test ORACLE=DIR [V32SIM_BUILT=DIR] [BASELINE=DIR] [V32IO=DIR TC=DIR] [WEB=1]"; exit 2; }
+# make test alone: the short test, which needs nothing else. make test ORACLE=DIR ...: everything
+test: smoke $(if $(ORACLE),test-all)
+smoke: $(if $(WEB),web-headless,headless)
+	sh tests/smoke.sh $(V32SIM)/bios/StubBios.v32 $(if $(WEB),$(RUN),./$(N)/v32emu-headless$(EXE))
+test-all: $(if $(WEB),web-headless,headless)
+	@test -n "$(ORACLE)" || { echo "make test-all ORACLE=DIR [V32SIM_BUILT=DIR] [BASELINE=DIR] [V32IO=DIR TC=DIR] [WEB=1]"; exit 2; }
 	bash tests/cpu.sh $(V32SIM_BUILT) $(ORACLE) -- $(RUN)
 	bash tests/gpu.sh $(V32SIM_BUILT) $(ORACLE) -- $(RUN)
 	bash tests/trace.sh $(V32SIM_BUILT) -- $(RUN)
@@ -192,10 +235,11 @@ DATA = install -d $(1) && install -m 644 $(V32SIM)/bios/StubBios.v32 README*.md 
 	cp -R docs tutorial $(1)/ && install -d $(1)/tools && install -m 755 tools/v32page.py $(1)/tools/ && \
 	if [ -f $(W)/embed.js ]; then install -d $(1)/web && for f in $(W)/*.html $(W)/embed.js $(W)/ide.js $(W)/media.js; do if [ -f $$f ]; then install -m 644 $$f $(1)/web/; fi; done; fi && \
 	chmod -R a+rX $(1)
-PROGRAMS = $(N)/v32emu $(N)/v32emu-headless
+PROGRAMS = $(wildcard $(N)/v32emu$(EXE)) $(N)/v32emu-headless$(EXE)
 HERE = $(if $(wildcard $(HOME)/bin/bin.$(ARCH)),$(HOME)/bin/bin.$(ARCH),$(HOME)/bin)
 built:
-	@test -x $(N)/v32emu && test -x $(N)/v32emu-headless || { echo "run make first (with the same options)"; exit 2; }
+	@test -x $(N)/v32emu-headless$(EXE) || { echo "run make first (with the same options)"; exit 2; }
+	@test -x $(N)/v32emu$(EXE) || echo "note: only v32emu-headless: v32emu was not built (no SDL3)"
 	@test -f $(V32SIM)/bios/StubBios.v32 || { echo "no v32sim at V32SIM=$(V32SIM)"; exit 2; }
 install: built
 	install -d $(HERE) && install -m 755 $(PROGRAMS) $(HERE)/
@@ -212,6 +256,33 @@ sysuninstall:
 	rm -f $(DESTDIR)$(PREFIX)/bin/v32emu $(DESTDIR)$(PREFIX)/bin/v32emu-headless
 	rm -rf $(DESTDIR)$(VROOT)/v32emu
 
+# Packages, as the release workflow makes them. make dist: what `make` has built, for this system, laid out as the other v32 tools' are, to be unpacked into Vircon32/v32tools/. make dist-web: what `make web ide` has built
+# and the tutorials (V32REF=), a folder for a web server. DISTNAME=: another name; SDL_LICENSE=FILE: goes along when SDL3 is inside the program
+OS_      = $(if $(WIN),windows,$(patsubst Darwin,macos,$(patsubst Linux,linux,$(patsubst OpenBSD,openbsd,$(shell uname -s)))))
+ARCH_    = $(patsubst amd64,x86_64,$(patsubst aarch64,arm64,$(shell $(CC) -dumpmachine | cut -d- -f1)))
+DISTNAME ?= v32emu-$(VERSION_NOW)-$(OS_)-$(ARCH_)
+STRIP    ?= $(if $(filter %-gcc,$(CC)),$(CC:%gcc=%strip),strip)
+SDL_LICENSE ?= $(wildcard $(SDL3)/share/licenses/SDL3/LICENSE.txt)
+D = build/dist/$(DISTNAME)
+DOCS_ = cp README*.md CHANGES.md $(1)/ && cp -R docs tutorial $(1)/
+dist: built
+	@test -x $(N)/v32emu$(EXE) || { echo "make dist: v32emu was not built (no SDL3)"; exit 2; }
+	rm -rf $(D) build/dist/$(DISTNAME).zip && mkdir -p $(D)/library/v32emu/tools $(D)/docs/v32emu
+	cp $(PROGRAMS) $(D)/ && $(STRIP) $(D)/v32emu$(EXE) $(D)/v32emu-headless$(EXE)
+	cp $(V32SIM)/bios/StubBios.v32 $(D)/library/v32emu/ && cp tools/v32page.py $(D)/library/v32emu/tools/
+	$(call DOCS_,$(D)/docs/v32emu) && cp LICENSE $(D)/docs/v32emu/ && cp LICENSE $(D)/
+	$(if $(SDL_LICENSE),cp "$(SDL_LICENSE)" $(D)/docs/v32emu/LICENSE-SDL3.txt)
+	cd $(D) && zip -qr ../$(DISTNAME).zip .
+	@echo "wrote build/dist/$(DISTNAME).zip"
+WEBNAME  ?= v32emu-$(VERSION_NOW)-web
+dist-web:
+	@test -f $(W)/embed.js -a -f $(W)/ide.js || { echo "run make web ide first (V32REF=../v32ref: with the tutorials)"; exit 2; }
+	rm -rf build/dist/$(WEBNAME) build/dist/$(WEBNAME).zip && mkdir -p build/dist/$(WEBNAME)/docs
+	cp $(W)/*.html $(W)/embed.js $(W)/ide.js $(wildcard $(W)/media.js) tools/v32page.py LICENSE build/dist/$(WEBNAME)/ && cp docs/WEB*.md docs/IDE*.md build/dist/$(WEBNAME)/docs/
+	if [ -d $(W)/library ]; then cp -R $(W)/library build/dist/$(WEBNAME)/; fi
+	cd build/dist && zip -qr $(WEBNAME).zip $(WEBNAME)
+	@echo "wrote build/dist/$(WEBNAME).zip"
+
 # make version: show it; make version VERSION=YYYYMMDD-dev: set it
 VERSION_NOW = $(shell sed -n 's/.*VERSION "\(.*\)".*/\1/p' host/version.h)
 version:
@@ -226,10 +297,10 @@ langcheck:
 ARCHIVE = ../v32emu-project-$(shell echo $(VERSION_NOW) | cut -c1-8).zip
 archive: clean
 	@rm -f $(ARCHIVE)
-	@zip -qr $(ARCHIVE) * $(wildcard .gitignore) -x 'v32sim/*' '*.zip' '*.patch' '*~' '*/__pycache__/*' '*/__pycache__/'
+	@zip -qr $(ARCHIVE) * $(wildcard .gitignore .github) -x 'v32sim/*' '*.zip' '*.patch' '*~' '*/__pycache__/*' '*/__pycache__/'
 	@echo "wrote $(ARCHIVE)"
 
 clean:
 	rm -rf build tests/build
 
-.PHONY: built install uninstall sysinstall sysuninstall ide all headless web web-headless test langcheck version archive clean
+.PHONY: smoke test-all dist dist-web built install uninstall sysinstall sysuninstall ide all headless web web-headless test langcheck version archive clean

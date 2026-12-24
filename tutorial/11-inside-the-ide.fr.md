@@ -27,6 +27,9 @@ Tout le constructeur est dans `ide/build.js`, qui ne sait rien des pages web. Le
   - [L’empaqueteur et la structure de la cartouche](#lempaqueteur-et-la-structure-de-la-cartouche)
   - [Cartes et fichiers de débogage](#cartes-et-fichiers-de-débogage)
   - [media.js à la demande](#mediajs-à-la-demande)
+- [Des parties que seule la page possède](#des-parties-que-seule-la-page-possède)
+  - [Le lecteur de tutoriels](#le-lecteur-de-tutoriels)
+  - [Les touches de vi](#les-touches-de-vi)
 - [Le constructeur dans Node](#le-constructeur-dans-node)
 - [Comment l’égalité avec les outils natifs est testée](#comment-légalité-avec-les-outils-natifs-est-testée)
 - [Essayez](#essayez)
@@ -354,6 +357,16 @@ Après un assemblage réussi, chaque `obj/*.debug`, `*.vars` et `*.sym` est renv
 ### media.js à la demande
 
 `media.js` est un script qui fait une seule affectation : `window.V32IDE_MEDIA = { js, wasm }`, le chargeur sous forme de texte et le module compressé. Il ne fait pas partie de `ide.js`. Quand `convert()` en a besoin pour la première fois, le worker poste `{ media: true }` ; la page ajoute un élément `<script>` qui charge `media.js` à côté de `ide.js` (ou le trouve déjà présent, comme dans `v32ide.html`), et renvoie les deux chaînes. Le worker charge le texte avec `importScripts` depuis une autre URL de Blob et compile le module. Si le fichier manque, `tools.media` échoue et le constructeur se rabat sur le navigateur.
+
+## Des parties que seule la page possède
+
+### Le lecteur de tutoriels
+
+`ide/reader.js` est le volet, `ide/markdown.js` transforme le Markdown en HTML. Les pages sont mises en forme dans le navigateur, pour que les fichiers que montre le lecteur soient exactement ceux que GitHub affiche : il n’y a rien à générer ni à tenir à jour, un cours peut mettre ses propres `.md` à côté d’une page, et n’importe quel serveur web qui distribue des fichiers convient. Tout ce que contient un fichier est échappé. Du HTML ne passent que quelques balises simples sans attributs, comme `<kbd>` et `<details>`, et un lien n’est suivi que s’il est relatif, `http`, `https` ou `mailto` ; une page d’une bibliothèque ne peut donc pas exécuter de script. Le lecteur apprend ce qu’il y a par `library.json`, l’index qu’écrit le `tools/library.py` de v32ref : les pages par séries, les exemples avec les fichiers qu’il faut à chacun, et les mots que cherche F1. Il prend les fichiers à une adresse ou dans un `.zip`.
+
+### Les touches de vi
+
+`ide/vi.mjs` est empaqueté dans `ide/vi.js`, à part d’`editor.js`, pour que `WITHOUT=vi` puisse l’écarter. Il ne peut pas apporter sa propre copie de CodeMirror : la bibliothèque reconnaît ses propres objets à leur identité, et une extension faite avec une seconde copie ne marcherait pas dans l’éditeur. `editor.mjs` exporte donc, sous `parts`, les noms de CodeMirror qu’importent les touches de vi, et `tools/editor.sh` fait remplacer par esbuild chaque import d’un module `@codemirror/` dans `vi.mjs` par des constantes prises dans `V32EDITOR.parts`. Un codemirror-vim plus récent qui importe un autre nom arrête l’empaquetage jusqu’à ce que le nom soit ajouté à `parts`.
 
 ## Le constructeur dans Node
 

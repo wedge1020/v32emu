@@ -1,7 +1,7 @@
 // The IDE's builder: a project (files by path) to a cartridge, with v32cc and v32as compiled to WebAssembly. No page in here:
 // it runs in the IDE's worker (worker.js) and, for the tests, in Node (tests/ide.js).
 //
-//   build({ name, files: { 'main.c': Uint8Array, ... }, options: { cc: '', as: '', lua: '', cs: '', cxx: '', bas: '', optimize: '-O2', opt: '', stock: false, hosted: false, v32c: false } }, tools, decodeAudio)
+//   build({ name, files: { 'main.c': Uint8Array, ... }, options: { cc: '', as: '', lua: '', cs: '', cxx: '', bas: '', optimize: '-O2', opt: '', stock: false, hosted: false, v32c: false, main: '' } }, tools, decodeAudio)
 //     -> { ok, log, messages: [{ file, line, col, kind, text }], rom, debug: { name: Uint8Array }, words, title }
 //   tools: { cc: () => instance, as: () => instance, lua: () => instance, cs: () => instance, cxx: () => instance, bas: () => instance, opt: () => instance, audio: () => V32AUDIO's object, media: () => MEDIAtoVIRCON, or null, sdk: { path: Uint8Array } }, the instances fresh ones each time.
 //   A tool that was left out of this IDE (make ide LANGS=..., no V32OPT) is not in `tools`
@@ -278,11 +278,11 @@ function find(files, path, folder, kinds, made = {}, unsure = () => {}) {
 }
 
 // What there is to build, and in which language: the first of these that has files
-function sources(files, name) {
+function sources(files, name, program) {              // program: the file that is the program, if the project says so (options.main)
   const all = Object.keys(files).filter(f => !/^obj\//.test(f)), kind = e => all.filter(f => extension(f) === e).sort();
   const given = kind('xml').map(f => ({ f, x: text(files[f]) })).filter(d => /<rom-definition/.test(d.x));
   const own = given.find(d => stem(nameOf(d.f)) === name) || given[0], binary = own && stem(nameOf(definition(own.x).binary)).toLowerCase(),
-    main = f => { const s = stem(nameOf(f)).toLowerCase(); return s === binary ? 0 : s === 'main' ? 1 : s === name.toLowerCase() ? 2 : 3; };
+    main = f => { if (f === program) return -1; const s = stem(nameOf(f)).toLowerCase(); return s === binary ? 0 : s === 'main' ? 1 : s === name.toLowerCase() ? 2 : 3; };
   // the language: C# before C++ before BASIC before C before Lua before assembly. But C, if a .c file is called like the program and no .cpp file is
   const cs = kind('cs'), plusplus = [...kind('cpp'), ...kind('cc'), ...kind('cxx')], first = l => Math.min(...l.map(main), 3);
   const cxx = cs.length || first(kind('c')) < first(plusplus) ? [] : plusplus, bas = cs.length || cxx.length ? [] : kind('bas'), c = cs.length || cxx.length || bas.length ? [] : kind('c');
@@ -298,7 +298,7 @@ async function build({ name, files, options: chosen = {}, only }, tools, decodeA
   const result = { ok: false, log, messages, debug: {} };
   const words = s => (s || '').match(/"[^"]*"|\S+/g)?.map(w => w.replace(/^"(.*)"$/, '$1')) || [];
   try {
-    const { all, kind, own, main, plusplus, cs, cxx, bas, c, lua, language } = sources(files, name);
+    const { all, kind, own, main, plusplus, cs, cxx, bas, c, lua, language } = sources(files, name, options.main);
     if (language && !offered(tools).includes(language)) throw new Wrong(tr('this IDE was made without {0}', title(language)));
     if (language && only && !only.includes(language)) throw new Wrong(tr('this is a program in {0}, and this page builds only {1}', title(language), only.map(title).join(', ')));
     if (plusplus.length && c.length) log.push(tr('(a .c file is the program here, so this is a C project: {0} not built)', plusplus.join(', ')));
@@ -390,7 +390,7 @@ async function build({ name, files, options: chosen = {}, only }, tools, decodeA
     } else {
       const a = kind('asm');
       if (!a.length) throw new Wrong(tr('nothing to build: the project has no .c, .cpp, .cs, .bas, .lua or .asm file'));
-      assembly = a.length === 1 ? a[0] : a.find(f => /^main\.asm$/i.test(nameOf(f))) || a.find(f => stem(nameOf(f)) === base);
+      assembly = a.length === 1 ? a[0] : a.find(f => f === options.main) || a.find(f => /^main\.asm$/i.test(nameOf(f))) || a.find(f => stem(nameOf(f)) === base);
       if (!assembly) throw new Wrong(tr('several .asm files: call the one to build main.asm'));
     }
     if (optimize) {

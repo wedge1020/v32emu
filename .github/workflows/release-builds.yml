@@ -1,0 +1,346 @@
+name: Generate Global Binaries
+
+# The packages of v32emu: the desktop program for each system, and the web pages with the IDE and the tutorials. What it is built from
+# (v32sim's core, the compilers for the IDE, v32ref) is cloned from the sister repositories by tools/fetch.sh.
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Purpose of this build run'
+        type: choice
+        required: true
+        default: 'test'
+        options:
+          - 'test'
+          - 'release'
+      tools_branch:
+        description: 'Branch of v32sim, v32cc, ... to build from (where there is none of that name: main)'
+        type: string
+        required: true
+        default: 'dev'
+      publish_release:
+        description: 'Release runs only: publish the GitHub release at once, instead of leaving it as a draft to review'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  PROJECT_NAME: v32emu
+  SDL_VERSION: 3.4.22
+  SDL_SHA256: 60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
+  EMSCRIPTEN_VERSION: 4.0.9
+
+jobs:
+  # The version is in one place, host/version.h. Texts without their translation, documents with broken links and a CHANGES.md that does
+  # not know the version stop a release; in a test run they are warnings.
+  version:
+    name: Read Version, Check Texts
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.parse.outputs.version }}
+      zip-suffix: ${{ steps.parse.outputs.zip-suffix }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse and Check
+        id: parse
+        shell: bash
+        run: |
+          VERSION=$(sed -n 's/^#define VERSION "\(.*\)".*/\1/p' host/version.h | head -n 1)
+          case "$VERSION" in
+            ''|*[!A-Za-z0-9._+-]*) echo "::error file=host/version.h::no usable version: '$VERSION'"; exit 1 ;;
+          esac
+          echo "Version: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [ "${{ inputs.build_type }}" = release ]; then LEVEL=error; echo "zip-suffix=" >> "$GITHUB_OUTPUT"; else LEVEL=warning; echo "zip-suffix=-test" >> "$GITHUB_OUTPUT"; fi
+          BAD=0
+          grep -q "^## $VERSION" CHANGES.md || { echo "::$LEVEL file=CHANGES.md::CHANGES.md has no section '## $VERSION'"; BAD=1; }
+          make langcheck || { echo "::$LEVEL::make langcheck: see its output"; BAD=1; }
+          [ -f .github/release-notes.md ] || { echo "::$LEVEL::.github/release-notes.md is missing"; BAD=1; }
+          if [ "$BAD" = 1 ] && [ "$LEVEL" = error ]; then exit 1; fi
+
+  # WebAssembly is the same everywhere: built once, tested in Node and in Chromium
+  web:
+    name: Web Pages and IDE
+    needs: version
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the Tools and v32ref
+        run: |
+          sh tools/fetch.sh -b "${{ inputs.tools_branch }}" | tee sources.txt
+          [ -f ../v32sim/core/v32core.h ] || { echo "::error::v32sim on this branch has no core/ (it came with 20261224-dev): choose another tools_branch"; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: ${{ env.EMSCRIPTEN_VERSION }}
+          actions-cache-folder: emsdk-cache
+      - name: SDL3 for the Web (kept between runs)
+        id: sdl
+        uses: actions/cache@v4
+        with:
+          path: ~/sdl3-web
+          key: sdl3-web-${{ env.SDL_VERSION }}-em${{ env.EMSCRIPTEN_VERSION }}
+      - name: Build SDL3 for the Web
+        if: steps.sdl.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSLO "https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz"
+          echo "$SDL_SHA256  SDL3-$SDL_VERSION.tar.gz" | sha256sum -c -
+          tar xzf "SDL3-$SDL_VERSION.tar.gz" -C ..
+          sh tools/sdl3-web.sh "../SDL3-$SDL_VERSION" "$HOME/sdl3-web"
+      - name: Build
+        run: |
+          sudo apt-get update && sudo apt-get install -y flex bison
+          make -C ../v32as && make -C ../v32cc
+          make web SDL3_WEB="$HOME/sdl3-web"
+          make ide SDL3_WEB="$HOME/sdl3-web" V32REF=../v32ref
+      - name: Test in Node
+        run: |
+          make test WEB=1 SDL3_WEB="$HOME/sdl3-web"
+          node tests/library.js build/ide ../v32ref
+      - name: Test in Chromium
+        run: |
+          pip install --break-system-packages playwright pillow
+          python3 -m playwright install --with-deps chromium
+          python3 tests/ide_page.py build/web
+          python3 tests/panes_page.py build/web
+          python3 tests/tiles_page.py build/web
+          python3 tests/reader_page.py build/web ../v32ref
+      - name: Package
+        run: |
+          make dist-web WEBNAME="$PROJECT_NAME-$VERSION${{ needs.version.outputs.zip-suffix }}-web"
+          unzip -l build/dist/*.zip | tail -n 1
+      - uses: actions/upload-artifact@v4
+        with:
+          if-no-files-found: error
+          name: ${{ env.PROJECT_NAME }}-package-web
+          path: build/dist/*.zip
+          retention-days: ${{ inputs.build_type == 'test' && 2 || 0 }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sources
+          path: sources.txt
+          retention-days: 2
+
+  build:
+    name: Build (${{ matrix.os }}-${{ matrix.arch }})
+    needs: version
+    runs-on: ${{ matrix.os-runner }}
+    continue-on-error: ${{ matrix.optional == true }}
+    defaults:
+      run:
+        shell: ${{ matrix.os == 'windows' && 'msys2 {0}' || 'bash' }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      DISTNAME: v32emu-${{ needs.version.outputs.version }}${{ needs.version.outputs.zip-suffix }}-${{ matrix.os }}-${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Windows: native programs (no POSIX layer), all in one .exe
+          - os: windows
+            arch: x86_64
+            os-runner: windows-latest
+            msystem: UCRT64
+            msys-packages: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-pkgconf make zip unzip diffutils git
+            cc: gcc
+          - os: windows
+            arch: arm64
+            os-runner: windows-11-arm
+            msystem: CLANGARM64
+            msys-packages: mingw-w64-clang-aarch64-clang mingw-w64-clang-aarch64-cmake mingw-w64-clang-aarch64-ninja mingw-w64-clang-aarch64-pkgconf make zip unzip diffutils git
+            cc: clang
+            make-options: WINDRES=llvm-windres STRIP=llvm-strip
+            optional: true
+
+          # macOS: each on its own kind of machine, so that the tests run there
+          - os: macos
+            arch: x86_64
+            os-runner: macos-15-intel
+            cc: clang
+          - os: macos
+            arch: arm64
+            os-runner: macos-latest
+            cc: clang
+
+          # Linux: in a Debian 12 container, for an older C library than the runner's. arm64 is for a Raspberry Pi with a 64-bit system too
+          - os: linux
+            arch: x86_64
+            os-runner: ubuntu-24.04
+            container: debian:bookworm
+          - os: linux
+            arch: arm64
+            os-runner: ubuntu-24.04-arm
+            container: debian:bookworm
+          # 32-bit Raspberry Pi OS: emulated, slow
+          - os: linux
+            arch: armv7-rpi
+            os-runner: ubuntu-24.04
+            container: debian:bookworm
+            docker-platform: linux/arm/v7
+            optional: true
+
+          # OpenBSD: in a virtual machine, with the system's SDL3 package
+          - os: openbsd
+            arch: x86_64
+            os-runner: ubuntu-latest
+            optional: true
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup MSYS2 (Windows)
+        if: matrix.os == 'windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.msystem }}
+          update: true
+          install: ${{ matrix.msys-packages }}
+      - name: Fetch v32sim
+        run: |
+          sh tools/fetch.sh -b "${{ inputs.tools_branch }}" -d . v32sim
+          [ -f v32sim/core/v32core.h ] || { echo "::error::v32sim on this branch has no core/ (it came with 20261224-dev): choose another tools_branch"; exit 1; }
+
+      # ---- SDL3, from its sources, into the program: nothing has to be installed beside it. Kept between runs ----
+      - name: SDL3 (kept between runs)
+        if: matrix.os != 'openbsd'
+        id: sdl
+        uses: actions/cache@v4
+        with:
+          path: sdl3
+          key: sdl3-${{ env.SDL_VERSION }}-${{ matrix.os }}-${{ matrix.arch }}-${{ hashFiles('tools/sdl3-native.sh', '.github/linux-packages.txt') }}
+      - name: Fetch SDL3's Sources
+        if: matrix.os != 'openbsd' && steps.sdl.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSLO "https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz"
+          echo "$SDL_SHA256  SDL3-$SDL_VERSION.tar.gz" > sum
+          if command -v sha256sum >/dev/null; then sha256sum -c sum; else shasum -a 256 -c sum; fi
+          mkdir -p sdl-src && tar xzf "SDL3-$SDL_VERSION.tar.gz" -C sdl-src --strip-components 1
+
+      # ---- Windows and macOS ----
+      - name: Build, Test and Package (Windows, macOS)
+        if: matrix.os == 'windows' || matrix.os == 'macos'
+        run: |
+          if [ "${{ matrix.os }}" = macos ]; then export MACOSX_DEPLOYMENT_TARGET=11.0; command -v pkg-config >/dev/null || brew install pkgconf; command -v cmake >/dev/null || brew install cmake; fi
+          if [ -d sdl-src ]; then sh tools/sdl3-native.sh sdl-src "$PWD/sdl3" -DCMAKE_C_COMPILER=${{ matrix.cc }}; fi
+          M="make CC=${{ matrix.cc }} SDL3=$PWD/sdl3 ${{ matrix.make-options }}"
+          $M
+          if [ "${{ matrix.os }}" = windows ]; then E=.exe; else E=; fi
+          OUT=$(./build/native/v32emu-headless$E --version); echo "$OUT"
+          case "$OUT" in *"$VERSION"*) ;; *) echo "::error::--version printed '$OUT', expected $VERSION"; exit 1 ;; esac
+          $M test
+          sh tests/start.sh v32sim/bios/StubBios.v32 ./build/native/v32emu$E
+          # only what comes with the system may be needed beside the program
+          if [ -n "$E" ]; then O=$(command -v objdump || command -v llvm-objdump); $O -p build/native/v32emu.exe | grep 'DLL Name'; if $O -p build/native/v32emu.exe | grep -iE 'DLL Name: (lib|SDL)'; then echo "::error::it needs a DLL that Windows does not have"; exit 1; fi
+          else otool -L build/native/v32emu; if otool -L build/native/v32emu | tail -n +2 | grep -vE '^[[:space:]]+(/usr/lib/|/System/)'; then echo "::error::it needs a library that macOS does not have"; exit 1; fi; fi
+          $M dist DISTNAME="$DISTNAME"
+
+      # ---- Linux ----
+      - name: QEMU (for armv7)
+        if: matrix.docker-platform
+        uses: docker/setup-qemu-action@v3
+      - name: Build, Test and Package (Linux, in a container)
+        if: matrix.os == 'linux'
+        run: |
+          docker run --rm ${{ matrix.docker-platform && format('--platform {0}', matrix.docker-platform) || '' }} -v "$PWD:/work" -w /work -e VERSION -e DISTNAME ${{ matrix.container }} bash -ec '
+            apt-get update
+            apt-get install -y --no-install-recommends $(grep -v "^#" .github/linux-packages.txt)
+            if [ -d sdl-src ]; then sh tools/sdl3-native.sh sdl-src "$PWD/sdl3" -G Ninja; fi
+            make SDL3="$PWD/sdl3"
+            OUT=$(./build/native/v32emu-headless --version); echo "$OUT"
+            case "$OUT" in *"$VERSION"*) ;; *) echo "--version printed $OUT, expected $VERSION"; exit 1 ;; esac
+            make test SDL3="$PWD/sdl3"
+            sh tests/start.sh v32sim/bios/StubBios.v32 ./build/native/v32emu
+            ldd build/native/v32emu
+            make dist SDL3="$PWD/sdl3" DISTNAME="$DISTNAME"
+            chown -R '"$(id -u):$(id -g)"' sdl3 build
+          '
+
+      # ---- OpenBSD ----
+      - name: Build, Test and Package (OpenBSD, in a virtual machine)
+        if: matrix.os == 'openbsd'
+        uses: cross-platform-actions/action@v1.4.0
+        with:
+          operating_system: openbsd
+          architecture: x86-64
+          version: '7.9'
+          shell: sh
+          environment_variables: VERSION DISTNAME
+          run: |
+            sudo pkg_add gmake sdl3 zip--
+            gmake CC=cc
+            ./build/native/v32emu-headless --version
+            gmake test CC=cc
+            sh tests/start.sh v32sim/bios/StubBios.v32 ./build/native/v32emu
+            gmake dist CC=cc DISTNAME="$DISTNAME"
+
+      # the package as people get it: unpacked, and tried from there
+      - name: Try the Package
+        if: matrix.os != 'openbsd' && !matrix.docker-platform
+        run: |
+          unzip -q "build/dist/$DISTNAME.zip" -d unpacked && ls unpacked
+          if [ "${{ matrix.os }}" = windows ]; then E=.exe; else E=; fi
+          sh tests/smoke.sh unpacked/library/v32emu/StubBios.v32 ./unpacked/v32emu-headless$E
+      - uses: actions/upload-artifact@v4
+        with:
+          if-no-files-found: error
+          name: ${{ env.PROJECT_NAME }}-package-${{ matrix.os }}-${{ matrix.arch }}
+          path: build/dist/${{ env.DISTNAME }}.zip
+          retention-days: ${{ inputs.build_type == 'test' && 2 || 0 }}
+
+  # As in the other tools: a draft (unless publish_release), a tag v<VERSION> at the commit that was built, -dev versions as pre-releases;
+  # run again for the same version, it replaces the zips. The only job that can write to the repository.
+  release:
+    name: ${{ inputs.publish_release && 'Publish Release' || 'Create Draft Release' }}
+    needs: [version, build, web]
+    if: inputs.build_type == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: ${{ env.PROJECT_NAME }}-package-*
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: sources
+      - name: Check the Packages
+        shell: bash
+        run: |
+          MISSING=0
+          for target in web windows-x86_64 macos-x86_64 macos-arm64 linux-x86_64 linux-arm64; do
+            zip="artifacts/${{ env.PROJECT_NAME }}-${VERSION}-${target}.zip"
+            [ -f "$zip" ] || { echo "::error::$zip is missing"; MISSING=1; }
+          done
+          [ "$MISSING" = 0 ]
+          ls -l artifacts
+      - name: Write the Checksums and the Release Text
+        shell: bash
+        run: |
+          (cd artifacts && sha256sum -- *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          sed "s|@VERSION@|${VERSION}|g" .github/release-notes.md > release-notes.md
+          { echo; echo "## Built from"; echo; echo "SDL $SDL_VERSION, Emscripten $EMSCRIPTEN_VERSION, and:"; echo; echo '```text'; cat sources.txt; echo '```'; } >> release-notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: "${{ env.PROJECT_NAME }} Release v${{ needs.version.outputs.version }}"
+          body_path: release-notes.md
+          draft: ${{ !inputs.publish_release }}
+          prerelease: ${{ contains(needs.version.outputs.version, '-dev') }}
+          fail_on_unmatched_files: true
+          files: |
+            artifacts/*.zip
+            artifacts/SHA256SUMS.txt

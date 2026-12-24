@@ -1,8 +1,8 @@
 diff --git a/ide/build.js b/ide/build.js
-index f60678a..7933290 100644
+index 972b6f4..3bf082e 100644
 --- a/ide/build.js
 +++ b/ide/build.js
-@@ -287,10 +287,22 @@ function sources(files, name) {
+@@ -287,10 +287,22 @@ function sources(files, name, program) {              // program: the file that
    const cs = kind('cs'), plusplus = [...kind('cpp'), ...kind('cc'), ...kind('cxx')], first = l => Math.min(...l.map(main), 3);
    const cxx = cs.length || first(kind('c')) < first(plusplus) ? [] : plusplus, bas = cs.length || cxx.length ? [] : kind('bas'), c = cs.length || cxx.length || bas.length ? [] : kind('c');
    const lua = cs.length || cxx.length || bas.length || c.length ? [] : [...kind('lua'), ...kind('p8'), ...kind('tic')];
@@ -47,7 +47,7 @@ index f60678a..7933290 100644
        const a = kind('asm');
 -      if (!a.length) throw new Wrong(tr('nothing to build: the project has no .c, .cpp, .cs, .bas, .lua or .asm file'));
 +      if (!a.length) throw new Wrong(tr('nothing to build: the project has no .c, .cpp, .cs, .bas, .lua, .asm or .hex file'));
-       assembly = a.length === 1 ? a[0] : a.find(f => /^main\.asm$/i.test(nameOf(f))) || a.find(f => stem(nameOf(f)) === base);
+       assembly = a.length === 1 ? a[0] : a.find(f => f === options.main) || a.find(f => /^main\.asm$/i.test(nameOf(f))) || a.find(f => stem(nameOf(f)) === base);
        if (!assembly) throw new Wrong(tr('several .asm files: call the one to build main.asm'));
      }
 @@ -409,13 +425,14 @@ async function build({ name, files, options: chosen = {}, only }, tools, decodeA
@@ -67,12 +67,12 @@ index f60678a..7933290 100644
      const there = { ...made, ...files };                 // with what the compilers made themselves (the waves of a .tone file, PICO-8 and TIC-80 art)
  
 diff --git a/ide/editor.mjs b/ide/editor.mjs
-index 7aae615..e763450 100644
+index e86992d..db4e714 100644
 --- a/ide/editor.mjs
 +++ b/ide/editor.mjs
-@@ -116,7 +116,7 @@ export function make(parent, on) {
-   let current = null, quiet = false;
-   const source = ctx => { const w = ctx.matchBefore(/\.(bas|bi)$/i.test(current) ? /'?[\w$]+/ : /\.(lua|p8|cs)$/i.test(current) ? /[\w$]+(\.\w*)*/ : /[\w$]+/); return w && (ctx.explicit || w.text.length > 1) ? { from: w.from, options: on.words(current), validFor: /^[\w$.]*$/ } : null; };
+@@ -121,7 +121,7 @@ export function make(parent, on) {
+   const keysOf = () => vi ? [Prec.highest(own(k => !vi.taken.test(k))), Prec.high(vi.extension())] : Prec.highest(own(() => true));
+   const own = which => keymap.of(Object.entries(on.keys).filter(([k]) => which(k)).map(([key, run]) => ({ key, run: () => { run(); return true; }, preventDefault: true })));
    const extensions = file => {
 -    const c = /\.(c|h|cpp|cc|cxx|hpp|hh|hxx)$/i.test(file), basic = /\.(bas|bi)$/i.test(file), asm = /\.(asm|inc)$/i.test(file), script = /\.(lua|p8)$/i.test(file), cs = /\.cs$/i.test(file);
 +    const c = /\.(c|h|cpp|cc|cxx|hpp|hh|hxx)$/i.test(file), basic = /\.(bas|bi)$/i.test(file), asm = /\.(asm|inc|hex)$/i.test(file), script = /\.(lua|p8)$/i.test(file), cs = /\.cs$/i.test(file);
@@ -80,12 +80,12 @@ index 7aae615..e763450 100644
        c || asm || script || cs || basic ? [breaks, gutter({ class: 'cm-breaks', markers: v => v.state.field(breaks), initialSpacer: () => dot, domEventHandlers: { mousedown(v, l) {
          const n = v.state.doc.lineAt(l.from).number, set = breakLines(v.state);
 diff --git a/ide/ide.js b/ide/ide.js
-index 913df17..a28680f 100644
+index 4f49b38..782d51d 100644
 --- a/ide/ide.js
 +++ b/ide/ide.js
-@@ -22,12 +22,12 @@ const ACTIONS = ['projects', 'new', 'import', 'folder', 'export', 'options', 'ge
- const OPTIONS = ['name', 'delete', 'stock', 'hosted', 'v32c', 'optimize', 'cc', 'cxx', 'bas', 'lua', 'cs', 'as', 'opt'], shown = some(set.options, OPTIONS), FIXED = settings('fixed'), DEFAULTS = settings('defaults');
- const EDITORS = some(set.editors, ['pixels', 'tiles', 'tone', 'wave']);
+@@ -23,12 +23,12 @@ const OPTIONS = ['name', 'delete', 'stock', 'hosted', 'v32c', 'optimize', 'cc',
+ const PART = k => V32IDE_PARTS.includes(k);              // what `make ide` was asked to put in
+ const EDITORS = some(set.editors, ['pixels', 'tiles', 'tone', 'wave']).filter(PART);
  const LOCKED = (set.readonly || '').split(',').map(s => s.trim()).filter(Boolean).map(p => new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i')), locked = f => LOCKED.some(r => r.test(f));
 -const kindOf = f => ({ c: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', cs: 'cs', bas: 'bas', bi: 'bas', lua: 'lua', p8: 'lua', tic: 'lua', asm: 'asm' })[extension(f)];
 +const kindOf = f => ({ c: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', cs: 'cs', bas: 'bas', bi: 'bas', lua: 'lua', p8: 'lua', tic: 'lua', asm: 'asm', hex: 'asm' })[extension(f)];
@@ -98,7 +98,7 @@ index 913df17..a28680f 100644
  const isText = f => textual.test(extension(f)) || /^(makefile|readme|license)$/i.test(nameOf(f)) || !opaque.test(extension(f)) && !!files[f] && looksText(files[f]);
  const looksText = d => {                               // a file of the project's own kind, level.lev perhaps: is it something to read?
    const some = d.subarray(0, 4000); if (some.some(b => b < 32 && b !== 9 && b !== 10 && b !== 13 || b === 127)) return false;
-@@ -236,7 +236,7 @@ async function openProject(n) {
+@@ -243,7 +243,7 @@ async function openProject(n) {
    try { localStorage.setItem('v32ide:' + drawer, n); } catch (e) {}
    await listProjects(); listFiles(); showFile(files[about.file] ? about.file : first());
  }
@@ -108,7 +108,7 @@ index 913df17..a28680f 100644
    const l = await kept.projects(); $('projects').innerHTML = l.map(n => `<option>${esc(n)}</option>`).join(''); $('projects').value = name;
  }
 diff --git a/ide/templates.js b/ide/templates.js
-index bbd4bfa..e52ce49 100644
+index 57d7c02..3cb5b73 100644
 --- a/ide/templates.js
 +++ b/ide/templates.js
 @@ -376,6 +376,15 @@ static class Program
@@ -128,7 +128,7 @@ index bbd4bfa..e52ce49 100644
  
  %title "Hello, assembly"
 diff --git a/lang/ide.es.json b/lang/ide.es.json
-index 8e68f13..5a26ddc 100644
+index 5fc1e45..477716c 100644
 --- a/lang/ide.es.json
 +++ b/lang/ide.es.json
 @@ -111,7 +111,7 @@
@@ -140,12 +140,12 @@ index 8e68f13..5a26ddc 100644
   "several .asm files: call the one to build main.asm": "hay varios archivos .asm: llama main.asm al que se deba ensamblar",
   "{0} {1} is not in the project, nor a file it could be made from: the ROM definition names it, and no Make.bat, Make.sh or Makefile here says which file is converted into it": "{0} {1} no está en el proyecto, ni tampoco un archivo del que se pueda obtener: la definición de ROM lo nombra, y ningún Make.bat, Make.sh o Makefile de aquí dice qué archivo se convierte en él",
   "texture": "textura",
-@@ -542,5 +542,12 @@
-  "Size of the list": "Tamaño de la lista",
-  "Width of the files": "Ancho de los archivos",
-  "Width of the emulator": "Ancho del emulador",
-- "Height of the output": "Alto de la salida"
-+ "Height of the output": "Alto de la salida",
+@@ -579,5 +579,12 @@
+  "Look for it on GitHub": "Buscarlo en GitHub",
+  "there is no library.json in it": "no contiene ningún library.json",
+  "The browser does not let this page copy.": "El navegador no deja copiar a esta página.",
+- "Loading…": "Cargando…"
++ "Loading…": "Cargando…",
 + "several .hex files: call the one to build main.hex": "varios archivos .hex: llama main.hex al que hay que compilar",
 + "Machine code: a color, word by word": "Código máquina: un color, palabra a palabra",
 + "A blue screen, written as the words that the CPU reads.": "Una pantalla azul, escrita con las palabras que lee la CPU.",
@@ -155,7 +155,7 @@ index 8e68f13..5a26ddc 100644
 + "back to the third instruction: the program begins at 0x20000000": "vuelta a la tercera instrucción: el programa empieza en 0x20000000"
  }
 diff --git a/lang/ide.fr.json b/lang/ide.fr.json
-index 649a631..f37b78f 100644
+index e1f4946..0fef2d1 100644
 --- a/lang/ide.fr.json
 +++ b/lang/ide.fr.json
 @@ -111,7 +111,7 @@
@@ -167,12 +167,12 @@ index 649a631..f37b78f 100644
   "several .asm files: call the one to build main.asm": "plusieurs fichiers .asm : appelez main.asm celui qu’il faut assembler",
   "{0} {1} is not in the project, nor a file it could be made from: the ROM definition names it, and no Make.bat, Make.sh or Makefile here says which file is converted into it": "{0} {1} ne figure pas dans le projet, ni aucun fichier dont on pourrait le tirer : la définition de ROM le nomme, et aucun Make.bat, Make.sh ou Makefile ici ne dit quel fichier est converti pour l’obtenir",
   "texture": "texture",
-@@ -542,5 +542,12 @@
-  "Size of the list": "Taille de la liste",
-  "Width of the files": "Largeur des fichiers",
-  "Width of the emulator": "Largeur de l’émulateur",
-- "Height of the output": "Hauteur de la sortie"
-+ "Height of the output": "Hauteur de la sortie",
+@@ -579,5 +579,12 @@
+  "Look for it on GitHub": "Le chercher sur GitHub",
+  "there is no library.json in it": "il ne contient pas de library.json",
+  "The browser does not let this page copy.": "Le navigateur ne laisse pas cette page copier.",
+- "Loading…": "Chargement…"
++ "Loading…": "Chargement…",
 + "several .hex files: call the one to build main.hex": "plusieurs fichiers .hex : appelez main.hex celui qu’il faut construire",
 + "Machine code: a color, word by word": "Code machine : une couleur, mot à mot",
 + "A blue screen, written as the words that the CPU reads.": "Un écran bleu, écrit avec les mots que lit le CPU.",

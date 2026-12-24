@@ -1160,7 +1160,14 @@ static void choose_language(int argc, char **argv)
 SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
 {
     (void)state;
-    for (int i = 1; i < argc; i++) if (!SDL_strcmp(argv[i], "--version")) { printf("v32emu " VERSION "\n"); return SDL_APP_SUCCESS; }
+    for (int i = 1; i < argc; i++) if (!SDL_strcmp(argv[i], "--version")) {
+#ifdef SDL_PLATFORM_WINDOWS
+        SDL_Log("v32emu " VERSION);                    // a program with a window has no standard output there; SDL finds the console it was started from
+#else
+        printf("v32emu " VERSION "\n");
+#endif
+        return SDL_APP_SUCCESS;
+    }
     choose_language(argc, argv);
     for (int i = 1; i < argc; i++) {
         int used = trace_option(argc, argv, i);

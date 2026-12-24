@@ -8,7 +8,7 @@ ce que fait le Makefile, cible par cible et étape par étape, installation comp
 [docs/BUILD.fr.md](../docs/BUILD.fr.md).
 
 Les commandes et les sorties montrées ont été exécutées sous Linux x86-64 avec gcc 13 et GNU make 4.3, avec SDL 3.4.22 compilée en bibliothèque
-statique. Pour ce chapitre, macOS, Windows et les BSD n’ont pas été essayés ; l’utilisateur du projet a compilé le programme à fenêtre sous macOS.
+statique. Pour ce chapitre, macOS, Windows et les BSD n’ont pas été essayés ; l’utilisateur du projet a compilé le programme à fenêtre sous macOS. Le programme pour Windows a été compilé de façon croisée et exécuté sous Wine, pas sous Windows lui-même.
 
 ## Sommaire
 
@@ -17,6 +17,8 @@ statique. Pour ce chapitre, macOS, Windows et les BSD n’ont pas été essayés
   - [v32sim à côté de v32emu](#v32sim-à-côté-de-v32emu)
   - [v32sim en sous-module](#v32sim-en-sous-module)
   - [Ce qui est pris dans v32sim](#ce-qui-est-pris-dans-v32sim)
+  - [tools/fetch.sh](#toolsfetchsh)
+- [La première vérification : make test](#la-première-vérification-make-test)
 - [SDL3](#sdl3)
   - [Une SDL3 que possède le système](#une-sdl3-que-possède-le-système)
   - [Compiler SDL3 depuis les sources](#compiler-sdl3-depuis-les-sources)
@@ -31,7 +33,8 @@ statique. Pour ce chapitre, macOS, Windows et les BSD n’ont pas été essayés
   - [Un paquet](#un-paquet)
   - [Désinstaller](#désinstaller)
 - [Version, archive, clean, langcheck](#version-archive-clean-langcheck)
-- [macOS, BSD, Windows](#macos-bsd-windows)
+- [Windows](#windows)
+- [macOS et BSD](#macos-et-bsd)
 - [Dépannage](#dépannage)
 - [À vous d’essayer](#à-vous-dessayer)
 
@@ -102,6 +105,31 @@ Un sous-module qui n’a pas été récupéré est un répertoire vide, le test 
 | `bios/StubBios.v32` | intégré aux pages web ; utile partout |
 | `tools/oracle/`, `tests/` | seulement pour `make test` |
 
+### tools/fetch.sh
+
+Pour tout avoir d’un coup, clonez v32emu et laissez son script cloner le reste à côté :
+
+```sh
+git clone https://github.com/wedge1020/v32emu
+cd v32emu && sh tools/fetch.sh
+```
+
+Il clone v32sim, v32cc, v32as, v32lua, v32cs, v32cxx, V32BASIC, v32opt et v32ref dans le dossier du dessus, laisse ce qui est déjà là, et affiche à quel commit est chacun. `sh tools/fetch.sh v32sim` ne prend que ce qu’il faut au programme de bureau ; `-b BRANCH` prend cette branche là où un dépôt l’a, et `-d FOLDER` met les clones ailleurs.
+
+## La première vérification : make test
+
+```sh
+make test
+```
+
+Il compile `v32emu-headless` et lance `tests/smoke.sh`, qui n’a besoin ni de SDL ni d’aucun autre projet que v32sim : une petite cartouche qui est dans le dépôt tourne 400 trames, et ses images, son, RAM, carte mémoire et charge doivent être ce que dit `tests/smoke/smoke.sums`, la même chose sur tous les systèmes. Il finit par :
+
+```text
+smoke test: all the same, 7 files, and the debugger answers
+```
+
+Lancez-le après la première compilation sur un nouvel ordinateur. Les tests plus longs sont au [chapitre 4](04-headless-and-tests.fr.md).
+
 ## SDL3
 
 Le Makefile demande à pkg-config les options du compilateur et de l’éditeur de liens :
@@ -165,7 +193,8 @@ chemin de recherche à l’exécution : définissez `LD_LIBRARY_PATH`, ou insta
 | `make web` | `build/web/` : `index.html`, `embed.js`, `v32emu.html`, `v32emu-headless.js` | Emscripten, `SDL3_WEB=` |
 | `make web-headless` | `build/web/v32emu-headless.js` et `.wasm`, pour Node | Emscripten |
 | `make ide` | `build/web/ide.js` et les pages qui l’entourent | Emscripten, les projets des outils |
-| `make test` | exécute les tests ([chapitre 4](04-headless-and-tests.fr.md)) | `ORACLE=` et plus |
+| `make test` | le test court ; avec `ORACLE=` et plus, tous ([chapitre 4](04-headless-and-tests.fr.md)) | v32sim |
+| `make dist`, `make dist-web` | des zips comme ceux des publications ([docs/BUILD.fr.md](../docs/BUILD.fr.md#paquets)) | un `make` terminé, ou `make web ide` ; zip |
 | `make version` | affiche ou fixe la version | |
 | `make install`, `make sysinstall` | copie ce qui a été compilé ([plus bas](#installer)) | un `make` terminé |
 | `make uninstall`, `make sysuninstall` | retire ces copies | |
@@ -180,7 +209,8 @@ Variables que vous pouvez définir sur la ligne de commande :
 | `V32SIM` | `v32sim`, sinon `../v32sim` | l’arbre de v32sim |
 | `SDL3` | vide (pkg-config) | préfixe d’une SDL3 native |
 | `OPT` | `-O2` | options d’optimisation, transmises aussi à la compilation de v32sim |
-| `CC` | `cc` | le compilateur natif |
+| `CC` | `cc` | le compilateur natif ; un compilateur MinGW-w64 produit les programmes pour Windows |
+| `WINDRES` | le `windres` du compilateur | les ressources Windows |
 | `PREFIX` | `/usr/local` | où `sysinstall` place les choses ; aussi compilé dans `v32emu` |
 | `DESTDIR` | vide | un répertoire placé devant les emplacements de `sysinstall` |
 | `VROOT`, `USRLIB` | `PREFIX/Vircon32/v32tools`, `~/.local/lib/v32emu` | où vont les données (voir plus bas) |
@@ -349,17 +379,36 @@ partie date de la version. Elle laisse de côté `v32sim/`, les autres zip, les 
 française), `tools/checki18n.py` (chaque page Markdown a ses traductions, avec les mêmes titres et le même nombre de blocs de code)
 et `tools/checklinks.py` (les liens relatifs et les ancres mènent quelque part). Le [chapitre 18](18-translating.fr.md) donne les détails.
 
-## macOS, BSD, Windows
+## Windows
 
-**Rien de cette section n’a été testé.**
+Les programmes pour Windows se compilent avec MinGW-w64, dans le terminal UCRT64 de [MSYS2](https://www.msys2.org) ou avec un compilateur croisé sur un autre système. Le Makefile demande au compilateur pour quoi il compile (`$(CC) -dumpmachine`) ; pour Windows les noms finissent par `.exe`, `host/windows/` ajoute une icône, des informations de version et un manifeste, et l’édition de liens est statique, aucune DLL ne l’accompagne donc.
+
+Dans le terminal UCRT64 :
+
+```sh
+pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-pkgconf make
+sh tools/sdl3-native.sh SDL_SOURCE $HOME/sdl3 -DCMAKE_C_COMPILER=gcc
+make CC=gcc SDL3=$HOME/sdl3
+make test CC=gcc
+```
+
+`tools/sdl3-native.sh` compile SDL3 en bibliothèque statique. Depuis Linux, donnez-lui le fichier de chaîne d’outils de SDL, et nommez le compilateur croisé :
+
+```sh
+sh tools/sdl3-native.sh SDL_SOURCE $HOME/sdl3-win -DCMAKE_TOOLCHAIN_FILE=SDL_SOURCE/build-scripts/cmake-toolchain-mingw64-x86_64.cmake
+make CC=x86_64-w64-mingw32-gcc SDL3=$HOME/sdl3-win
+```
+
+Le programme installé cherche le BIOS de l’émulateur d’origine dans `C:/Program Files/Vircon32`, et aussi dans `../Emulator/Bios/` à partir de son propre dossier. Vos fichiers sont dans `%APPDATA%\v32tools\v32emu\`. `serial:stdio` n’y existe pas. Le programme compilé de façon croisée a donné sous Wine les mêmes images, le même son, la même RAM et les mêmes cartes mémoire que sous Linux ; il n’a pas été exécuté sous Windows lui-même.
+
+## macOS et BSD
+
+**Rien de cette section n’a été testé pour ce chapitre.**
 
 - **macOS** : installez les outils en ligne de commande de Xcode, puis SDL3 et pkg-config (par exemple avec Homebrew). `make` s’applique tel
   quel : l’utilisateur du projet y a compilé le programme à fenêtre et y a joué.
 - **OpenBSD, FreeBSD** : le Makefile utilise des constructions de GNU make, employez donc `gmake`, et passez `CC=clang` si `cc` n’est pas ce que vous
   voulez. v32sim a son propre support des BSD.
-- **Windows** : le README indique qu’une compilation pour Windows manque. La voie probable est un shell MSYS2 avec ses paquets gcc, make et SDL3,
-  qui fait croire au programme qu’il est sur un petit Unix. Attendez-vous à devoir ajuster des choses ; il est documenté que `serial:stdio` n’y
-  est pas disponible.
 
 ## Dépannage
 

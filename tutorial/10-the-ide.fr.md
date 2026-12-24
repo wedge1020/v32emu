@@ -47,6 +47,7 @@ Le `Makefile` attend les projets côte à côte. Chacun a une variable pour indi
 | `V32BASIC` | `../V32BASIC` | sources du traducteur, runtime, `docs/USAGE.md` | non |
 | `V32OPT` | `../v32opt` | sources de l’optimiseur ; donnez-lui la valeur vide (`V32OPT=`) pour laisser l’optimiseur de côté | non |
 | `MEDIACONV` | `../MEDIAtoVIRCON` | sources du convertisseur, seulement pour `media.js` | non |
+| `V32REF` | aucun | les tutoriels et exemples, copiés dans `library/` ; seulement si vous le nommez | non |
 
 Le `Makefile` demande des arbres d’outils datés du 20261224 ou plus récents. `LANGS="c asm"` n’inclut que certains langages, donne un `ide.js` plus petit et ne demande que les arbres de ces langages, plus v32as et v32lua ([chapitre 21](21-configuring-the-ide.fr.md#ce-que-make-ide-y-met)). Les pages de ce chapitre ont été produites avec v32cc et v32as `20261220-dev`, v32lua, v32cs et v32c++ `20261223-dev`, V32BASIC `20261222-dev` et MEDIAtoVIRCON `20261221-dev`.
 
@@ -76,11 +77,14 @@ make ide SDL3_WEB=$HOME/sdl3-web V32CC=/src/v32cc V32AS=/src/v32as V32LUA=/src/v
 `make ide` compile aussi `embed.js`, puisque l’IDE a besoin de l’émulateur. Les fichiers intermédiaires vont dans `build/ide/` : une paire `.js` et `.wasm` par outil (`.wasm` est le programme compilé, `.js` le code qui le charge ; chapitre [6](06-emscripten.fr.md)) et `sdk/`, les en-têtes et les bibliothèques que verront les outils. La dernière étape est un programme Python, `tools/ide.py`, qui assemble le tout et affiche les tailles :
 
 ```text
-ide.js: 4112 KB
-media.js: 1379 KB
+ide.js: 4143 KB
 ide.html: 0 KB
-v32ide.html: 8983 KB
+v32ide.html: 6833 KB
 ```
+
+Suit un tableau de ce que pèse chaque partie de `ide.js`. Une compilation avec `FFMPEG_WEB` écrit aussi `media.js`, 1379 Ko, que `v32ide.html` contient alors également.
+
+`LANGS=` choisit les langages, `V32OPT=` écarte l’optimiseur, et `WITHOUT=` écarte des parties : `pixels tiles tone wave` (les éditeurs), `vi`, `reader` (les tutoriels), `es fr`. `CONF=FILE` lit de telles lignes dans un fichier, et `IDEOUT=DIR` met cet IDE dans un dossier à lui, de sorte qu’un seul arbre en produit plusieurs ([`conf/example.mk`](../conf/example.mk)). Les tailles sont dans [docs/IDE.fr.md](../docs/IDE.fr.md#ce-qui-entre-dans-idejs).
 
 ### media.js, le convertisseur facultatif
 
@@ -263,6 +267,7 @@ Toute carte `.tmx` est convertie avant tout cela, quel que soit le langage : ch
 | Compiler le C avec v32c | le C de l’ancien Unix, avec la bibliothèque C de v32c++ |
 | Optimiser avec v32opt | non, `-O1`, `-O2`, `-O3` ou `-Os` : `v32opt` entre le compilateur et `v32as` (pas pour l’assembleur) |
 | Autres options pour v32c, v32c++, V32BASIC, v32lua, v32cs, v32cc, v32as, v32opt | ajoutées à la ligne de commande de cet outil ; des guillemets doubles gardent ensemble un mot contenant des espaces |
+| touches de vi dans l’éditeur | les touches de l’éditeur, pour tous les projets de ce navigateur ([chapitre 12](12-editor-and-projects.fr.md#les-touches-de-vi)) |
 | Supprimer ce projet | le retire avec ses fichiers ; pour un dossier ouvert, seulement l’entrée de la liste |
 
 `-O2` et ses semblables, tapés parmi les options de v32cc, v32cs, v32c++, V32BASIC ou v32lua, activent aussi l’optimiseur si le menu dit non (sauf si la page fige le niveau). Avec lui, les compilateurs écrivent leurs indications (`--emit-hints`), le panneau de sortie a une ligne `v32opt`, et les points d’arrêt fonctionnent toujours, dans la mesure où les lignes existent encore.

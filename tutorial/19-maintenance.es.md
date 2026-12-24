@@ -30,11 +30,13 @@ El [capítulo 7](07-building-for-the-web.es.md) explica `SDL3_WEB`; el [capítul
   - [MEDIAtoVIRCON y FFmpeg](#mediatovircon-y-ffmpeg)
 - [Versiones que se sabe que funcionan](#versiones-que-se-sabe-que-funcionan)
 - [Las pruebas](#las-pruebas)
+  - [Sin nada más](#sin-nada-más)
   - [La consola](#la-consola)
   - [El IDE en Node](#el-ide-en-node)
   - [En Chromium y Firefox](#en-chromium-y-firefox)
   - [Traducciones y enlaces](#traducciones-y-enlaces)
 - [Publicar una versión](#publicar-una-versión)
+  - [Una publicación en GitHub](#una-publicación-en-github)
 - [Medir tamaño y velocidad](#medir-tamaño-y-velocidad)
 - [Resolución de problemas](#resolución-de-problemas)
   - [Al construir](#al-construir)
@@ -58,10 +60,13 @@ Los nombres de las pruebas se explican en [Las pruebas](#las-pruebas). "Pruebas 
 | `ide/build.js` | `build` | todas las pruebas del IDE, `tests/ide_page.py`, `tests/tiles_page.py` |
 | `ide/tmx.js`, `ide/tiles.js`, `ide/tiles.css` | `build` | `tests/ide_paths.js`, `tests/tiles_page.py` |
 | `ide/panes.js` | `build` | `tests/panes_page.py` |
-| los atributos `data-` del IDE, `LANGS` | `build` | `tests/tiles_page.py`; [capítulo 21](21-configuring-the-ide.es.md) |
+| los atributos `data-` del IDE, `LANGS`, `WITHOUT` | `build` | `tests/tiles_page.py`; [capítulo 21](21-configuring-the-ide.es.md) |
 | `ide/ide.js`, `ide/ide.css`, `ide/templates.js`, `ide/worker.js` | `build` | `tests/ide_page.py`, `tests/ide_firefox.py` |
 | `ide/pixels.js`, `ide/tone.js`, `ide/wave.js` | `build` | `pixels_page.py`, `tone_page.py`, `wave_page.py` |
 | `ide/editor.mjs` | `sh tools/editor.sh`, después `build` | `tests/ide_page.py` |
+| `ide/vi.mjs` | `sh tools/editor.sh`, después `build` | `tests/reader_page.py` |
+| `ide/reader.js`, `ide/markdown.js`, `ide/reader.css` | `build` | `tests/reader_page.py` |
+| `host/windows/` | `make` para Windows | mira las propiedades del `.exe` |
 | `ide/handover.c` | `build` (se recompilan v32cs y V32BASIC) | `ide_cs.js`, `ide_cxx.js` |
 | `ide/audio/` | `build` | `tests/audio.js`, `wave_page.py`, `tone_page.py` |
 | `lang/` | `build` | `make langcheck`, `tests/ide_page.py` |
@@ -231,12 +236,27 @@ Con estas se midieron las cifras de este capítulo, en Linux x86-64. Otras versi
 
 El [README](../README.es.md) anota qué más se probó (ARM64, Firefox, una ventana bajo Xvfb; hay usuarios que informan de que el IDE funciona en Windows,
 y en macOS en Safari y Chrome; el programa de escritorio en macOS con un mando Bluetooth) y qué no (las construcciones del programa de
-escritorio en Windows y OpenBSD, teléfonos).
+escritorio en Windows y OpenBSD en esos sistemas mismos, teléfonos).
 
 ## Las pruebas
 
 Todas salen con un estado distinto de cero cuando algo falla. Los tiempos son de reloj en dos núcleos de una máquina x86-64 compartida,
 con las construcciones ya hechas.
+
+### Sin nada más
+
+| Orden | Qué hace |
+|---|---|
+| `make test` | `tests/smoke.sh`: compila `v32emu-headless` si hace falta, ejecuta `tests/smoke/smoke.v32` durante 400 fotogramas, compara tres capturas de pantalla, el sonido, toda la RAM, la tarjeta de memoria y la carga de cada fotograma con `tests/smoke/smoke.sums`, y pregunta algo al depurador |
+| `sh tests/start.sh ../v32sim/bios/StubBios.v32 ./build/native/v32emu` | ¿arranca el programa de ventana, aguanta cuatro segundos y crea su tarjeta de memoria? No necesita pantalla |
+
+Las sumas son las mismas en todos los sistemas, así que una diferencia en uno de ellos es un fallo que hay que encontrar, no un número que sustituir. Renuévalas solo cuando lo que ve la prueba deba cambiar, por ejemplo tras un cambio de la consola en v32sim o del propio cartucho, y después de que las pruebas completas de abajo coincidan con la consola original:
+
+```sh
+sh tests/smoke.sh -w ../v32sim/bios/StubBios.v32 ./build/native/v32emu-headless
+```
+
+`-w` escribe `smoke.sums` y lo muestra. Haz commit de él con el cambio que lo causó.
 
 ### La consola
 
@@ -288,6 +308,7 @@ Cada una compila proyectos con el constructor del IDE bajo Node y con las herram
 | `node tests/ide_cxx.js build/ide ../v32cxx ../V32BASIC ../v32cc ../v32as` | | 75 s | 217 the same, 49 refused by both |
 | `node tests/ide.js build/ide ../v32cc ../v32as ../ConsoleSoftware PACKROM` | Pillow; `PACKROM` es la ruta de `packrom` | 24 s | 46 the same, 6 built only by the IDE, 10 by neither |
 | `node tests/ide_paths.js build/ide` | | 2 s | all ok |
+| `node tests/library.js build/ide ../v32ref` | un árbol de v32ref; da como tercer argumento una copia en la que se ejecutó `make examples` para comparar cartuchos | | |
 | `sh tests/sounds.sh /tmp/sounds` | ffmpeg | 2 s | genera los archivos para la siguiente |
 | `node tests/audio.js build/ide /tmp/sounds ../v32lua` | el `v32tone` de v32lua | 1 s | all ok |
 
@@ -313,6 +334,8 @@ export V32CS=$V32_TOOLS_SRC/v32cs V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/s
 | `python3 tests/page.py build/web ROMS ../v32io BENCH` | cartuchos hechos como describen las primeras líneas del script | 94 s |
 | `python3 tests/tiles_page.py build/web` | Pillow | 15 s |
 | `python3 tests/panes_page.py build/web` | Pillow | 20 s |
+| `python3 tests/reader_page.py build/web ../v32ref` | un árbol de v32ref | |
+| `python3 tests/site_page.py FOLDER` | `FOLDER/v32ref` de `make site SITE=FOLDER/v32ref` en v32ref, y una compilación web en `FOLDER/v32emu` | |
 | `python3 tests/cards_page.py build/web` | | 16 s |
 | `python3 tests/ide_firefox.py build/web FIREFOX GECKODRIVER` | selenium, un Firefox | no ejecutada para este capítulo |
 
@@ -342,6 +365,41 @@ Para un servidor, copia de `build/web/` solo `embed.js`, `ide.js`, `media.js`, `
 directorio con el nombre de la versión y un enlace simbólico a él. Las páginas no muestran número de versión, así que ese nombre es como
 sabes qué ejecuta un servidor. Volver atrás es mover el enlace.
 
+### Una publicación en GitHub
+
+El flujo de trabajo [`release-builds.yml`](../.github/workflows/release-builds.yml) hace los paquetes. Antes de ejecutarlo:
+
+1. La versión en `host/version.h` (`make version VERSION=...`).
+2. Un apartado `## VERSION` en `CHANGES.md`, y `.github/release-notes.md`, que pasa a ser el texto de la publicación.
+3. Los demás proyectos subidos a la rama desde la que vas a compilar.
+
+Después, en Actions del repositorio, ejecútalo con estas entradas:
+
+| Entrada | Por defecto | |
+|---|---|---|
+| `build_type` | `test` | `test` compila, prueba y guarda los zips dos días, con nombre `...-test`. `release` además hace la publicación. Ejecuta `test` primero |
+| `tools_branch` | `dev` | la rama de v32sim, los compiladores y v32ref; donde un repositorio no tenga ninguna con ese nombre, la habitual |
+| `publish_release` | desactivada | desactivada deja un borrador para revisarlo; activada publica de inmediato |
+
+Una publicación recibe la etiqueta `v` y la versión, en el commit que se compiló, y es una prepublicación si la versión acaba en `-dev`. Si se ejecuta otra vez para la misma versión, sustituye los zips.
+
+Qué detiene una publicación:
+
+- que no haya una versión utilizable, que no tenga su apartado en `CHANGES.md`, que falte `release-notes.md`, o que falle `make langcheck` (en una ejecución de prueba los tres últimos son avisos)
+- una prueba que falle, de las páginas web o de un sistema obligatorio
+- un paquete que falte: web, Windows x86_64, macOS (los dos), Linux x86_64 y arm64 son obligatorios
+
+Windows en ARM, la Raspberry Pi de 32 bits y OpenBSD son opcionales: si fallan, la publicación sigue sin ellos.
+
+Los mismos paquetes se pueden hacer a mano, para el sistema en el que estás:
+
+```sh
+make && make dist
+make web ide V32REF=../v32ref && make dist-web
+```
+
+`make` y `make web ide` toman sus variables habituales (`SDL3=`, `SDL3_WEB=`); los zips están en `build/dist/` ([docs/BUILD.es.md](../docs/BUILD.es.md#paquetes)).
+
 ## Medir tamaño y velocidad
 
 Los tamaños, en bruto y como los enviaría un servidor:
@@ -355,11 +413,11 @@ done
 
 | Archivo | Bytes | gzip -9 | brotli |
 |---|---|---|---|
-| `embed.js` | 3,570,337 | 1,168,784 | 1,011,638 |
-| `ide.js` | 4,211,585 | 2,462,770 | 2,121,972 |
+| `embed.js` | 2,750,211 | 1,150,514 | 1,002,686 |
+| `ide.js` | 4,238,580 | 2,399,108 | 2,165,221 |
 | `media.js` | 1,412,950 | 1,034,152 | 1,021,478 |
-| `v32emu.html` | 3,570,827 | 1,168,967 | 1,011,858 |
-| `v32ide.html` | 9,199,218 | 4,665,569 | 4,120,190 |
+| `v32emu.html` | 2,750,701 | 1,150,734 | 1,002,788 |
+| `v32ide.html`, sin `media.js` | 6,993,179 | 3,549,843 | 3,154,837 |
 
 `ide.js` se comprime mal para ser un script porque casi todo son las herramientas, ya comprimidas y escritas como texto. Compara la
 tabla con la de la versión anterior: un salto suele querer decir que se ha enlazado una biblioteca entera, o que se ha quedado puesta una opción de depuración.

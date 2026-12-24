@@ -15,6 +15,7 @@ Chapter [11](11-inside-the-ide.md) was the worker: files in, cartridge out. This
   - [Lint marks](#lint-marks)
   - [Completion](#completion)
   - [Rebuilding editor.js](#rebuilding-editorjs)
+  - [vi keys](#vi-keys)
 - [The project model](#the-project-model)
   - [IndexedDB](#indexeddb)
   - [When things are saved](#when-things-are-saved)
@@ -22,6 +23,7 @@ Chapter [11](11-inside-the-ide.md) was the worker: files in, cartridge out. This
   - [Dropped folders and zip files](#dropped-folders-and-zip-files)
 - [Studios](#studios)
   - [Generated region code](#generated-region-code)
+- [Examples of the tutorials as projects](#examples-of-the-tutorials-as-projects)
 - [Templates, and adding one](#templates-and-adding-one)
 - [window.v32ide](#windowv32ide)
 - [Testing the page](#testing-the-page)
@@ -40,7 +42,7 @@ Chapter [11](11-inside-the-ide.md) was the worker: files in, cartridge out. This
 
 ## How one file is made
 
-`ide.js` is concatenation. There is no web build system: `tools/ide.py`, about 70 lines of Python, reads the pieces and writes them one after another with a license banner on top.
+`ide.js` is concatenation. There is no web build system: `tools/ide.py`, about 110 lines of Python, reads the pieces and writes them one after another with a license banner on top.
 
 | part | from | size in the build used here |
 |---|---|---|
@@ -165,23 +167,23 @@ CodeMirror is published as many small packages on **npm**, the package archive o
 
 ```sh
 $ tools/editor.sh
-
-  editor.js  550.3kb
-
-⚡ Done in 176ms
 ```
 
-It needs Node and npm and a connection to the npm registry. The script makes a temporary directory, writes a `package.json` that names the packages by major version (`"6"`), runs `npm install`, and bundles:
+It writes `editor.js` and `vi.js` and lists the two. It needs Node and npm and a connection to the npm registry. The script makes a temporary directory, writes a `package.json` that names the packages by major version (`"6"`), runs `npm install`, and bundles:
 
 | esbuild option | meaning |
 |---|---|
 | `--bundle` | pull the imports in |
 | `--minify` | shorten names and remove white space |
 | `--format=iife` | wrap in a function called at once, not an ES module, so a plain `<script>` works |
-| `--global-name=V32EDITOR` | the exports become members of this global |
+| `--global-name=V32EDITOR` | the exports become members of this global; `vi.js` has `V32VI` |
 | `--legal-comments=none` | license comments are removed; the script puts the MIT license text back at the top |
 
 Because only major versions are fixed, a rebuild at another time may bring newer minor releases and a different file. When this was written, the rebuild reproduced the checked-in file exactly. Test the page after any change to it.
+
+### vi keys
+
+**Options**, *vi keys in the editor*, switches them on: a choice of the person, kept in localStorage for all projects, not a setting of the project. The keys are codemirror-vim's; `ide/vi.mjs` adds `:w`, `:make`, `:run`, `:e FILE`, `:cn`, `:cp` and `K` (look the word up in the tutorials). Where Ctrl is the command key, Ctrl with a letter belongs to vi. A page can fix the choice or preset it ([chapter 21](21-configuring-the-ide.md#data-options-data-defaults-data-fixed)), and `make ide WITHOUT=vi` leaves the keys out.
 
 ## The project model
 
@@ -274,7 +276,7 @@ The interface is five things, an abstract class by convention:
 | `flush()` | hand over pending changes now; may return a promise |
 | `hooks.changed(data, name)` | the studio's way to write a file: bytes or text |
 
-`hooks` also offers `audio()` (the decoders), `error(text)` and `language()`; the map editor gets `files()`, to read the tiles' picture, and `stock()`. Showing a file is serialised on a promise chain (`art`), so a slow flush of one file cannot write into the next. A fifth studio, one that shows a `.vtex` file as a picture say, needs an object with these members, a line in the table, its name in the `EDITORS` list so that a page can leave it out, its script and style sheet in `tools/ide.py`, and nothing in the `Makefile`, whose `$(wildcard ide/*)` already covers them. Which studios a page has is `data-editors` ([chapter 21](21-configuring-the-ide.md#data-editors)), and no studio opens for a locked file. Chapters [13](13-textures.md), [20](20-tile-maps.md) and [14](14-sound.md) describe the four that exist.
+`hooks` also offers `audio()` (the decoders), `error(text)` and `language()`; the map editor gets `files()`, to read the tiles' picture, and `stock()`. Showing a file is serialised on a promise chain (`art`), so a slow flush of one file cannot write into the next. A fifth studio, one that shows a `.vtex` file as a picture say, needs an object with these members, a line in the table, its name in the `EDITORS` list so that a page can leave it out, its script and style sheet in `tools/ide.py` (and its name in `PARTS` there, so that `WITHOUT=` can leave it out), and nothing in the `Makefile`, whose `$(wildcard ide/*)` already covers them. Which studios a page has is `data-editors` ([chapter 21](21-configuring-the-ide.md#data-editors)), and no studio opens for a locked file. Chapters [13](13-textures.md), [20](20-tile-maps.md) and [14](14-sound.md) describe the four that exist.
 
 ### Generated region code
 
@@ -292,6 +294,10 @@ The texture editor saves regions in `NAME.regions`, one per line. `regionsChange
 The text comes from `V32PIXELS.code()`, which also runs without a page. For one region called `WHOLE` in `ball.png`, the C output holds `#define BALL_WHOLE 0` and a function `define_regions_ball( int texture )`. The file is rewritten on every change and says so in its first line. Because it is an ordinary project file, a native build of the exported project needs nothing from the IDE.
 
 `language()` asks `V32BUILD.sources(files, name)`, the same function that `build()` starts with (chapter [10](10-the-ide.md#how-the-ide-decides-what-a-project-is)), so the generated code is always in the language that is compiled. A project without any source counts as C.
+
+## Examples of the tutorials as projects
+
+With tutorials beside the program ([docs/IDE.md](../docs/IDE.md#reading-beside-the-program)), a link to an example opens it as a project. `library.json` names the files the program needs, and only those are fetched. The project remembers which example it came from: opened again, the IDE asks whether to go on with your copy or to make a new one. From then on it is an ordinary project.
 
 ## Templates, and adding one
 

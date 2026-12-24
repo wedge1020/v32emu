@@ -11,12 +11,18 @@ Tout ce qui n’est pas écrit dans ce dépôt : d’où cela vient, et quelle 
 |---|---|---|
 | `make headless` | `v32emu-headless` | un compilateur C, v32sim |
 | `make` | la même chose et `v32emu` | aussi SDL3 et pkg-config |
+| `make` pour [Windows](#windows) | `v32emu.exe`, `v32emu-headless.exe` | MinGW-w64 avec son `windres`, v32sim, SDL3 |
+| `make test` | lance le test court | ce qu’il faut à `make headless` |
+| `make dist` | un zip des programmes, comme ceux des publications | ce que `make` a produit, zip |
+| `make dist-web` | un zip des pages web | ce que `make web ide` a produit, zip |
 | `make web-headless` | `v32emu-headless.js` pour Node | Emscripten, v32sim |
 | `make web` | les pages de l’émulateur | aussi SDL3 compilé pour le web |
 | `make ide` | les pages de l’IDE | aussi les arbres de sources des langages inclus (`LANGS=`), et v32opt sauf avec `V32OPT=` |
+| `make ide V32REF=../v32ref` | aussi [les tutoriels](#les-tutoriels-dans-lide), dans `library/` | v32ref 20261224 ou ultérieure |
 | `make ide FFMPEG_WEB=... MEDIACONV=...` | aussi `media.js` : les fichiers d’image et de son peu courants | FFmpeg compilé pour le web, MEDIAtoVIRCON |
 | `make install`, `make sysinstall` | des copies | ce que `make` a produit, v32sim (pour son StubBios) |
-| `tools/editor.sh` | `ide/editor.js`, qui est déjà dans le dépôt | Node avec npm, et le réseau |
+| `tools/editor.sh` | `ide/editor.js` et `ide/vi.js`, qui sont déjà dans le dépôt | Node avec npm, et le réseau |
+| `tools/fetch.sh` | des clones de v32sim, des compilateurs et de v32ref, côte à côte | git, et le réseau |
 
 `python3` n’est pas nécessaire pour `make` ni pour `make headless`. Le Makefile ne télécharge rien.
 
@@ -28,10 +34,12 @@ Tout ce qui n’est pas écrit dans ce dépôt : d’où cela vient, et quelle 
 | GNU make (`gmake` sous BSD) | 3.81 ou ultérieure | tout | le système |
 | pkg-config | toutes | trouver SDL3 | le système |
 | CMake | celle que demande SDL | seulement pour compiler SDL3 vous-même | le système |
+| MinGW-w64 : gcc ou clang, `windres` | | les programmes pour Windows | [MSYS2](https://www.msys2.org), ou un compilateur croisé |
+| git | n’importe laquelle | `tools/fetch.sh` | le système |
 | Python | 3.8 ou ultérieure, bibliothèque standard seulement | assembler les pages, `v32page.py`, les vérifications | le système |
 | Emscripten (emcc, avec ses propres clang, musl et binaryen) | 4.0 ou ultérieure ; essayée : 4.0.9. La 3.1.6 d’Ubuntu est trop ancienne | `make web`, `make ide` | [emsdk](https://emscripten.org/docs/getting_started/downloads.html) |
 | Node.js | 18 ou ultérieure | exécuter `v32emu-headless.js`, les tests du constructeur de l’IDE, `tools/editor.sh` | emsdk en fournit un |
-| zip | toutes | `make archive` | le système |
+| zip | toutes | `make archive`, `make dist`, `make dist-web` | le système |
 
 ## Bibliothèques
 
@@ -43,18 +51,19 @@ Tout ce qui n’est pas écrit dans ce dépôt : d’où cela vient, et quelle 
 | dedans : acosf, atan2f, atanf de fdlibm de Sun, dans la copie de NetBSD | | licence permissive de Sun | partout | dans v32sim, `core/math/` |
 | dedans : StubBios, avec la texture et le son de la StandardBios de Vircon32 | | BSD à 3 clauses (Carra) | les pages ; à côté d’un `v32emu` installé | dans v32sim, `bios/` |
 | [CodeMirror 6](https://codemirror.net) et son analyseur Lezer | voir plus bas | MIT | l’IDE : l’éditeur de texte | oui, regroupé : `ide/editor.js`. `ide/editor.mjs` est ce que nous avons écrit autour |
+| [@replit/codemirror-vim](https://github.com/replit/codemirror-vim), avec son noyau | 6.4.0, noyau 0.1.0 | MIT | l’IDE : les touches de vi | oui, empaqueté : `ide/vi.js`. `ide/vi.mjs` est ce que nous avons écrit autour |
 | [dr_libs](https://github.com/mackron/dr_libs) : dr_wav, dr_mp3, dr_flac | dr_wav 0.14.7 | domaine public ou MIT-0 | l’IDE : lecture des fichiers son | oui : `ide/audio/` |
 | [stb_vorbis](https://github.com/nothings/stb) | 1.25 | domaine public ou MIT | l’IDE : Ogg Vorbis | oui : `ide/audio/` |
 | [FFmpeg](https://ffmpeg.org) (libavformat, libavcodec, libswscale, libswresample, libavutil), réduit par `tools/ffmpeg-web.sh` | 7.1.1 | LGPL 2.1 ou ultérieure | seulement `media.js`, un fichier à part que l’IDE charge quand il en a besoin | non |
 
-Le programme de bureau est lié à SDL3, à libm et à la bibliothèque C, et à rien d’autre. SDL3 trouve lui-même X11, Wayland, PipeWire, PulseAudio et d’autres quand il démarre. **readline, flex et bison**, avec lesquels le programme propre à v32sim est compilé,
+Le programme de bureau est lié à SDL3, à libm et à la bibliothèque C, et à rien d’autre (sous Windows aussi à `ws2_32` et `pthread`, le tout statique). SDL3 trouve lui-même X11, Wayland, PipeWire, PulseAudio et d’autres quand il démarre. **readline, flex et bison**, avec lesquels le programme propre à v32sim est compilé,
 ne sont pas nécessaires ici : v32sim contient les analyseurs déjà générés, et les bibliothèques destinées à v32emu laissent readline de côté.
 
 Ce qui accompagne les pages : qui transmet `media.js` indique aussi où se trouvent les sources de FFmpeg (le fichier commence par cela). Les mentions des autres sont en tête d’`embed.js` et d’`ide.js`.
 
 ### Ce que contient `ide/editor.js`
 
-`tools/editor.sh` va chercher ceci sur npm et le regroupe ; seul quelqu’un qui modifie `ide/editor.mjs` a besoin de l’exécuter.
+`tools/editor.sh` va chercher ceci sur npm et le regroupe ; seul quelqu’un qui modifie `ide/editor.mjs` ou `ide/vi.mjs` a besoin de l’exécuter.
 
 | paquet | version demandée |
 |---|---|
@@ -66,6 +75,58 @@ Ce qui accompagne les pages : qui transmet `media.js` indique aussi où se trou
 | `esbuild`, l’outil de regroupement | ne fait pas partie du résultat |
 
 L’assembleur et le BASIC sont colorés par de petits analyseurs lexicaux dans `editor.mjs`. Les autres éditeurs (textures, cartes de tuiles, musique, sons) n’utilisent aucune bibliothèque.
+
+### Ce que contient `ide/vi.js`
+
+`@replit/codemirror-vim` 6.4.0 et `@replit/codemirror-vim-core` 0.1.0, tous deux MIT ; la licence est en tête du fichier. Les modules de CodeMirror qu’ils importent ne sont pas empaquetés une seconde fois : `vi.js` les prend dans `editor.js`. `WITHOUT=vi` laisse le fichier hors de `ide.js`.
+
+## Windows
+
+Le programme se compile avec MinGW-w64 et n’a besoin de rien à côté de lui : SDL3 est liée dedans. Dans le terminal UCRT64 de [MSYS2](https://www.msys2.org) :
+
+```
+pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-pkgconf make
+sh tools/sdl3-native.sh SDL_SOURCE PREFIX -DCMAKE_C_COMPILER=gcc
+make CC=gcc SDL3=PREFIX
+```
+
+Depuis un autre système, avec le compilateur croisé de mingw-w64 :
+
+```
+sh tools/sdl3-native.sh SDL_SOURCE PREFIX -DCMAKE_TOOLCHAIN_FILE=SDL_SOURCE/build-scripts/cmake-toolchain-mingw64-x86_64.cmake
+make CC=x86_64-w64-mingw32-gcc SDL3=PREFIX
+```
+
+L’icône, les informations de version et le manifeste viennent de `host/windows/`, compilés par `windres`. Le Makefile prend celui qui va avec un compilateur `...-gcc` ; avec un compilateur d’un autre nom, indiquez-le avec `WINDRES=`.
+
+## Linux : ce qu’il faut à SDL3
+
+Pour compiler SDL3 vous-même sous Linux, installez les paquets de développement de tout ce qu’elle doit pouvoir utiliser. La configuration de SDL écarte ce dont elle ne trouve pas les en-têtes, sans s’arrêter. Les publications sont compilées sur Debian 12 avec [`.github/linux-packages.txt`](../.github/linux-packages.txt) :
+
+| pour | paquets Debian |
+|---|---|
+| compiler | `build-essential cmake ninja-build pkg-config zip unzip python3` |
+| le son | `libasound2-dev libpulse-dev libpipewire-0.3-dev libsndio-dev` |
+| X11 | `libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev` |
+| Wayland | `libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev` |
+| le dessin | `libdrm-dev libgbm-dev libgl1-mesa-dev libgles2-mesa-dev libegl1-mesa-dev` |
+| manettes, méthodes de saisie, le bureau | `libdbus-1-dev libibus-1.0-dev libudev-dev libusb-1.0-0-dev` |
+
+Les bibliothèques sont chargées au démarrage du programme, si elles sont là. Avec une SDL3 venant des paquets du système, rien de tout cela n’est nécessaire.
+
+## Paquets
+
+```
+make SDL3=PREFIX && make dist SDL3=PREFIX                      # build/dist/v32emu-VERSION-SYSTEM-CPU.zip
+make web ide V32REF=../v32ref && make dist-web                 # build/dist/v32emu-VERSION-web.zip
+```
+
+`make dist` copie ce que `make` a produit, retire les symboles des programmes et dispose le zip comme les autres v32tools, à décompresser dans `Vircon32/v32tools/` : les deux programmes, `StubBios.v32` et `v32page.py` dans `library/v32emu/`, les documents dans `docs/v32emu/`, les licences (celle de SDL3 aussi, quand elle est dedans). `make dist-web` fait un dossier pour un serveur web, avec `library/` si les tutoriels sont dans `build/web/`. Donnez à `make web` et `make ide` les variables qu’il leur faut toujours (`SDL3_WEB=`, etc.). `DISTNAME=` et `WEBNAME=` donnent d’autres noms aux zips.
+
+## Les tutoriels dans l’IDE
+
+`make ide V32REF=../v32ref` exécute `tools/library.py` de v32ref et met les pages, les images et les exemples dans `library/` à côté de `ide.html`. Il faut v32ref 20261224 ou ultérieure. Ce sont les fichiers de v32ref, ils ne font pas partie de `ide.js` ; voyez [IDE.fr.md](IDE.fr.md#lire-à-côté-du-programme).
+
 
 ## Les outils v32 dans l’IDE
 
@@ -88,20 +149,23 @@ Pour les fichiers d’en-tête de la console, l’arbre de v32cc contient ceux d
 
 | | pour |
 |---|---|
+| rien de plus que `make headless`, ou `make` | `make test` seul (`tests/smoke.sh`), `tests/start.sh` |
 | les paquets Python [Playwright](https://playwright.dev/python/) avec son Chromium, Pillow | `tests/*_page.py` |
+| Node.js et un arbre de v32ref | `tests/library.js` |
 | le paquet Python Selenium, Firefox, geckodriver | `tests/ide_firefox.py` |
 | le paquet Python NumPy | `tests/wave_page.py` |
 | le paquet Python python-xlib ; Xvfb ; `import` d’ImageMagick | `tests/menu/menu.py` |
 | les DevTools de Vircon32 (`compile`, `assemble`, `packrom`, `wav2vircon`), ou v32cc et v32as à leur place | compiler les cartouches de test |
-| le `tools/oracle/` de v32sim : la ConsoleLogic d’origine, compilée comme référence | `make test` |
+| le `tools/oracle/` de v32sim : la ConsoleLogic d’origine, compilée comme référence | `make test ORACLE=DIR` |
 
 ## Ce que contient chaque fichier que vous distribuez
 
 | fichier | propre à v32emu | venant d’ailleurs |
 |---|---|---|
-| `v32emu` | `host/` | les bibliothèques de v32sim ; SDL3 (lié, ou à l’intérieur s’il était statique) |
+| `v32emu`, `v32emu.exe` | `host/` | les bibliothèques de v32sim ; SDL3 (lié, ou à l’intérieur s’il était statique) |
 | `v32emu-headless` | `host/headless.c` | les bibliothèques de v32sim |
 | `embed.js`, `v32emu.html` | `host/`, `web/`, `lang/` | les bibliothèques de v32sim, SDL3, StubBios, le runtime d’Emscripten (MIT) et sa bibliothèque C musl (MIT) |
-| `ide.js` | `ide/`, `lang/` | CodeMirror, dr_libs, stb_vorbis, les outils v32 avec leurs bibliothèques, V32SYNTH, le runtime d’Emscripten et musl |
+| `ide.js` | `ide/`, `lang/` | CodeMirror, codemirror-vim, dr_libs, stb_vorbis, les outils v32 avec leurs bibliothèques, V32SYNTH, le runtime d’Emscripten et musl |
 | `v32ide.html` | | `embed.js`, `ide.js`, et `media.js` s’il a été compilé |
 | `media.js` | | MEDIAtoVIRCON, FFmpeg |
+| `library/` | | les pages, images et exemples de v32ref |
