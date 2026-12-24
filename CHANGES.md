@@ -1,5 +1,16 @@
 # Changes
 
+## 20261224-dev, third build
+- **A controller keeps its gamepad.** The menu, Controls, gives each connected controller a gamepad (or none); it is remembered by the controller's serial number, or its kind. One that is unplugged or goes to sleep has the same gamepad when
+  it comes back. The keyboard can play no gamepad at all.
+- **The BIOS is a setting**: `bios=` in `~/.local/v32emu/settings`, written at the first start with the one that was found. Options, BIOS shows the file, lists those that were found and opens others; the console starts again with it and the
+  same cartridge. If the new one does not load, the old one stays.
+- **The settings file explains itself** and may be written by hand: comments stay. `PREFIX/Vircon32/v32tools/v32emu/settings`, if there is one, holds settings for everyone on the computer.
+- `~/.local/v32emu/gamecontrollerdb.txt`: controllers that SDL does not know.
+- The documents name the folder of the cards in full, `~/.local/v32emu/cards/`: it is the only one, whatever folder v32emu is started in.
+- IDE, with v32cc and v32cs of this day: `MemoryCard.Error()` in C#, saves that are read back, and words of -1 in files (`fwrite`, `fread`).
+- `tests/menu/menu.py` tries controllers too, with `make pads`.
+
 ## 20261224-dev, second build
 - **IDE: a tile map editor** for Tiled's `.tmx` files: brushes of one or many tiles, fill, rectangles, layers, undo. It writes the line that brings a layer into the program, in the project's language; the compilers and the
   assembler read `.tmx` themselves now (`#tilemap` and its likes; v32cc, v32as, v32lua, v32cs, v32c++ and V32BASIC 20261224). A new C template has a map to walk on.

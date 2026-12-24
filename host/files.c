@@ -38,25 +38,41 @@ const char *files_home(const char *folder)
 
 // ---- the BIOS ----
 
-char *files_bios(void)
+// The places where a BIOS may be, one after the other. false: no more; *path NULL: nothing is there
+bool files_bios_at(int i, const char **path)
 {
-    const char *base = SDL_GetBasePath(), *chosen = setting("bios", "");
-    char *p = NULL;
-    if (*chosen && SDL_GetPathInfo(chosen, NULL)) return SDL_strdup(chosen);
     static const struct { char from; const char *name; } place[] = {
         { 'p', "StandardBios.v32" },                                  // beside the program
         { 'h', "StandardBios.v32" }, { 'h', "bios/StandardBios.v32" },
         { 'v', "/Emulator/Bios/StandardBios.v32" },                   // the stock emulator's
         { 'p', "../Vircon32/Emulator/Bios/StandardBios.v32" },
-        { 'd', "/StubBios.v32" },                                       // what came with v32emu
+        { 'd', "/StubBios.v32" },                                     // what came with v32emu
         { 'p', "../Vircon32/v32tools/v32emu/StubBios.v32" }, { 'u', "/.local/lib/v32emu/StubBios.v32" } };
-    for (unsigned i = 0; i < SDL_arraysize(place); i++) {
-        const char *user = SDL_getenv("HOME"), *from = place[i].from == 'p' ? base : place[i].from == 'h' ? home() : place[i].from == 'u' ? user : place[i].from == 'd' ? V32EMU_DATA : VIRCON32_ROOT;
-        if (!from) continue;
-        SDL_asprintf(&p, "%s%s", from, place[i].name);
-        if (SDL_GetPathInfo(p, NULL)) return p;
-        SDL_free(p);
-    }
+    static char p[1300], seen[SDL_arraysize(place)][1300];
+    *path = NULL;
+    if (i < 0 || i >= (int)SDL_arraysize(place)) return false;
+    char k = place[i].from;
+    const char *from = k == 'p' ? SDL_GetBasePath() : k == 'h' ? home() : k == 'u' ? SDL_getenv("HOME") : k == 'd' ? V32EMU_DATA : VIRCON32_ROOT, *name = place[i].name;
+    if (!from) return true;
+    if (!SDL_strncmp(name, "../", 3)) {                // from bin/: the folder above, written without the ..
+        SDL_strlcpy(p, from, sizeof p);
+        size_t n = SDL_strlen(p);
+        if (n > 1) n--;
+        while (n > 1 && p[n - 1] != '/' && p[n - 1] != '\\') n--;
+        SDL_strlcpy(p + n, name + 3, sizeof p - n);
+    } else SDL_snprintf(p, sizeof p, "%s%s", from, name);
+    SDL_strlcpy(seen[i], p, sizeof seen[0]);
+    if (!SDL_GetPathInfo(p, NULL)) return true;
+    for (int j = 0; j < i; j++) if (!SDL_strcmp(seen[j], p)) return true;         // the same place, come to in another way
+    *path = seen[i];
+    return true;
+}
+
+char *files_bios(void)
+{
+    const char *path = setting("bios", "");
+    if (*path && SDL_GetPathInfo(path, NULL)) return SDL_strdup(path);
+    for (int i = 0; files_bios_at(i, &path); i++) if (path) return SDL_strdup(path);
     return NULL;
 }
 
@@ -152,16 +168,17 @@ char *files_new_card(const char *cart)
 
 // ---- settings ----
 
-static struct { char *name, *value; } *line;
+static struct { char *name, *value; bool shared; } *line;      // value NULL: a comment or an empty line, kept as it is
 static int lines;
 
 static void put(const char *name, const char *value)
 {
     int i = 0;
-    while (i < lines && SDL_strcmp(line[i].name, name)) i++;
+    while (i < lines && (!line[i].value || line[i].shared || SDL_strcmp(line[i].name, name))) i++;
     if (i == lines) {
         if (!value) return;
         line = SDL_realloc(line, (size_t)(lines + 1) * sizeof *line);
+        line[lines].shared = false;
         line[lines].name = SDL_strdup(name);
         line[lines++].value = SDL_strdup(value);
         return;
@@ -172,27 +189,39 @@ static void put(const char *name, const char *value)
     SDL_memmove(line + i, line + i + 1, (size_t)(--lines - i) * sizeof *line);
 }
 
+static void read_file(const char *path, bool shared)
+{
+    char *text = SDL_LoadFile(path, NULL);
+    for (char *p = text, *next; p && *p; p = next) {
+        for (next = p; *next && *next != '\n'; ) next++;
+        if (*next) *next++ = 0;
+        size_t n = SDL_strlen(p);
+        if (n && p[n - 1] == '\r') p[n - 1] = 0;
+        char *is = *p == '#' ? NULL : SDL_strchr(p, '=');
+        if (is) { *is = 0; if (!shared) { put(p, is + 1); continue; } }
+        else if (shared) continue;
+        line = SDL_realloc(line, (size_t)(lines + 1) * sizeof *line);
+        line[lines].shared = shared;
+        line[lines].name = SDL_strdup(p);
+        line[lines++].value = is ? SDL_strdup(is + 1) : NULL;
+    }
+    SDL_free(text);
+}
 static void read_settings(void)
 {
     static bool done;
     if (done) return;
     done = true;
-    char path[1100], *text;
+    char path[1100];
     SDL_snprintf(path, sizeof path, "%ssettings", home());
-    if (!(text = SDL_LoadFile(path, NULL))) return;
-    for (char *p = text, *next; *p; p = next) {
-        for (next = p; *next && *next != '\r' && *next != '\n'; ) next++;
-        while (*next == '\r' || *next == '\n') *next++ = 0;
-        char *is = SDL_strchr(p, '=');
-        if (is && *p != '#') { *is = 0; put(p, is + 1); }
-    }
-    SDL_free(text);
+    read_file(path, false);
+    read_file(V32EMU_DATA "/settings", true);          // of this computer, for everyone who has not chosen himself
 }
 
 const char *setting(const char *name, const char *otherwise)
 {
     read_settings();
-    for (int i = 0; i < lines; i++) if (!SDL_strcmp(line[i].name, name)) return line[i].value;
+    for (int shared = 0; shared < 2; shared++) for (int i = 0; i < lines; i++) if (line[i].value && line[i].shared == shared && !SDL_strcmp(line[i].name, name)) return line[i].value;
     return otherwise;
 }
 int setting_int(const char *name, int otherwise)
@@ -209,8 +238,27 @@ static void write_settings(void)                       // beside the old file fi
     SDL_IOStream *f = SDL_IOFromFile(fresh, "wb");
     if (!f) return;
     bool ok = true;
-    for (int i = 0; i < lines; i++) ok = SDL_IOprintf(f, "%s=%s\n", line[i].name, line[i].value) && ok;
+    for (int i = 0; i < lines; i++) if (!line[i].shared) ok = SDL_IOprintf(f, line[i].value ? "%s=%s\n" : "%s\n", line[i].name, line[i].value) && ok;
     if (SDL_CloseIO(f) && ok) SDL_RenamePath(fresh, path); else SDL_RemovePath(fresh);
+}
+// The first time: a file that says what can be in it
+void settings_begin(void)
+{
+    static const char *const about[] = {
+        "# v32emu's settings. The menu (Esc) changes them; by hand, change them while v32emu is not running.",
+        "# Lines beginning with # are left alone. A line that is not here is as at first.",
+        "#   bios=FILE            the BIOS (-B and $V32BIOS go first)",
+        "#   keyboard=N           the gamepad that the keyboard plays: 1 to 4, or 0",
+        "#   controller.ID=N ...  the gamepad of that controller: 1 to 4, or 0. Written when you choose in the menu, Controls",
+        "#   key.A=X  button.A=b  keys and controller buttons for Left Right Up Down Start A B X Y L R",
+        "#   language=en|es|fr  size=N  fullscreen=1  smooth=1  volume=0..100  muted=1  panel=1", "" };
+    read_settings();
+    for (int i = 0; i < lines; i++) if (!line[i].value) return;
+    line = SDL_realloc(line, (size_t)(lines + (int)SDL_arraysize(about)) * sizeof *line);
+    SDL_memmove(line + SDL_arraysize(about), line, (size_t)lines * sizeof *line);
+    for (unsigned i = 0; i < SDL_arraysize(about); i++) { line[i].name = SDL_strdup(about[i]); line[i].value = NULL; line[i].shared = false; }
+    lines += (int)SDL_arraysize(about);
+    write_settings();
 }
 void set_setting(const char *name, const char *value)
 {

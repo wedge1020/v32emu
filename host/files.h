@@ -11,7 +11,8 @@
 // Where things are. The user's: ~/.local/v32emu/ (on Windows %APPDATA%\v32tools\v32emu\), or $V32EMU_HOME; made when needed.
 // The program's: what `make install` and `make sysinstall` put beside it.
 const char *files_home(const char *folder);         // "cards/": the whole path, with / at its end
-char *files_bios(void);                             // where a BIOS was found, to be freed; NULL: nowhere
+char *files_bios(void);                             // the one of the settings, else the first that is found; to be freed; NULL: nowhere
+bool  files_bios_at(int i, const char **path);      // the places looked at, 0, 1...; NULL: nothing there. false: no more
 const char *files_name(const char *path);           // without its folders
 
 // GAME.memc in cards/, made if it is not there; NULL with a message if there can be none. To be freed.
@@ -20,7 +21,8 @@ char *files_card(const char *cart, const char *title, const char **message);
 char *files_new_card(const char *cart);             // one more, NAME-2.memc
 bool  files_usable_card(const char *path, const char **message);     // makes it if it is not there
 
-// ~/.local/v32emu/settings: lines NAME=VALUE, written with each change
+// ~/.local/v32emu/settings: lines NAME=VALUE, written with each change. What it does not say, V32EMU_DATA/settings may, for everyone on this computer
+void settings_begin(void);
 const char *setting(const char *name, const char *otherwise);
 int  setting_int(const char *name, int otherwise);
 void set_setting(const char *name, const char *value);               // NULL takes it out

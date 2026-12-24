@@ -229,8 +229,8 @@ These are what the figures in this chapter were measured with, on Linux x86-64. 
 | Playwright, Chromium | 1.63, 159 |
 
 The [README](../README.md) records what else was tried (ARM64, Firefox, a window under Xvfb; users report the IDE working on Windows,
-and on macOS in Safari and Chrome) and what was not (macOS, Windows and OpenBSD builds of the desktop program, phones, real
-controllers).
+and on macOS in Safari and Chrome; the desktop program on macOS with a Bluetooth controller) and what was not (Windows and OpenBSD
+builds of the desktop program, phones).
 
 ## The tests
 

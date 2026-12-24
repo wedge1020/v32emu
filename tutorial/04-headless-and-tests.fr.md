@@ -461,9 +461,11 @@ ok    Make.sh, with variables
 `menu.py` pilote la vraie fenêtre sur un serveur X à lui, qu’il démarre : il lui faut Xvfb, `import` d’ImageMagick et les paquets
 Python python-xlib et Pillow. `TC` est un répertoire avec `compile`, `assemble`, `packrom` et `include/`, avec lequel il construit
 sa cartouche de test (`tests/menu/save.c`, un programme qui compte ses exécutions sur la carte mémoire). Il appuie sur des touches,
-clique, et lit l’écran et les fichiers :
+clique, et lit l’écran et les fichiers. `make pads` construit `build/native/v32emu-pads`, le même programme avec `tests/menu/pads.c`, qui
+connecte des contrôleurs qui n’existent pas (les joysticks virtuels de SDL) ; sans lui, ces tests sont omis :
 
 ```sh
+make pads
 python3 tests/menu/menu.py build/native/v32emu StandardBios.v32 $HOME/tc
 ```
 
@@ -472,11 +474,11 @@ ok    Esc, Quit
 ok    a card of its own is made in ~/.local/v32emu/cards
 ok    what the program saved is there the next time
 ...
-ok    the BIOS in Vircon32/Emulator/Bios
+ok    can be told apart in the menu
 all is well
 ```
 
-Cela a pris environ deux minutes et demie. De ce second groupe, `ide_paths.js` et `menu.py` ont été lancés pour ce chapitre.
+Cela a pris environ quatre minutes. De ce second groupe, `ide_paths.js` et `menu.py` ont été lancés pour ce chapitre.
 
 ## À vous d’essayer
 

@@ -63,7 +63,7 @@ v32emu [-B BIOS.v32] [-M CARD.memc] [options] [GAME.v32]
   --v32trace-meta=FILE  --v32trace-labels=FILE  --v32trace-norestart  --v32trace-continue
 ```
 
-The BIOS is `-B`, else `$V32BIOS`, else the one chosen in the menu, else `StandardBios.v32` beside the program, in `~/.local/v32emu/`, or where the stock emulator has it
+The BIOS is `-B`, else `$V32BIOS`, else the one in the settings (`bios=` in `~/.local/v32emu/settings`: the one chosen in the menu, or the first that was found), else `StandardBios.v32` beside the program, in `~/.local/v32emu/`, or where the stock emulator has it
 (`/usr/local/Vircon32/Emulator/Bios/`), else the StubBios that was installed with v32emu. ROMs can also be dropped on the window.
 Each cartridge gets its own memory card, made by itself (see "Your files"; in a browser it is kept in its IndexedDB, with buttons to save it to a
 file and load it back). The browser page starts with StubBios, and remembers another BIOS once you open one.
@@ -74,7 +74,7 @@ file and load it back). The browser page starts with StubBios, and remembers ano
 | A, B | X, Z | X, Y | S, A |
 | L, R | Q, W | | |
 
-Controllers take gamepads 1 to 4 in the order found. F2 restarts, F6 to F8 are described below, F11 is full screen, **Esc opens the menu** (not in a browser, whose page has its buttons).
+Controllers take gamepads 1 to 4 in the order found; the menu gives each its own gamepad, and v32emu remembers it. F2 restarts, F6 to F8 are described below, F11 is full screen, **Esc opens the menu** (not in a browser, whose page has its buttons).
 
 ## The menu
 
@@ -86,9 +86,9 @@ Ctrl+Alt+Esc). It works with the arrow keys and Enter, the mouse, or a controlle
 | Restart, Cartridge | load one, those played last, take it out |
 | Memory card | each game its own, another file, a new empty one, or none. It changes at once and the game goes on, as on the console: the program sees it in `MEM_Connected` |
 | Save, Load the state | nine slots for each cartridge (left and right choose). The files are v32sim's: `restore FILE` reads them there too. A state has the memory card in it, so loading one also puts the card back |
-| Controls | which gamepad the keyboard plays, which controller is which gamepad, keys and controller buttons, the v32io keyboard and mouse |
+| Controls | which gamepad the keyboard plays, which controller is on which gamepad (kept for each controller), keys and controller buttons, the v32io keyboard and mouse |
 | Picture and sound | full screen, size, smooth, volume |
-| Options | language, BIOS, debug panel and debugger, fixed random numbers, this computer's float arithmetic, V32TRACE |
+| Options | language, BIOS (another one restarts the console, with the same cartridge), debug panel and debugger, fixed random numbers, this computer's float arithmetic, V32TRACE |
 | Save a picture of the screen | 640 x 360, as the console draws it |
 
 Settings are kept, but for those that make a run different (random numbers, float arithmetic, trace, v32io devices, another card): these last until v32emu ends. What the command line says goes first and is not kept.
@@ -100,10 +100,13 @@ They are in `~/.local/v32emu/` (on Windows `%APPDATA%\v32tools\v32emu\`), or in 
 
 | | |
 |---|---|
-| `cards/GAME.memc` | the memory card of `GAME.v32`, made empty the first time, and written while the game plays, at the end of each frame in which it saved |
-| `states/GAME-N.state` | slot N |
-| `screenshots/`, `traces/` | pictures, and V32TRACE recordings |
-| `settings` | lines `name=value`; without the file everything is as at first |
+| `~/.local/v32emu/cards/GAME.memc` | the memory card of `GAME.v32`, made empty the first time, and written while the game plays, at the end of each frame in which it saved |
+| `~/.local/v32emu/states/GAME-N.state` | slot N |
+| `~/.local/v32emu/screenshots/`, `.../traces/` | pictures, and V32TRACE recordings |
+| `~/.local/v32emu/settings` | the BIOS, the controllers and all else that the menu keeps: lines `name=value` that can be written by hand too; comments (`#`) stay |
+
+Nothing is written to the folder v32emu is started in. `/usr/local/Vircon32/v32tools/v32emu/settings` (`PREFIX`), if you make one, holds the same lines for everyone on the computer; a user's own go first. A controller that SDL does not know can be
+described in `~/.local/v32emu/gamecontrollerdb.txt`, in the format of the SDL_GameControllerDB project.
 
 If two cartridges with different titles have the same file name, the second gets a card `GAME (TITLE).memc`, so that they do not read each other's. (The title is the one in the ROM definition. A program whose title you change
 therefore starts with an empty card; the old one can be chosen in the menu.) Cards of v32emu before 20261224, in `~/.local/share/v32tools/v32emu/`, are copied when their cartridge is next played. A `.memc` that is not a card is left
@@ -219,7 +222,7 @@ by `tests/baseline.sh V32SIM_BINARY DIR` from two games.
 ### Tested (2026-12-24)
 All of the above match exactly on Linux x86-64 (gcc) and in WebAssembly under Node. The version before (same console code, other
 layout) also did on ARM64 (gcc, under qemu). The window's keyboard, mouse and debugger were tried under Xvfb. Pages were run in Chromium at 60 fps. The user has played `v32emu.html` with sound.
-The IDE was run in Chromium and in Firefox 162; users report it working on Windows, and on macOS in Safari and Chrome. Not run yet: macOS, Windows and OpenBSD builds of the desktop program, phones, real controllers.
+The IDE was run in Chromium and in Firefox 162; users report it working on Windows, and on macOS in Safari and Chrome. The user has built and played the desktop program on macOS, with a Bluetooth controller. Not run yet: Windows and OpenBSD builds of the desktop program, phones.
 
 ## Known limits
 - Messages of the compilers and of the debugger (v32sim's) are in English in every language; so are `CHANGES.md` and the help of `v32page.py`.

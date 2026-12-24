@@ -8,7 +8,7 @@ lo que hace el Makefile, objetivo por objetivo y paso por paso, instalación inc
 [docs/BUILD.md](../docs/BUILD.es.md).
 
 Las órdenes y las salidas que se muestran se ejecutaron en Linux x86-64 con gcc 13 y GNU make 4.3, con SDL 3.4.22 compilada como biblioteca
-estática. macOS, Windows y los BSD no se probaron para este capítulo.
+estática. Para este capítulo no se probaron macOS, Windows ni los BSD; el usuario del proyecto ha compilado en macOS el programa de ventana.
 
 ## Contenido
 
@@ -352,8 +352,8 @@ y `tools/checklinks.py` (los enlaces relativos y las anclas llevan a alguna part
 
 **Nada de esta sección se ha probado.**
 
-- **macOS**: instala las herramientas de línea de órdenes de Xcode, y después SDL3 y pkg-config (por ejemplo con Homebrew). `make` debería funcionar tal como
-  está escrito. El README del proyecto indica que la compilación para macOS aún no se ha ejecutado.
+- **macOS**: instala las herramientas de línea de órdenes de Xcode, y después SDL3 y pkg-config (por ejemplo con Homebrew). `make` funciona tal como
+  está escrito: el usuario del proyecto ha compilado allí el programa de ventana y ha jugado con él.
 - **OpenBSD, FreeBSD**: el Makefile usa construcciones de GNU make, así que usa `gmake`, y pasa `CC=clang` si `cc` no es lo que
   quieres. v32sim tiene su propio soporte para BSD.
 - **Windows**: el README indica que falta una compilación para Windows. La vía probable es un intérprete de órdenes de MSYS2 con sus paquetes de gcc, make y SDL3,

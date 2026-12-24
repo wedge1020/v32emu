@@ -10,7 +10,9 @@ cómo.
 En Linux, bajo un servidor X virtual (Xvfb), con teclas y clics de ratón simulados, `tests/menu/menu.py`
 ([capítulo 4](04-headless-and-tests.es.md)) ejecutó el menú, los estados guardados, las tarjetas de memoria, las carpetas y los ajustes;
 el panel, el depurador, la tecla del grabador, el dispositivo de teclado y los textos en español se probaron del mismo modo. El resto está
-tomado de `host/*.c`. No se probaron mandos reales, un ratón real, arrastrar y soltar, el sonido, macOS ni Windows.
+tomado de `host/*.c`. Los mandos físicos eran simulados. El usuario
+del proyecto ha compilado el programa en macOS y ha jugado con un mando Bluetooth. No se probaron un ratón real, arrastrar y soltar, el
+sonido ni Windows.
 
 ## Contenido
 
@@ -67,7 +69,7 @@ Vircon32 no hace nada sin una BIOS. El programa toma la primera de estas:
 
 1. `-B FILE`
 2. la variable de entorno `V32BIOS`
-3. la elegida en el menú
+3. la de los [ajustes](#el-archivo-de-ajustes), `bios=`: la elegida en el menú, o la primera `StandardBios.v32` que se encontró
 4. `StandardBios.v32` en el directorio del propio programa (no en el directorio actual)
 5. `StandardBios.v32` en `~/.local/v32emu/`, o en `~/.local/v32emu/bios/`
 6. donde la tiene el emulador oficial: `/usr/local/Vircon32/Emulator/Bios/StandardBios.v32` (con otro `PREFIX` al
@@ -80,6 +82,11 @@ cartucho empieza de inmediato. Un programa compilado y no instalado solo tiene l
 ```sh
 export V32BIOS=$HOME/projects/v32sim/bios/StubBios.v32
 ```
+
+En el primer inicio, el archivo encontrado se escribe en los ajustes, así que la BIOS sigue siendo la misma hasta que elijas otra. Si ese
+archivo ya no está, la búsqueda empieza de nuevo. **Opciones**, **BIOS** en el menú muestra el archivo en uso, enumera los que hay en los
+lugares de arriba y abre cualquier otro. Una BIOS nueva significa empezar de nuevo: la consola se vuelve a encender, con el cartucho que estaba
+puesto. Si el archivo no es una BIOS, o no se puede cargar, se queda la anterior.
 
 Sin ninguna BIOS la ventana dice
 `Sin BIOS: usa -B, o suelta StandardBios.v32 sobre la ventana` (en inglés, `No BIOS: use -B, or drop StandardBios.v32 on the window`). En ese caso se descarta un cartucho indicado en la línea de órdenes:
@@ -189,7 +196,7 @@ eligió **Seguir jugando** no pulsa Start.
 |---|---|
 | **Cartucho** | **Cargar un cartucho** (una lista de archivos), **Sacarlo**, hasta nueve de **Los últimos**, **Olvidar esta lista** |
 | **Tarjeta de memoria** | **Ahora:** el archivo en uso; **Cada juego con su tarjeta, creada sola**; **Otra tarjeta**; **Una tarjeta nueva y vacía**; **Sin tarjeta** |
-| **Controles** | qué mando toca el teclado; qué mando físico está en cada mando (Izquierda y Derecha los intercambian); **Teclas** y **Botones del control** (elige una línea y pulsa lo nuevo); **Teclas y botones como al principio**; el teclado y el ratón v32io, y cuánto se mueve el ratón para un paso |
+| **Controles** | qué mando toca el teclado; qué mando físico está en cada mando ([se guarda](#mandos)); **Teclas** y **Botones del control** (elige una línea y pulsa lo nuevo); **Teclas y botones como al principio**; el teclado y el ratón v32io, y cuánto se mueve el ratón para un paso |
 | **Imagen y sonido** | pantalla completa, tamaño de la ventana, imagen suavizada, sonido, volumen |
 | **Opciones** | idioma, BIOS, panel de depuración, **Parar en el depurador**, números aleatorios fijos, la coma flotante propia de este equipo, grabar un V32TRACE; la carpeta de tus archivos y la versión |
 
@@ -215,11 +222,14 @@ o en la carpeta que indique la variable de entorno `V32EMU_HOME`. Se crea cuando
 
 | dentro | qué |
 |---|---|
-| `cards/` | tarjetas de memoria |
-| `states/` | estados guardados |
-| `screenshots/` | imágenes guardadas desde el menú (`.png`; `.bmp` con una SDL anterior a la 3.4) |
-| `traces/` | grabaciones V32TRACE |
-| `settings` | lo que se ajustó en el menú |
+| `~/.local/v32emu/cards/` | tarjetas de memoria |
+| `~/.local/v32emu/states/` | estados guardados |
+| `~/.local/v32emu/screenshots/` | imágenes guardadas desde el menú (`.png`; `.bmp` con una SDL anterior a la 3.4) |
+| `~/.local/v32emu/traces/` | grabaciones V32TRACE |
+| `~/.local/v32emu/settings` | la BIOS, y lo que se ajustó en el menú |
+| `~/.local/v32emu/gamecontrollerdb.txt` | solo si lo pones tú: [mandos físicos](#mandos) que SDL no conoce |
+
+Nada va al directorio desde el que se inicia el programa.
 
 `V32EMU_HOME` da a cada una de varias configuraciones su propia copia de todo esto, por ejemplo una para cada estudiante en una cuenta compartida:
 
@@ -231,24 +241,30 @@ V32EMU_HOME=$HOME/marking/ann v32emu ann/game.v32
 
 ### El archivo de ajustes
 
-`settings` es texto plano, un `name=value` por línea; sin él, todo está como al principio. Después de cargar un cartucho una vez y
-no cambiar nada:
+`~/.local/v32emu/settings` es texto plano, un `name=value` por línea, y se crea en el primer inicio. Se puede cambiar a mano mientras v32emu no
+está en marcha; los comentarios y las líneas vacías se conservan. Después de cargar un cartucho una vez y no cambiar nada, debajo de un
+comentario (en inglés) con los nombres:
 
 ```text
+bios=/usr/local/Vircon32/Emulator/Bios/StandardBios.v32
 card.game=One
 recent.0=/tmp/.../one/game.v32
 ```
 
 El menú conserva el idioma, la BIOS, la pantalla completa, el tamaño de la ventana, la imagen suavizada, el sonido y el volumen, el panel de
-depuración, qué mando toca el teclado, las teclas y los botones, la última carpeta examinada y los cartuchos jugados por último. No conserva lo que
+depuración, qué mando toca el teclado, el mando de cada mando físico, las teclas y los botones, la última carpeta examinada y los cartuchos jugados por último. No conserva lo que
 hace que una ejecución difiera de otra: números aleatorios fijos, coma flotante, grabación, los dispositivos v32io, una tarjeta que no sea la del propio juego.
 Lo que diga la línea de órdenes tiene preferencia y no se conserva.
+
+Un archivo `/usr/local/Vircon32/v32tools/v32emu/settings` (con otro `PREFIX` al compilar, bajo ese) tiene las mismas líneas para todos los
+usuarios del equipo, por ejemplo `bios=` en un aula. v32emu solo lo lee, y las líneas propias de cada usuario van primero. `make install`
+no lo crea.
 
 ## Tarjetas de memoria
 
 ### Qué tarjeta recibe un juego
 
-Sin `-M` ni una elección en el menú, cada cartucho tiene su propia tarjeta en `cards/`, creada vacía la primera vez y
+Sin `-M` ni una elección en el menú, cada cartucho tiene su propia tarjeta en `~/.local/v32emu/cards/`, creada vacía la primera vez y
 escrita al final de cada fotograma en el que el juego guardó. `game.v32` recibe `game.memc`.
 
 El primer juego que usa un nombre se lo queda: el título de su definición de ROM se anota en los ajustes (`card.game=One` arriba). Si
@@ -258,7 +274,7 @@ comparten la tarjeta; usa entonces `V32EMU_HOME` o `-M`. Un programa cuyo títul
 elegir en el menú.
 
 Las tarjetas de v32emu anteriores a la 20261224 estaban en `~/.local/share/v32tools/v32emu/` (o bajo `$XDG_DATA_HOME`). Una tarjeta así se
-**copia** a `cards/` la próxima vez que se juega su cartucho, salvo que `cards/` ya tenga una o que `V32EMU_HOME` esté definida.
+**copia** a `~/.local/v32emu/cards/` la próxima vez que se juega su cartucho, salvo que ya haya una o que `V32EMU_HOME` esté definida.
 
 `-M card.memc` usa un solo archivo para lo que se cargue, y lo crea si no está. Una tarjeta en blanco son los ocho bytes
 `V32-MEMC` seguidos de 1 MiB de ceros, así que un script también puede crear una:
@@ -284,10 +300,30 @@ con su tarjeta, creada sola**.
 
 ## Mandos
 
-El mando 1 está siempre conectado y responde siempre al teclado (salvo que un v32kbd haya tomado el teclado). Los mandos físicos que
+El teclado toca al principio el mando 1, que por eso está siempre conectado (salvo que un v32kbd haya tomado el teclado). Los mandos físicos que
 SDL reconoce toman los mandos 1 a 4 en el orden en que se encuentran, así que el primero comparte el mando 1 con las teclas. Al desenchufar
-uno se desconecta su mando, salvo el que toca el teclado. Un aviso indica el puerto y el nombre del mando físico. **Controles**, en el
-menú, mueve los mandos físicos de un mando a otro y da otro al teclado. Back y Guide abren el menú.
+uno se desconecta su mando, salvo el que toca el teclado; si vuelve, tiene otra vez el mismo mando. Un aviso indica el mando y el nombre
+del mando físico. Back y Guide abren el menú.
+
+**Controles**, en el menú, decide quién toca qué:
+
+- **El teclado es el**: el mando 1 a 4, o ninguno (**no**).
+- **Control del mando** 1 a 4: Izquierda y Derecha recorren los mandos físicos conectados, y **ninguno**. Uno que estaba en otro mando cambia de sitio con
+  el que estaba aquí. Dos con el mismo nombre se distinguen por un número.
+
+Esto se guarda, y la próxima vez está igual: los ajustes tienen entonces una línea por cada mando físico que estaba conectado,
+
+```text
+controller.030081b8de2800000112000001000000=2 Xbox Wireless Controller
+```
+
+El número tras `=` es el mando, 0 si es ninguno; el nombre es solo para quien lee. El nombre largo de delante es el número de serie del mando físico,
+si lo comunica (los Bluetooth suelen hacerlo), y si no su tipo; un segundo del mismo tipo recibe `-2`, en el orden en que se encuentran. Un mando
+físico que tiene su propio mando lo toma aunque esté en él otro que no tiene ninguno asignado: ese pasa al siguiente mando libre. Se pueden
+conectar hasta ocho; los que no tienen mando esperan.
+
+Un mando físico que SDL no conoce no hace nada. Pon una línea para él, como las que reúne el proyecto SDL_GameControllerDB, en
+`~/.local/v32emu/gamecontrollerdb.txt`.
 
 Al principio, los botones se asignan **por posición**, como en un mando de SNES, no por las letras impresas en tu mando:
 

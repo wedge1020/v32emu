@@ -63,7 +63,7 @@ v32emu [-B BIOS.v32] [-M CARD.memc] [options] [GAME.v32]
   --v32trace-meta=FILE  --v32trace-labels=FILE  --v32trace-norestart  --v32trace-continue
 ```
 
-Le BIOS est celui de `-B`, sinon de `$V32BIOS`, sinon celui qui a été choisi dans le menu, sinon `StandardBios.v32` à côté du programme, dans `~/.local/v32emu/`, ou là où l’émulateur d’origine le range
+Le BIOS est celui de `-B`, sinon de `$V32BIOS`, sinon celui des réglages (`bios=` dans `~/.local/v32emu/settings` : celui choisi dans le menu, ou le premier trouvé), sinon `StandardBios.v32` à côté du programme, dans `~/.local/v32emu/`, ou là où l’émulateur d’origine le range
 (`/usr/local/Vircon32/Emulator/Bios/`), sinon le StubBios installé avec v32emu. On peut aussi déposer des ROM sur la fenêtre.
 Chaque cartouche reçoit sa propre carte mémoire, créée toute seule (voyez « Vos fichiers » ; dans un navigateur, elle est conservée dans son IndexedDB, avec des boutons pour l’enregistrer dans un
 fichier et la recharger). La page du navigateur démarre avec StubBios, et se souvient d’un autre BIOS une fois que vous en avez ouvert un.
@@ -74,7 +74,7 @@ fichier et la recharger). La page du navigateur démarre avec StubBios, et se so
 | A, B | X, Z | X, Y | S, A |
 | L, R | Q, W | | |
 
-Les contrôleurs prennent les manettes 1 à 4 dans l’ordre où ils sont trouvés. F2 redémarre, F6 à F8 sont décrites plus bas, F11 passe en plein écran, **Échap ouvre le menu** (pas dans un navigateur, dont la page a ses boutons).
+Les contrôleurs prennent les manettes 1 à 4 dans l’ordre où ils sont trouvés ; le menu donne à chacun la sienne, et v32emu s’en souvient. F2 redémarre, F6 à F8 sont décrites plus bas, F11 passe en plein écran, **Échap ouvre le menu** (pas dans un navigateur, dont la page a ses boutons).
 
 ## Le menu
 
@@ -88,7 +88,7 @@ c’est Ctrl+Alt+Échap). Il se manie avec les flèches et Entrée, à la souris
 | Enregistrer l’état, Charger l’état | neuf emplacements par cartouche (gauche et droite pour choisir). Les fichiers sont ceux de v32sim : `restore FILE` les lit là aussi. Un état contient la carte mémoire : en charger un remet donc aussi la carte en place |
 | Commandes | quelle manette joue le clavier, quel contrôleur est quelle manette, les touches et les boutons du contrôleur, le clavier et la souris v32io |
 | Image et son | plein écran, taille, lissage, volume |
-| Options | langue, BIOS, panneau de débogage et débogueur, nombres aléatoires fixes, calcul flottant de cet ordinateur, V32TRACE |
+| Options | langue, BIOS (un autre redémarre la console, avec la même cartouche), panneau de débogage et débogueur, nombres aléatoires fixes, calcul flottant de cet ordinateur, V32TRACE |
 | Enregistrer une image de l’écran | 640 x 360, telle que la console la dessine |
 
 Les réglages sont conservés, sauf ceux qui rendent une exécution différente (nombres aléatoires, calcul flottant, trace, périphériques v32io, autre carte) : ceux-là durent jusqu’à la fin de v32emu. Ce que dit la ligne de commande passe avant et n’est pas conservé.
@@ -100,10 +100,13 @@ Ils sont dans `~/.local/v32emu/` (sous Windows `%APPDATA%\v32tools\v32emu\`), ou
 
 | | |
 |---|---|
-| `cards/GAME.memc` | la carte mémoire de `GAME.v32`, créée vide la première fois, et écrite pendant qu’on joue, à la fin de chaque trame au cours de laquelle le jeu y a sauvegardé |
-| `states/GAME-N.state` | l’emplacement N |
-| `screenshots/`, `traces/` | les images, et les enregistrements V32TRACE |
-| `settings` | des lignes `name=value` ; sans ce fichier, tout est comme au début |
+| `~/.local/v32emu/cards/GAME.memc` | la carte mémoire de `GAME.v32`, créée vide la première fois, et écrite pendant qu’on joue, à la fin de chaque trame au cours de laquelle le jeu y a sauvegardé |
+| `~/.local/v32emu/states/GAME-N.state` | l’emplacement N |
+| `~/.local/v32emu/screenshots/`, `.../traces/` | les images, et les enregistrements V32TRACE |
+| `~/.local/v32emu/settings` | le BIOS, les contrôleurs et tout ce que le menu conserve : des lignes `name=value`, que l’on peut aussi écrire à la main ; les commentaires (`#`) restent |
+
+Rien n’est écrit dans le dossier d’où v32emu est lancé. `/usr/local/Vircon32/v32tools/v32emu/settings` (`PREFIX`), si vous le créez, contient les mêmes lignes pour tous les utilisateurs de l’ordinateur ; celles de chacun passent d’abord. Un contrôleur que SDL ne connaît pas
+peut être décrit dans `~/.local/v32emu/gamecontrollerdb.txt`, au format du projet SDL_GameControllerDB.
 
 Si deux cartouches de titres différents ont le même nom de fichier, la seconde reçoit une carte `GAME (TITLE).memc`, pour qu’elles ne lisent pas celle de l’autre. (Le titre est celui de la définition de ROM. Un programme dont vous changez le titre
 repart donc avec une carte vide ; l’ancienne peut être choisie dans le menu.) Les cartes des versions de v32emu antérieures au 20261224, dans `~/.local/share/v32tools/v32emu/`, sont copiées la prochaine fois qu’on joue leur cartouche. Un `.memc` qui n’est pas une carte est laissé
@@ -219,7 +222,7 @@ par `tests/baseline.sh V32SIM_BINARY DIR` à partir de deux jeux.
 ### Ce qui a été testé (2026-12-24)
 Tout ce qui précède concorde exactement sous Linux x86-64 (gcc) et en WebAssembly sous Node. La version précédente (même code de console, autre
 disposition) concordait aussi sur ARM64 (gcc, sous qemu). Le clavier, la souris et le débogueur de la fenêtre ont été essayés sous Xvfb. Les pages ont été exécutées dans Chromium à 60 images/s. L’utilisateur a joué à `v32emu.html` avec le son.
-L’IDE a été exécuté dans Chromium et dans Firefox 162 ; des utilisateurs signalent qu’il fonctionne sous Windows, et sous macOS dans Safari et Chrome. Pas encore exécutés : les compilations du programme de bureau pour macOS, Windows et OpenBSD, les téléphones, les vrais contrôleurs.
+L’IDE a été exécuté dans Chromium et dans Firefox 162 ; des utilisateurs signalent qu’il fonctionne sous Windows, et sous macOS dans Safari et Chrome. L’utilisateur a compilé le programme de bureau sous macOS et y a joué avec un contrôleur Bluetooth. Pas encore exécutés : les compilations du programme de bureau pour Windows et OpenBSD, les téléphones.
 
 ## Limites connues
 - Les messages des compilateurs et du débogueur (celui de v32sim) sont en anglais dans toutes les langues ; de même que `CHANGES.md` et l’aide de `v32page.py`.
