@@ -86,7 +86,8 @@ Deux autres bibliothèques viennent du même endroit :
 
 `build/native/v32emu` est le programme de bureau. Il utilise [SDL3](https://www.libsdl.org/), une bibliothèque C qui offre une même interface aux
 fenêtres, au son, au clavier et aux contrôleurs de jeu sous Linux, macOS, Windows et les BSD. Son source est `host/main.c`, plus
-`host/panel.c` (le panneau de débogage), `host/console.c` (la zone de texte du débogueur), `host/devices.c` et `host/trace.c`.
+`host/panel.c` (le panneau de débogage), `host/console.c` (la zone de texte du débogueur), `host/devices.c`, `host/trace.c`, `host/menu.c`
+(le menu qu’ouvre Échap) et `host/files.c` (votre dossier, les cartes mémoire, les réglages).
 Le [chapitre 3](03-using-the-desktop-program.fr.md) traite de son utilisation.
 
 ### La page web
@@ -94,8 +95,8 @@ Le [chapitre 3](03-using-the-desktop-program.fr.md) traite de son utilisation.
 Les mêmes fichiers `host/*.c`, compilés par Emscripten (un compilateur C dont la cible est le navigateur), deviennent l’émulateur d’une page
 web. SDL3 a un back-end pour le navigateur, la plus grande partie du programme ignore donc où elle se trouve. Ce qu’un navigateur fait différemment
 (fichiers, boutons, menus) est écrit en JavaScript dans `web/`. L’**IDE** dans `ide/` est une page de plus : un éditeur, les
-compilateurs et l’assembleur des v32tools compilés pour le navigateur, des éditeurs de textures et de sons, et cet émulateur.
-Les chapitres 5 à 15 couvrent tout cela.
+compilateurs et l’assembleur des v32tools compilés pour le navigateur, des éditeurs de textures, de cartes de tuiles et de sons,
+et cet émulateur. Les chapitres 5 à 15, 20 et 21 couvrent tout cela.
 
 ### Le programme sans affichage
 
@@ -113,13 +114,13 @@ flowchart TB
         dbg[src/<br>débogueur, enregistreur, captures d’écran]
     end
     subgraph v32emu [v32emu]
-        hostapp[host/main.c, panel.c, console.c,<br>devices.c, trace.c, lang.c]
+        hostapp[host/main.c, panel.c, console.c,<br>devices.c, trace.c, lang.c,<br>menu.c, files.c]
         headless[host/headless.c]
         web[web/<br>commandes de la page]
         ide[ide/<br>éditeur et compilation]
     end
     sdl[SDL3]
-    tools[v32cc, v32as, v32lua,<br>v32cs, v32c++, V32BASIC]
+    tools[v32cc, v32as, v32lua, v32cs,<br>v32c++, V32BASIC, v32opt]
 
     core --> hostapp
     dev --> hostapp
@@ -149,13 +150,13 @@ quand vous le fermez. Le test `tests/debug.sh` exécute des jeux qui passent de 
 
 | répertoire ou fichier | ce qu’il contient |
 |---|---|
-| `host/` | le code C de ce projet : `main.c` (fenêtre, son, entrées), `headless.c`, `panel.c`, `console.c`, `devices.c`, `trace.c`, `lang.c` (textes espagnols et français du programme), `version.h` |
+| `host/` | le code C de ce projet : `main.c` (fenêtre, son, entrées), `headless.c`, `panel.c`, `console.c`, `devices.c`, `trace.c`, `menu.c`, `files.c`, `lang.c` (textes espagnols et français du programme), `version.h` |
 | `web/` | ce qu’ajoute une page web : `page.js` et `page.css` (commandes, fichiers, terminal, volet du débogueur), `embed.sh` (réunit tout dans un seul `embed.js`), `index.html`, `node.js` (pour la version sans affichage sous Node) |
-| `ide/` | l’IDE : sa page (`ide.js`), la compilation (`build.js`), le worker qui exécute les compilateurs (`worker.js`), le paquet de l’éditeur (`editor.js`), les éditeurs de textures, de musique et de sons, les modèles de projet, et `audio/` (décodeurs de son en C) |
+| `ide/` | l’IDE : sa page (`ide.js`), la compilation (`build.js`), le worker qui exécute les compilateurs (`worker.js`), le paquet de l’éditeur (`editor.js`), les éditeurs de textures, de cartes de tuiles, de musique et de sons, le lecteur de cartes Tiled (`tmx.js`), les modèles de projet, et `audio/` (décodeurs de son en C) |
 | `lang/` | les tables de traduction des deux pages, et les quelques lignes de JavaScript qui les utilisent |
 | `tools/` | des scripts utilisés par la compilation (`ide.py`, `lang.py`, `luawords.py`, ...), par vous (`v32page.py`, `sdl3-web.sh`, `ffmpeg-web.sh`) et par les vérifications (`checklinks.py`, `checki18n.py`) |
 | `tests/` | les scripts de test ([chapitre 4](04-headless-and-tests.fr.md)) |
-| `docs/` | [WEB.fr.md](../docs/WEB.fr.md) (mettre l’émulateur dans des pages web) et [IDE.fr.md](../docs/IDE.fr.md) |
+| `docs/` | [WEB.fr.md](../docs/WEB.fr.md) (mettre l’émulateur dans des pages web), [IDE.fr.md](../docs/IDE.fr.md) et [BUILD.fr.md](../docs/BUILD.fr.md) (chaque composant et chaque bibliothèque) |
 | `tutorial/` | cette série |
 | `v32sim/` | si vous l’ajoutez : les sources de v32sim, en sous-module git. Ne fait pas partie du dépôt lui-même |
 | `build/` | créé par `make` ; `make clean` le supprime. `build/native`, `build/web`, `build/ide` |
@@ -225,8 +226,9 @@ Les chapitres 5 et 6 les expliquent correctement. Les comparaisons ci-dessous so
 |---|---|
 | **l’utiliser** : jouer ou déboguer des cartouches sur votre ordinateur | 1, [2](02-building.fr.md), [3](03-using-the-desktop-program.fr.md) ; [15](15-the-debugger.fr.md) pour le débogueur |
 | **tester et noter** : exécuter des cartouches depuis des scripts | 2, [4](04-headless-and-tests.fr.md) |
-| **l’héberger pour une classe** : pages web et IDE sur un serveur | 2, [5](05-the-browser-as-a-platform.fr.md), [6](06-emscripten.fr.md), [7](07-building-for-the-web.fr.md), [8](08-deploying.fr.md), [10](10-the-ide.fr.md), [19](19-maintenance.fr.md) |
-| **le modifier** | tout ce qui précède et s’applique, puis [9](09-inside-the-page.fr.md), [11](11-inside-the-ide.fr.md), [12](12-editor-and-projects.fr.md), [13](13-textures.fr.md), [14](14-sound.fr.md) |
+| **l’héberger pour une classe** : pages web et IDE sur un serveur | 2, [5](05-the-browser-as-a-platform.fr.md), [6](06-emscripten.fr.md), [7](07-building-for-the-web.fr.md), [8](08-deploying.fr.md), [10](10-the-ide.fr.md), [19](19-maintenance.fr.md), [21](21-configuring-the-ide.fr.md) |
+| **faire des cartes** pour un jeu | [10](10-the-ide.fr.md), [20](20-tile-maps.fr.md) |
+| **le modifier** | tout ce qui précède et s’applique, puis [9](09-inside-the-page.fr.md), [11](11-inside-the-ide.fr.md), [12](12-editor-and-projects.fr.md), [13](13-textures.fr.md), [14](14-sound.fr.md), [20](20-tile-maps.fr.md), [21](21-configuring-the-ide.fr.md) |
 | **ajouter un langage** à l’IDE | 10, 11, puis [16](16-adding-a-language.fr.md) |
 | écrire du code machine à la main | [17](17-machine-code.fr.md) |
 | le traduire | [18](18-translating.fr.md) |

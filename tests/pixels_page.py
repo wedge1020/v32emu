@@ -16,7 +16,7 @@ def png(im):
     b = io.BytesIO(); im.save(b, 'PNG'); return base64.b64encode(b.getvalue()).decode()
 page = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{margin:0}%s%s</style>' % (read('ide.css'), read('pixels.css'))
 page += '<div class="v32ide"><div id="box" style="height:100vh;flex:none"></div></div>'
-page += '<script>%s</script><script>%s</script><script>%s</script>' % (read('../lang/lang.js'), read('build.js'), read('pixels.js'))
+page += '<script>%s</script><script>%s</script><script>%s</script><script>%s</script>' % (read('../lang/lang.js'), read('tmx.js'), read('build.js'), read('pixels.js'))
 page += '''<script>
 window.got = { changed: [], regions: [], errors: [] };
 const b64 = b => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };

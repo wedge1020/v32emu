@@ -11,7 +11,7 @@ long, so this chapter assumes a shell function for it:
 ```sh
 build() {
   make web ide SDL3_WEB=$HOME/sdl3-web V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs \
-       V32CXX=../v32cxx V32BASIC=../V32BASIC MEDIACONV=../MEDIAtoVIRCON FFMPEG_WEB=$HOME/ffmpeg-web "$@"
+       V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt MEDIACONV=../MEDIAtoVIRCON FFMPEG_WEB=$HOME/ffmpeg-web "$@"
 }
 ```
 
@@ -50,11 +50,14 @@ The test names are explained under [The tests](#the-tests). "IDE tests" means th
 | You changed | Rebuild | Test |
 |---|---|---|
 | `host/devices.c`, `host/headless.c` | `make` and `build` | `make test`, `make test WEB=1` |
-| `host/main.c`, `console.c`, `panel.c`, `trace.c` | `make` and `build` | by hand in a window and a page; `tests/page.py` |
+| `host/main.c`, `console.c`, `panel.c`, `trace.c` | `make` and `build` | by hand in a window and a page; `tests/page.py`, `tests/menu/menu.py` |
+| `host/menu.c`, `host/files.c` | `make` | `tests/menu/menu.py` |
 | a text in `host/*.c` | `make` and `build` | `make langcheck`; add it to `host/lang.c` |
 | `web/page.js`, `web/page.css` | `build` (no compiling) | `tests/page.py`, `tests/cards_page.py` |
 | `tools/v32page.py` | `build` | write a page and open it |
-| `ide/build.js` | `build` | all IDE tests, `tests/ide_page.py` |
+| `ide/build.js` | `build` | all IDE tests, `tests/ide_page.py`, `tests/tiles_page.py` |
+| `ide/tmx.js`, `ide/tiles.js`, `ide/tiles.css` | `build` | `tests/ide_paths.js`, `tests/tiles_page.py` |
+| the `data-` attributes of the IDE, `LANGS` | `build` | `tests/tiles_page.py`; [chapter 21](21-configuring-the-ide.md) |
 | `ide/ide.js`, `ide/ide.css`, `ide/templates.js`, `ide/worker.js` | `build` | `tests/ide_page.py`, `tests/ide_firefox.py` |
 | `ide/pixels.js`, `ide/tone.js`, `ide/wave.js` | `build` | `pixels_page.py`, `tone_page.py`, `wave_page.py` |
 | `ide/editor.mjs` | `sh tools/editor.sh`, then `build` | `tests/ide_page.py` |
@@ -87,7 +90,7 @@ The last one is the usual surprise, because unpacking an archive keeps the times
 
 ### A tool in the IDE
 
-v32cc, v32as, v32lua, v32cs, v32c++ and V32BASIC are compiled from their own trees; v32emu holds no copy of their source. To
+v32cc, v32as, v32lua, v32cs, v32c++, V32BASIC and v32opt are compiled from their own trees; v32emu holds no copy of their source. To
 take a new version:
 
 1. Keep the old build, to compare with: `cp -a build/ide /tmp/ide.old`.
@@ -212,11 +215,11 @@ These are what the figures in this chapter were measured with, on Linux x86-64. 
 | Part | Version |
 |---|---|
 | v32emu | 20261224-dev |
-| v32sim | 20261223-dev |
-| v32cc, v32as | 20261220-dev |
-| v32lua, v32cs, v32c++ | 20261223-dev |
-| V32BASIC | 20261222-dev |
-| MEDIAtoVIRCON | 20261221-dev |
+| v32sim | 20261224-dev |
+| v32cc, v32as | 20261224-dev |
+| v32lua, v32cs, v32c++, V32BASIC | 20261224-dev |
+| v32opt | 20261219-dev |
+| MEDIAtoVIRCON | 20261224-dev |
 | Emscripten | 4.0.9 (3.1.6 is too old) |
 | SDL3 | 3.4.22 |
 | FFmpeg (for `media.js`) | 7.1.1 |
@@ -225,8 +228,9 @@ These are what the figures in this chapter were measured with, on Linux x86-64. 
 | Node, Python | 22.24, 3.13 |
 | Playwright, Chromium | 1.63, 159 |
 
-The [README](../README.md) records what else was tried (ARM64, Firefox, a window under Xvfb) and what was not (macOS, Windows,
-OpenBSD builds, Safari, phones, real controllers).
+The [README](../README.md) records what else was tried (ARM64, Firefox, a window under Xvfb; users report the IDE working on Windows,
+and on macOS in Safari and Chrome) and what was not (macOS, Windows and OpenBSD builds of the desktop program, phones, real
+controllers).
 
 ## The tests
 
@@ -282,7 +286,7 @@ Each builds projects with the IDE's builder under Node and with the native tools
 | `node tests/ide_cs.js build/ide ../v32cs ../v32cc ../v32as` | | 18 s | 36 the same, 4 refused by both |
 | `node tests/ide_cxx.js build/ide ../v32cxx ../V32BASIC ../v32cc ../v32as` | | 75 s | 217 the same, 49 refused by both |
 | `node tests/ide.js build/ide ../v32cc ../v32as ../ConsoleSoftware PACKROM` | Pillow; `PACKROM` is the path of `packrom` | 24 s | 46 the same, 6 built only by the IDE, 10 by neither |
-| `node tests/ide_paths.js build/ide` | | 1 s | all ok |
+| `node tests/ide_paths.js build/ide` | | 2 s | all ok |
 | `sh tests/sounds.sh /tmp/sounds` | ffmpeg | 2 s | makes the files for the next |
 | `node tests/audio.js build/ide /tmp/sounds ../v32lua` | v32lua's `v32tone` | 1 s | all ok |
 
@@ -305,6 +309,7 @@ export V32CS=$V32_TOOLS_SRC/v32cs V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/s
 | `python3 tests/tone_page.py` | `build/ide/v32sound.js` | 34 s |
 | `python3 tests/wave_page.py` | numpy, the sounds, v32cs | 49 s |
 | `python3 tests/ide_page.py build/web` | | 48 s |
+| `python3 tests/tiles_page.py build/web` | Pillow | 15 s |
 | `python3 tests/page.py build/web ROMS ../v32io BENCH` | cartridges made as the script's first lines describe | 94 s |
 | `python3 tests/cards_page.py build/web` | | 16 s |
 | `python3 tests/ide_firefox.py build/web FIREFOX GECKODRIVER` | selenium, a Firefox | not run for this chapter |
@@ -348,11 +353,11 @@ done
 
 | File | Bytes | gzip -9 | brotli |
 |---|---|---|---|
-| `embed.js` | 3,562,737 | 1,165,909 | 1,009,496 |
-| `ide.js` | 3,856,259 | 2,261,098 | 1,956,456 |
-| `media.js` | 1,406,254 | 1,029,029 | 1,016,663 |
-| `v32emu.html` | 3,563,227 | 1,165,922 | 1,009,110 |
-| `v32ide.html` | 8,829,594 | 4,455,380 | 3,952,485 |
+| `embed.js` | 3,570,337 | 1,168,784 | 1,011,638 |
+| `ide.js` | 4,211,585 | 2,462,770 | 2,121,972 |
+| `media.js` | 1,412,950 | 1,034,152 | 1,021,478 |
+| `v32emu.html` | 3,570,827 | 1,168,967 | 1,011,858 |
+| `v32ide.html` | 9,199,218 | 4,665,569 | 4,120,190 |
 
 `ide.js` compresses badly for a script because most of it is the tools, already compressed and written as text. Compare the
 table with the previous release: a jump usually means a library was linked in whole, or a debug flag stayed on.
@@ -393,6 +398,7 @@ The native build's messages are in [chapter 2's table](02-building.md#troublesho
 | `invalid preprocessing directive` at `#embed`, or other errors from Emscripten's own headers | an old `emcc`, often the distribution's in `/usr/bin` | load the emsdk environment; [chapter 6](06-emscripten.md) |
 | `'SDL3/SDL.h' file not found` while compiling into `build/web/` | `SDL3_WEB` unset or wrong | build it with `tools/sdl3-web.sh` and pass the prefix |
 | `make ide: no v32cc at V32CC=...` (and the like for other tools) | no tree there | pass the right directory |
+| `make ide: no v32opt at V32OPT=...` | no v32opt there | pass the directory, or `V32OPT=` to build the IDE without the optimizer |
 | `make ide: no v32as, built, at V32AS=...` | v32as has not been built natively | `make -C ../v32as` |
 | `No rule to make target '.../bin/lib/libc.v32a', needed by 'build/ide/sdk.made'` | v32cc not built, or `V32CC` wrong | `make -C ../v32cc` |
 | `No rule to make target '../v32lua/src/v32synth.c'` | no v32lua there | pass `V32LUA=DIR` |
@@ -425,12 +431,17 @@ The native build's messages are in [chapter 2's table](02-building.md#troublesho
 | "Not enough memory for this cartridge." | the browser refused to grow the emulator's memory | close other tabs; try a desktop browser |
 | "The emulator stopped: ... Reload the page to go on." | a crash in the emulator | reload; keep the cartridge and the console's message for a report |
 | "This browser does not let the page store files" | private window, or site data blocked | a normal window |
+| Esc opens the menu where you wanted to quit | it is the menu's key | **Quit** in it, or close the window |
 | F2 or Esc do nothing | a v32kbd is in: keys go to the program | Ctrl+Alt with the left keys |
 | a keyboard demo ignores typing | a v32io before 20261223 looks at gamepad 4 | `--v32kbd=3`, or update v32io |
 | Ctrl+W closes the tab | the browser keeps some keys | full screen, or the desktop program |
-| "No BIOS: use -B, or drop StandardBios.v32 on the window" | none given or found beside the program | `-B` or `$V32BIOS` |
+| "No BIOS: use -B, or drop StandardBios.v32 on the window" | none given or found in [the places looked at](03-using-the-desktop-program.md#the-bios) | `-B` or `$V32BIOS` |
+| "This file is not a memory card: playing without one" | the card file has another size or beginning; it was left alone | name another, or move it away |
+| saves are gone after loading a save state | a state holds the card, and loading writes it back | copy the card file before experimenting |
+| `make install` says "run make first" | nothing built yet; installing builds nothing | `make`, then install |
 | "video: No available video device" | no display | `v32emu-headless` |
 | "Could not make a memory card: progress will not be saved" | the card's directory cannot be written | check it, or name another with `-M` |
+| IDE: "this IDE was made without ...", or "this page builds only ..." | `LANGS` at build time, or `data-languages` on the page | [chapter 21](21-configuring-the-ide.md) |
 | IDE: "nothing to build" | no source of a known kind | check the extensions |
 | IDE: "... is not in the project, nor a file it could be made from" | the ROM definition names a converted file, and no source for it is found | add the picture or sound, or the conversion line in `Make.sh` |
 | IDE: "(a .c file is the program here...)" | `main.c` makes it a C project | rename it, or `#include` what is needed |
@@ -465,4 +476,4 @@ could write generated code in another language than the one it built.
 6. `make headless V32SIM=../v32sim` and then `bash tests/cpu.sh ../v32sim ORACLE -- ./build/native/v32emu-headless`. The last
    line says `28 of 28 cases agree`.
 
-Previous: [Translating the pages and the program](18-translating.md) · Up: [Contents](README.md)
+Previous: [Translating the pages and the program](18-translating.md) · Up: [Contents](README.md) · Next: [Tile maps and Tiled](20-tile-maps.md)

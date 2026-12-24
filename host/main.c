@@ -18,6 +18,11 @@
 #include "console.h"
 #include "v32debug.h"
 #include "lang.h"
+#ifndef __EMSCRIPTEN__
+#include "files.h"
+#include "menu.h"
+extern uint8_t state_save(const char *), state_restore(const char *);       // v32sim's, src/savestate.c
+#endif
 
 #define FRAME_NS (SDL_NS_PER_SECOND / 60)
 
@@ -29,13 +34,14 @@ static bool  running, paused, panel, smooth;
 static bool  muted;
 static char *bios_path, *cart_path, *card_path;
 static char  cart_name[1024];                      // of the cartridge that is in, "" = none
-static char  notice[256];
+static char  notice[256], bios_name[256];
+static bool  host_math;
 static Uint64 notice_until;
 static host_load host;
 
 // What the user may do; a page or --features=LIST can leave things out. The names are the page's too.
-static const char *const feature_name[] = { "open", "restart", "panel", "random", "trace", "fullscreen", "devices", "debugger" };
-enum { F_OPEN = 1, F_RESTART = 2, F_PANEL = 4, F_RANDOM = 8, F_TRACE = 16, F_FULLSCREEN = 32, F_DEVICES = 64, F_DEBUGGER = 128 };
+static const char *const feature_name[] = { "open", "restart", "panel", "random", "trace", "fullscreen", "devices", "debugger", "menu" };
+enum { F_OPEN = 1, F_RESTART = 2, F_PANEL = 4, F_RANDOM = 8, F_TRACE = 16, F_FULLSCREEN = 32, F_DEVICES = 64, F_DEBUGGER = 128, F_MENU = 256 };
 static unsigned features = ~0u;
 
 // "a,b": only these. "-a,-b": all but these.
@@ -61,11 +67,11 @@ static void say(const char *text)
 
 // ---- keyboard and controllers ----
 
-static const SDL_Scancode key[V32_BUTTONS] = {
+static SDL_Scancode key[V32_BUTTONS] = {
     SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_RETURN,
     SDL_SCANCODE_X, SDL_SCANCODE_Z, SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_Q, SDL_SCANCODE_W };
 // by position, as on a SNES pad: A right, B bottom, X top, Y left
-static const SDL_GamepadButton button[V32_BUTTONS] = {
+static SDL_GamepadButton button[V32_BUTTONS] = {
     SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN,
     SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_WEST,
     SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER };
@@ -74,6 +80,8 @@ static const SDL_GamepadButton button[V32_BUTTONS] = {
 static SDL_Gamepad *pad[PADS];
 static bool held[PADS][V32_BUTTONS];
 static bool touched[V32_BUTTONS];                  // the page's on-screen buttons
+static int  key_pad;                               // the gamepad that the keyboard plays
+static bool let_up;                                // after the menu: what is still held down there is not for the game
 
 static bool pressed(SDL_Gamepad *g, int b)
 {
@@ -88,10 +96,16 @@ static void input(void)                            // pass on what has changed s
 {
     static const bool none[SDL_SCANCODE_COUNT];
     const bool *down = devices_keyboard_port() >= 0 ? none : SDL_GetKeyboardState(NULL);    // it is a v32kbd now
+    if (let_up) {
+        bool any = false;
+        for (int b = 0; b < V32_BUTTONS; b++) { any |= down[key[b]]; for (int p = 0; p < PADS; p++) any |= pressed(pad[p], b); }
+        if (any) return;
+        let_up = false;
+    }
     for (int p = 0; p < PADS; p++) {
         if (devices_on(p)) continue;
         for (int b = 0; b < V32_BUTTONS; b++) {
-            bool now = (p == 0 && (down[key[b]] || touched[b])) || pressed(pad[p], b);
+            bool now = (p == key_pad && (down[key[b]] || touched[b])) || pressed(pad[p], b);
             if (now != held[p][b]) { held[p][b] = now; v32_button(p, b, now); }
         }
     }
@@ -100,7 +114,7 @@ static void input(void)                            // pass on what has changed s
 static void connect_pads(void)
 {
     SDL_memset(held, 0, sizeof held);
-    for (int p = 0; p < PADS; p++) if (!devices_on(p)) v32_connect(p, p == 0 || pad[p]);      // gamepad 1 is the keyboard too
+    for (int p = 0; p < PADS; p++) if (!devices_on(p)) v32_connect(p, p == key_pad || pad[p]);
 }
 
 static void plug(SDL_JoystickID id)
@@ -122,7 +136,7 @@ static void unplug(SDL_JoystickID id)
             SDL_CloseGamepad(pad[p]);
             pad[p] = NULL;
             input();                               // let go of what it was holding
-            if (p) v32_connect(p, 0);
+            if (p != key_pad) v32_connect(p, 0);
         }
 }
 
@@ -227,6 +241,30 @@ static void sound(void)
 
 // ---- files ----
 
+#ifndef __EMSCRIPTEN__
+#define name_of files_name
+static char *chosen_card;                          // in the menu: for as long as v32emu runs, instead of each game's own
+static bool  no_card;
+static char  card_in[1024];                        // the one in the console now, "" = none
+static const char *card_trouble;
+static const void *cart_image;                     // while it is being put in: for its title
+
+// Which card goes with this cartridge: the one of -M or of the menu, or the game's own. It goes in when the console is switched on, or `now`
+static void choose_card(const char *cart, bool now)
+{
+    char title[65] = "";
+    const char *path = chosen_card ? chosen_card : card_path;
+    card_trouble = NULL;
+    card_in[0] = 0;
+    if (cart_image) SDL_memcpy(title, (const char *)cart_image + 16, 64);
+    char *own = no_card || path || !cart[0] ? NULL : files_card(cart, title, &card_trouble);
+    if (no_card) path = NULL;
+    if (path ? files_usable_card(path, &card_trouble) : own != NULL) SDL_strlcpy(card_in, path ? path : own, sizeof card_in);
+    if (!now) v32_set_card(card_in[0] ? card_in : NULL);
+    else if (v32_change_card(card_in[0] ? card_in : NULL)) { card_trouble = v32_error(); card_in[0] = 0; }
+    SDL_free(own);
+}
+#else
 static const char *name_of(const char *path)
 {
     const char *p = path;
@@ -251,12 +289,7 @@ static bool make_card(const char *path)
 static char *own_card(const char *cart)
 {
     char *path = NULL, name[200];
-#ifdef __EMSCRIPTEN__
     const char *dir = "/cards/";                   // kept in the browser's IndexedDB by the page
-#else
-    static char *dir;
-    if (!dir && !(dir = SDL_GetPrefPath("v32tools", "v32emu"))) return NULL;
-#endif
     SDL_strlcpy(name, name_of(cart), sizeof name);
     char *dot = SDL_strrchr(name, '.');
     if (dot) *dot = 0;
@@ -265,6 +298,14 @@ static char *own_card(const char *cart)
     SDL_free(path);
     return NULL;
 }
+static void choose_card(const char *cart, bool now)
+{
+    (void)now;
+    char *own = card_path ? NULL : own_card(cart);
+    v32_set_card(!card_path ? own : make_card(card_path) ? card_path : NULL);
+    SDL_free(own);
+}
+#endif
 
 static bool is_bios(const void *data, size_t size) { return size > 8 && !SDL_memcmp(data, "V32-BIOS", 8); }
 
@@ -297,9 +338,7 @@ static bool restart(void)
 static void name_cart(const char *name)              // before it is switched on: its card, and the window's title
 {
     SDL_strlcpy(cart_name, name, sizeof cart_name);
-    char *own = card_path ? NULL : own_card(name);
-    v32_set_card(!card_path ? own : make_card(card_path) ? card_path : NULL);
-    SDL_free(own);
+    choose_card(name, false);
     char title[256];
     SDL_snprintf(title, sizeof title, "%s - v32emu", name_of(name));
     SDL_SetWindowTitle(window, title);
@@ -311,6 +350,7 @@ static bool insert(const char *name, const void *data, size_t size)
     notice_until = 0;
     if (is_bios(data, size)) {
         if (v32_load_bios(name_of(name), data, size)) { say(v32_error()); return false; }
+        SDL_strlcpy(bios_name, name_of(name), sizeof bios_name);
     } else {
         if (v32_load_cart(name, data, size)) { say(v32_error()); return false; }
         if (expected) {                                // the BIOS is at work already
@@ -319,6 +359,14 @@ static bool insert(const char *name, const void *data, size_t size)
             if (running) say(v32_error());
             v32_expect_cart(0);
         }
+#ifndef __EMSCRIPTEN__
+        cart_image = size >= 80 ? data : NULL;
+        name_cart(name);
+        cart_image = NULL;
+        bool ok = restart();
+        if (ok && card_trouble) say(card_trouble);
+        return ok;
+#endif
         name_cart(name);
     }
     return restart();
@@ -329,7 +377,11 @@ static bool insert_file(const char *path)
     size_t size;
     void *data = SDL_LoadFile(path, &size);
     if (!data) { say(SDL_GetError()); return false; }
-    bool ok = insert(path, data, size);
+    bool bios = is_bios(data, size), ok = insert(path, data, size);
+    (void)bios;
+#ifndef __EMSCRIPTEN__
+    if (ok) { menu_close(); if (!bios) recent_add(path); }
+#endif
     SDL_free(data);
     return ok;
 }
@@ -517,9 +569,403 @@ EMSCRIPTEN_KEEPALIVE void v32web_command(int c)
         break;
     case 't': say(trace_toggle(running ? cart_name : "")); break;
     case 'm': say(trace_marker()); break;
-    case 'f': SDL_SetWindowFullscreen(window, !(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN)); break;
+    case 'f': {
+        bool full = !(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN);
+        SDL_SetWindowFullscreen(window, full);
+#ifndef __EMSCRIPTEN__
+        set_setting_int("fullscreen", full);
+#endif
+        break; }
     }
 }
+
+#ifndef __EMSCRIPTEN__
+// ---- the menu: Esc, Ctrl+Esc, or Back on a controller. What is set in it is kept in the settings file ----
+
+static bool quitting;
+static int  volume = 100, slot = 1;
+static const char *const button_names[V32_BUTTONS] = { T_("Left"), T_("Right"), T_("Up"), T_("Down"), T_("Start"), "A", "B", "X", "Y", "L", "R" };
+
+static void set_volume(int v)
+{
+    volume = SDL_clamp(v, 0, 100);
+    if (audio) SDL_SetAudioStreamGain(audio, (float)volume * (float)volume / 10000);       // as the ear hears it, more or less
+}
+
+static void use_settings(void)                     // at the start, before there is a window
+{
+    muted = setting_int("muted", 0);
+    smooth = setting_int("smooth", 0);
+    if (setting_int("panel", 0)) panel = true;
+    key_pad = SDL_clamp(setting_int("keyboard", 1), 1, PADS) - 1;
+    for (int b = 0; b < V32_BUTTONS; b++) {
+        char name[32];
+        SDL_snprintf(name, sizeof name, "key.%s", button_names[b]);
+        SDL_Scancode k = SDL_GetScancodeFromName(setting(name, ""));
+        if (k != SDL_SCANCODE_UNKNOWN) key[b] = k;
+        SDL_snprintf(name, sizeof name, "button.%s", button_names[b]);
+        SDL_GamepadButton g = SDL_GetGamepadButtonFromString(setting(name, ""));
+        if (g != SDL_GAMEPAD_BUTTON_INVALID) button[b] = g;
+    }
+}
+
+static const char *on_off(bool on) { return on ? T("yes") : T("no"); }
+
+// The state of the whole console in a file of v32sim's kind, which its debugger's `restore` reads too. It wants the debugger's CPU
+static const char *state_file(void)
+{
+    static char path[1300];
+    char name[200];
+    SDL_strlcpy(name, name_of(cart_name), sizeof name);
+    char *dot = SDL_strrchr(name, '.');
+    if (dot) *dot = 0;
+    SDL_snprintf(path, sizeof path, "%s%s-%d.state", files_home("states/"), name, slot);
+    return path;
+}
+static void with_state(uint8_t (*what)(const char *), const char *done, const char *not_done)
+{
+    size_t n;
+    bool on = v32dbg_active(), ok;
+    char t[128];
+    let_go();
+    if (!on && v32dbg_enter()) return;
+    ok = what(state_file());
+    if (!on) { v32dbg_leave(); v32dbg_output(&n); }    // what it says is not for the console below
+    SDL_snprintf(t, sizeof t, T(ok ? done : not_done), slot);
+    say(t);
+    if (audio) SDL_ClearAudioStream(audio);
+}
+
+static void screenshot(void)
+{
+    char path[1300], t[256], name[200];
+    SDL_strlcpy(name, cart_name[0] ? name_of(cart_name) : "bios", sizeof name);
+    char *dot = SDL_strrchr(name, '.');
+    if (dot) *dot = 0;
+    SDL_Surface *s = SDL_CreateSurfaceFrom(V32_WIDTH, V32_HEIGHT, SDL_PIXELFORMAT_XBGR8888, (void *)v32_framebuffer(), V32_WIDTH * 4);
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    const char *kind = "png";
+#else
+    const char *kind = "bmp";
+#endif
+    int n = 1;
+    do SDL_snprintf(path, sizeof path, "%s%s-%03d.%s", files_home("screenshots/"), name, n, kind); while (SDL_GetPathInfo(path, NULL) && ++n < 1000);
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    bool ok = s && SDL_SavePNG(s, path);
+#else
+    bool ok = s && SDL_SaveBMP(s, path);
+#endif
+    SDL_DestroySurface(s);
+    SDL_snprintf(t, sizeof t, ok ? T("Picture saved: %s") : T("Could not save %s"), path);
+    say(t);
+}
+
+static void put_card(char *path, bool none)        // chosen in the menu; both not: each game's own again. The game goes on, as on the console: MEM_Connected tells it
+{
+    SDL_free(chosen_card);
+    chosen_card = path;
+    no_card = none;
+    if (!path && !none) card_path = NULL;
+    if (!path && !none && cart_name[0]) {          // whose own one is it: the title is in the cartridge
+        size_t size;
+        void *data = SDL_LoadFile(cart_name, &size);
+        cart_image = data && size >= 80 ? data : NULL;
+        choose_card(cart_name, true);
+        cart_image = NULL;
+        SDL_free(data);
+    } else choose_card(cart_name, true);
+    if (card_trouble) say(card_trouble);
+}
+static void card_chosen(const char *path) { put_card(SDL_strdup(path), false); }
+static void cart_chosen(const char *path)
+{
+    char dir[1024];
+    SDL_strlcpy(dir, path, sizeof dir);
+    dir[name_of(dir) - dir] = 0;
+    set_setting("folder", dir);
+    insert_file(path);
+}
+static void bios_chosen(const char *path)
+{
+    size_t size;
+    void *data = SDL_LoadFile(path, &size);
+    if (data && is_bios(data, size)) { set_setting("bios", path); insert_file(path); }
+    else say(T("This file is not a BIOS"));
+    SDL_free(data);
+}
+
+enum { GO_ON, RESTART, CARTRIDGE, CARD, SAVE, LOAD, CONTROLS, PICTURE, OPTIONS, SHOT, QUIT };
+enum { OPEN_CART, TAKE_CART, FORGET, RECENT_0 };
+enum { OWN_CARD, OPEN_CARD, NEW_CARD, NO_CARD };
+enum { KEYBOARD, PAD_0, KEYS = PAD_0 + PADS, BUTTONS, STANDARD, V32KBD, V32MOUSE, COUNTS };
+enum { FULLSCREEN, SIZE, SMOOTH, VOLUME, SOUND };
+enum { LANGUAGE, BIOS, PANEL, DEBUGGER, RANDOM, HOST_MATH, TRACE, FOLDER };
+
+static void cart_build(void)
+{
+    menu_add(OPEN_CART, MENU_MORE, T("Load a cartridge"), "");
+    menu_add(TAKE_CART, cart_name[0] ? 0 : MENU_OFF, T("Take it out"), cart_name[0] ? name_of(cart_name) : "");
+    menu_add(-1, MENU_TEXT, "", "");
+    menu_add(-1, MENU_TEXT, recent(0) ? T("Played last") : T("Cartridges can also be dropped on the window"), "");
+    for (int i = 0; recent(i); i++) menu_add(RECENT_0 + i, 0, name_of(recent(i)), "");
+    if (recent(0)) menu_add(FORGET, 0, T("Forget this list"), "");
+}
+static void cart_act(int id, int turn)
+{
+    (void)turn;
+    if (id == OPEN_CART) menu_browse(setting("folder", ""), ".v32", cart_chosen);
+    else if (id == FORGET) recent_forget();
+    else if (id == TAKE_CART) {
+        v32_load_cart(NULL, NULL, 0);
+        cart_name[0] = 0;
+        choose_card("", false);
+        SDL_SetWindowTitle(window, "v32emu");
+        restart();
+    } else { char path[1024]; SDL_strlcpy(path, recent(id - RECENT_0), sizeof path); insert_file(path); }
+}
+static const menu_page cart_page = { T_("Cartridge"), cart_build, cart_act };
+
+static void card_build(void)
+{
+    menu_add(-1, MENU_TEXT, T("Now:"), card_in[0] ? card_in : T("no card"));
+    menu_add(OWN_CARD, 0, T("Each game its own card, made by itself"), on_off(!no_card && !chosen_card && !card_path));
+    menu_add(OPEN_CARD, MENU_MORE, T("Another card"), "");
+    menu_add(NEW_CARD, 0, T("A new, empty card"), "");
+    menu_add(NO_CARD, 0, T("No card"), on_off(no_card));
+    menu_add(-1, MENU_TEXT, "", "");
+    menu_add(-1, MENU_TEXT, T("The card changes at once, and the game goes on. Another one"), "");
+    menu_add(-1, MENU_TEXT, T("stays in until v32emu ends or each game has its own again."), "");
+}
+static void card_act(int id, int turn)
+{
+    (void)turn;
+    if (id == OPEN_CARD) { menu_browse(files_home("cards/"), ".memc", card_chosen); return; }
+    if (id == NEW_CARD) { char *p = files_new_card(cart_name); if (p) put_card(p, false); }
+    else put_card(NULL, id == NO_CARD);
+}
+static const menu_page card_page = { T_("Memory card"), card_build, card_act };
+
+// keys and controller buttons
+static int asked;
+static void keep_key(int b)
+{
+    char name[32];
+    SDL_snprintf(name, sizeof name, "key.%s", button_names[b]);
+    set_setting(name, SDL_GetScancodeName(key[b]));
+}
+static void got_key(int code)
+{
+    if (code == SDL_SCANCODE_ESCAPE || (code >= SDL_SCANCODE_F1 && code <= SDL_SCANCODE_F12) || code == SDL_SCANCODE_GRAVE) return;     // v32emu's own
+    for (int b = 0; b < V32_BUTTONS; b++) if (key[b] == (SDL_Scancode)code) { key[b] = key[asked]; keep_key(b); }        // the two change places
+    key[asked] = (SDL_Scancode)code;
+    keep_key(asked);
+}
+static void keep_button(int b)
+{
+    char name[32];
+    SDL_snprintf(name, sizeof name, "button.%s", button_names[b]);
+    set_setting(name, SDL_GetGamepadStringForButton(button[b]));
+}
+static void got_button(int code)
+{
+    if (code == SDL_GAMEPAD_BUTTON_BACK || code == SDL_GAMEPAD_BUTTON_GUIDE) return;                                     // the menu's
+    for (int b = 0; b < V32_BUTTONS; b++) if (button[b] == (SDL_GamepadButton)code) { button[b] = button[asked]; keep_button(b); }
+    button[asked] = (SDL_GamepadButton)code;
+    keep_button(asked);
+}
+static void keys_build(void) { for (int b = 0; b < V32_BUTTONS; b++) menu_add(b, 0, T(button_names[b]), SDL_GetScancodeName(key[b])); }
+static void buttons_build(void) { for (int b = 0; b < V32_BUTTONS; b++) menu_add(b, 0, T(button_names[b]), SDL_GetGamepadStringForButton(button[b])); }
+static void keys_act(int id, int turn) { (void)turn; asked = id; menu_capture(T("Press the key for it (Esc: leave it)"), false, got_key); }
+static void buttons_act(int id, int turn) { (void)turn; asked = id; menu_capture(T("Press the controller's button for it (Esc: leave it)"), true, got_button); }
+static const menu_page keys_page = { T_("Keys"), keys_build, keys_act }, buttons_page = { T_("Controller buttons"), buttons_build, buttons_act };
+
+static const char *port_name(int port)
+{
+    static char t[2][32];
+    static int n;
+    if (port < 0) return T("no");
+    SDL_snprintf(t[n ^= 1], sizeof t[0], T("gamepad %d"), port + 1);
+    return t[n];
+}
+static void controls_build(void)
+{
+    char t[64], v[128];
+    menu_add(KEYBOARD, MENU_TURN, T("The keyboard plays"), devices_keyboard_port() >= 0 ? T("nothing: it is a v32kbd") : port_name(key_pad));
+    for (int p = 0; p < PADS; p++) {
+        SDL_snprintf(t, sizeof t, T("Controller of gamepad %d"), p + 1);
+        SDL_snprintf(v, sizeof v, "%s", p == devices_keyboard_port() ? "v32kbd" : p == devices_mouse_port() ? "v32mouse" : pad[p] ? SDL_GetGamepadName(pad[p]) : T("none"));
+        menu_add(PAD_0 + p, pad[p] ? MENU_TURN : MENU_OFF, t, v);
+    }
+    menu_add(KEYS, MENU_MORE, T("Keys"), "");
+    menu_add(BUTTONS, MENU_MORE, T("Controller buttons"), "");
+    menu_add(STANDARD, 0, T("Keys and buttons as they were at first"), "");
+    if (!(features & F_DEVICES)) return;
+    menu_add(-1, MENU_TEXT, "", "");
+    menu_add(V32KBD, MENU_TURN, T("v32io keyboard (v32kbd)"), port_name(devices_keyboard_port()));
+    menu_add(V32MOUSE, MENU_TURN, T("v32io mouse (v32mouse)"), port_name(devices_mouse_port()));
+    SDL_snprintf(v, sizeof v, "%d", mouse_counts);
+    menu_add(COUNTS, MENU_TURN, T("Mouse movement for one step"), v);
+}
+static int around(int port, int turn) { return (port + 1 + turn + PADS + 1) % (PADS + 1) - 1; }      // none, 1 to 4, none...
+static void controls_act(int id, int turn)
+{
+    static SDL_Scancode first_key[V32_BUTTONS];
+    static SDL_GamepadButton first_button[V32_BUTTONS];
+    if (!turn) turn = 1;
+    if (id == KEYBOARD) {
+        input();
+        key_pad = (key_pad + turn + PADS) % PADS;
+        set_setting_int("keyboard", key_pad + 1);
+        if (running) connect_pads();
+    } else if (id >= PAD_0 && id < PAD_0 + PADS) {     // this controller and what is on the next gamepad change places
+        int p = id - PAD_0, q = p;
+        do q = (q + turn + PADS) % PADS; while (devices_on(q));
+        SDL_Gamepad *g = pad[p]; pad[p] = pad[q]; pad[q] = g;
+        if (running) connect_pads();
+    } else if (id == KEYS) menu_open(&keys_page);
+    else if (id == BUTTONS) menu_open(&buttons_page);
+    else if (id == STANDARD) {
+        SDL_memcpy(first_key, (SDL_Scancode[]){ SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_RETURN,
+            SDL_SCANCODE_X, SDL_SCANCODE_Z, SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_Q, SDL_SCANCODE_W }, sizeof first_key);
+        SDL_memcpy(first_button, (SDL_GamepadButton[]){ SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN,
+            SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_WEST,
+            SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER }, sizeof first_button);
+        SDL_memcpy(key, first_key, sizeof key);
+        SDL_memcpy(button, first_button, sizeof button);
+        for (int b = 0; b < V32_BUTTONS; b++) {
+            char name[32];
+            SDL_snprintf(name, sizeof name, "key.%s", button_names[b]); set_setting(name, NULL);
+            SDL_snprintf(name, sizeof name, "button.%s", button_names[b]); set_setting(name, NULL);
+        }
+    } else if (id == V32KBD || id == V32MOUSE) {
+        int k = devices_keyboard_port(), m = devices_mouse_port(), *it = id == V32KBD ? &k : &m, other = id == V32KBD ? m : k;
+        do *it = around(*it, turn); while (*it >= 0 && *it == other);
+        set_devices(k, m);
+    } else mouse_counts = SDL_clamp(mouse_counts + turn, 1, 16);
+}
+static const menu_page controls_page = { T_("Controls"), controls_build, controls_act };
+
+static void picture_build(void)
+{
+    char v[32];
+    int w = 0, h = 0;
+    bool full = SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN;
+    SDL_GetWindowSize(window, &w, &h);
+    if (features & F_FULLSCREEN) menu_add(FULLSCREEN, MENU_TURN, T("Full screen (F11)"), on_off(full));
+    SDL_snprintf(v, sizeof v, "x%.3g", (double)w / VIEW_W);
+    menu_add(SIZE, full ? MENU_OFF : MENU_TURN, T("Size of the window"), v);
+    menu_add(SMOOTH, MENU_TURN, T("Smooth picture"), on_off(smooth));
+    menu_add(SOUND, MENU_TURN, T("Sound"), on_off(!muted));
+    SDL_snprintf(v, sizeof v, "%d %%", volume);
+    menu_add(VOLUME, MENU_TURN, T("Volume"), v);
+}
+static void picture_act(int id, int turn)
+{
+    int w = 0, h = 0;
+    switch (id) {
+    case FULLSCREEN: v32web_command('f'); break;
+    case SIZE: {
+        SDL_Rect room;
+        int most = 8, x;
+        SDL_GetWindowSize(window, &w, &h);
+        if (SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(window), &room)) most = SDL_max(1, SDL_min(room.w / VIEW_W, room.h / VIEW_H));
+        x = (int)((double)w / VIEW_W + 0.5) + (turn ? turn : 1);
+        x = x < 1 ? most : x > most ? 1 : x;
+        SDL_SetWindowSize(window, VIEW_W * x, VIEW_H * x);
+        SDL_SyncWindow(window);
+        set_setting_int("size", x);
+        break; }
+    case SMOOTH: smooth = !smooth; set_setting_int("smooth", smooth); break;
+    case SOUND: v32web_mute(!muted); set_setting_int("muted", muted); break;
+    case VOLUME: set_volume(volume + (turn ? turn : 1) * 5); set_setting_int("volume", volume); break;
+    }
+}
+static const menu_page picture_page = { T_("Picture and sound"), picture_build, picture_act };
+
+static void options_build(void)
+{
+    menu_add(LANGUAGE, MENU_TURN, T("Language"), T("English"));
+    menu_add(BIOS, features & F_OPEN ? MENU_MORE : MENU_OFF, "BIOS", bios_name);
+    if (features & F_PANEL) menu_add(PANEL, MENU_TURN, T("Debug panel (`)"), on_off(panel));
+    if (features & F_DEBUGGER) menu_add(DEBUGGER, running ? 0 : MENU_OFF, T("Stop in the debugger (F9)"), "");
+    if (features & F_RANDOM) menu_add(RANDOM, MENU_TURN, T("The same random numbers in every run (F6)"), on_off(fixed_random));
+    menu_add(HOST_MATH, MENU_TURN, T("This computer's own float arithmetic"), on_off(host_math));
+    if (features & F_TRACE) menu_add(TRACE, cart_name[0] ? 0 : MENU_OFF, T("Record a V32TRACE (F7)"), on_off(trace_recording()));
+    menu_add(-1, MENU_TEXT, "", "");
+    menu_add(-1, MENU_TEXT, T("Your files:"), files_home(""));
+    menu_add(-1, MENU_TEXT, "v32emu", VERSION);
+}
+static void options_act(int id, int turn)
+{
+    switch (id) {
+    case LANGUAGE: {
+        static const char *const code[] = { "en", "es", "fr" };
+        int now = !SDL_strcmp(T("yes"), "yes") ? 0 : !SDL_strcmp(T("yes"), "oui") ? 2 : 1;
+        now = (now + (turn ? turn : 1) + 3) % 3;
+        lang_use(code[now]);
+        set_setting("language", code[now]);
+        break; }
+    case BIOS: menu_browse(SDL_GetPathInfo(VIRCON32_ROOT "/Emulator/Bios", NULL) ? VIRCON32_ROOT "/Emulator/Bios" : "", ".v32", bios_chosen); break;
+    case PANEL: v32web_command('d'); set_setting_int("panel", panel); break;
+    case DEBUGGER: menu_close(); if (!v32dbg_stopped()) v32web_command('b'); break;
+    case RANDOM: v32web_command('e'); break;
+    case HOST_MATH: v32_set_host_math(host_math = !host_math); break;
+    case TRACE: v32web_command('t'); break;
+    }
+}
+static const menu_page options_page = { T_("Options"), options_build, options_act };
+
+static void main_build(void)
+{
+    char v[32];
+    int cart = cart_name[0] ? 0 : MENU_OFF;
+    SDL_snprintf(v, sizeof v, T("slot %d"), slot);
+    menu_add(GO_ON, 0, cart_name[0] ? T("Go on playing") : T("Close the menu"), "");
+    if (features & F_RESTART) menu_add(RESTART, running ? 0 : MENU_OFF, T("Restart (F2)"), "");
+    if (features & F_OPEN) menu_add(CARTRIDGE, MENU_MORE, T("Cartridge"), cart_name[0] ? name_of(cart_name) : "-");
+    if (features & F_OPEN) menu_add(CARD, MENU_MORE, T("Memory card"), card_in[0] ? name_of(card_in) : "-");
+    menu_add(SAVE, cart | MENU_TURN, T("Save the state"), v);
+    menu_add(LOAD, (cart_name[0] && SDL_GetPathInfo(state_file(), NULL) ? 0 : MENU_OFF) | MENU_TURN, T("Load the state"), v);
+    menu_add(CONTROLS, MENU_MORE, T("Controls"), "");
+    menu_add(PICTURE, MENU_MORE, T("Picture and sound"), "");
+    menu_add(OPTIONS, MENU_MORE, T("Options"), "");
+    menu_add(SHOT, running ? 0 : MENU_OFF, T("Save a picture of the screen"), "");
+    menu_add(QUIT, 0, T("Quit"), "");
+}
+static void main_act(int id, int turn)
+{
+    if ((id == SAVE || id == LOAD) && turn) { slot = (slot + turn + 8) % 9 + 1; return; }
+    switch (id) {
+    case GO_ON: menu_close(); break;
+    case RESTART: menu_close(); restart(); break;
+    case CARTRIDGE: menu_open(&cart_page); break;
+    case CARD: menu_open(&card_page); break;
+    case SAVE: with_state(state_save, T_("State saved in slot %d"), T_("The state could not be saved in slot %d")); menu_close(); break;
+    case LOAD:
+        with_state(state_restore, T_("State of slot %d"), T_("Slot %d does not go with this cartridge and BIOS"));
+        SDL_memset(held, 0, sizeof held);
+        for (int p = 0; p < PADS; p++) for (int b = 0; b < V32_BUTTONS; b++) v32_button(p, b, 0);     // the buttons of that moment
+        connect_pads();
+        menu_close();
+        break;
+    case CONTROLS: menu_open(&controls_page); break;
+    case PICTURE: menu_open(&picture_page); break;
+    case OPTIONS: menu_open(&options_page); break;
+    case SHOT: screenshot(); menu_close(); break;
+    case QUIT: quitting = true; menu_close(); break;
+    }
+}
+static const menu_page main_page = { "v32emu", main_build, main_act };
+
+static void open_menu(void)
+{
+    let_go();
+    if (audio) SDL_ClearAudioStream(audio);
+    notice_until = 0;
+    menu_open(&main_page);
+}
+static void menu_left(void) { let_up = true; }
+#endif
 
 // ---- SDL's callbacks ----
 
@@ -537,6 +983,7 @@ static void choose_language(int argc, char **argv)
             if (!SDL_strcmp(c, "en") || !SDL_strcmp(c, "es") || !SDL_strcmp(c, "fr")) { lang_use(c); break; }
         }
         SDL_free(l);
+        if ((name = setting("language", NULL))) lang_use(name);
         return;
     }
 #endif
@@ -560,15 +1007,15 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
             if (argv[i][11] == '=') seed = (uint32_t)SDL_strtoul(argv[i] + 12, NULL, 0);
             fix_random(true);
         }
-        else if (!SDL_strcmp(argv[i], "--host-math")) v32_set_host_math(1);
+        else if (!SDL_strcmp(argv[i], "--host-math")) v32_set_host_math(host_math = true);
         else if (!SDL_strncmp(argv[i], "--mouse-counts=", 15)) mouse_counts = SDL_clamp(SDL_atoi(argv[i] + 15), 1, 16);
         else if (argv[i][0] != '-') cart_path = argv[i];
         else if (SDL_strncmp(argv[i], "--lang=", 7)) {     // --lang has been read
             SDL_Log("v32emu " VERSION "\n%s%s%s%s%s%s%s%s%s%s",
                     T("usage: v32emu [-B BIOS.v32] [-M CARD.memc] [options] [CART.v32]\n"),
-                    T("The BIOS is also looked for in $V32BIOS and as StandardBios.v32 beside the program.\n"),
+                    T("The BIOS: -B, else $V32BIOS, else StandardBios.v32 beside the program, in ~/.local/v32emu or in /usr/local/Vircon32/Emulator/Bios.\n"),
                     T("  --panel               start with the debug panel open\n"),
-                    T("  --features=LIST       only these of open,restart,panel,random,trace,fullscreen,devices,debugger; or -panel,-trace: all but these\n"),
+                    T("  --features=LIST       only these of open,restart,panel,random,trace,fullscreen,devices,debugger,menu; or -panel,-trace: all but these\n"),
                     T("  --fixed-rng[=N]       the same random numbers (seed N, default 1) and clock in every run (F6)\n"),
                     T("  --host-math           float instructions as this computer does them, not the same everywhere\n"),
                     devices_help(),
@@ -583,9 +1030,15 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
 #ifdef __EMSCRIPTEN__
     SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT, "#canvas");      // leave the page's own controls their keys
 #endif
+#ifndef __EMSCRIPTEN__
+    int size_ = SDL_clamp(setting_int("size", 2), 1, 8);
+    use_settings();
+#else
+    int size_ = 2;
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO)) { SDL_Log(T("video: %s"), SDL_GetError()); return SDL_APP_FAILURE; }
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) SDL_Log(T("no controllers: %s"), SDL_GetError());
-    if (!SDL_CreateWindowAndRenderer("v32emu", (V32_WIDTH + (panel ? PANEL_W : 0)) * 2, V32_HEIGHT * 2, SDL_WINDOW_RESIZABLE, &window, &renderer)) {
+    if (!SDL_CreateWindowAndRenderer("v32emu", (V32_WIDTH + (panel ? PANEL_W : 0)) * size_, V32_HEIGHT * size_, SDL_WINDOW_RESIZABLE, &window, &renderer)) {
         SDL_Log(T("window: %s"), SDL_GetError());
         return SDL_APP_FAILURE;
     }
@@ -603,25 +1056,22 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
 #ifdef __EMSCRIPTEN__
     trace_folder("/trace/out/");
 #else
-    char *pref = SDL_GetPrefPath("v32tools", "v32emu"), *dir = NULL;
-    SDL_asprintf(&dir, "%sTraces/", pref ? pref : "");
-    trace_folder(dir);
-    SDL_free(dir);
-    SDL_free(pref);
+    if (setting_int("fullscreen", 0)) SDL_SetWindowFullscreen(window, true);
+    set_volume(setting_int("volume", 100));
+    trace_folder(files_home("traces/"));
     char *found = NULL;
-    if (!bios_path && !(bios_path = (char *)SDL_getenv("V32BIOS"))) {
-        const char *base = SDL_GetBasePath();
-        SDL_asprintf(&found, "%sStandardBios.v32", base ? base : "");
-        bios_path = found;
-    }
+    if (!bios_path && !(bios_path = (char *)SDL_getenv("V32BIOS"))) bios_path = found = files_bios();
     size_t size;
-    void *data = SDL_LoadFile(bios_path, &size);
-    if (data) v32_load_bios(bios_path, data, size);
+    void *data = bios_path ? SDL_LoadFile(bios_path, &size) : NULL;
+    if (data && !v32_load_bios(bios_path, data, size)) SDL_strlcpy(bios_name, name_of(bios_path), sizeof bios_name);
     else say(T("No BIOS: use -B, or drop StandardBios.v32 on the window"));
     SDL_free(data);
     SDL_free(found);
-    if (cart_path) insert_file(cart_path);
-    else if (data) restart();
+    choose_card("", false);
+    if (!cart_path || !insert_file(cart_path)) {
+        if (data) restart();
+        if (data && !cart_path && (features & F_MENU)) open_menu();
+    }
 #endif
     if (devices_keyboard_port() >= 0) SDL_StartTextInput(window);
     return SDL_APP_CONTINUE;
@@ -630,6 +1080,18 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
 SDL_AppResult SDL_AppEvent(void *state, SDL_Event *e)
 {
     (void)state;
+#ifndef __EMSCRIPTEN__
+    if (menu_is_open() && e->type != SDL_EVENT_QUIT && e->type != SDL_EVENT_DROP_FILE && e->type != SDL_EVENT_GAMEPAD_ADDED && e->type != SDL_EVENT_GAMEPAD_REMOVED) {
+        if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat && e->key.key == SDLK_F11) v32web_command('f');
+        else menu_event(e, renderer);
+        if (!menu_is_open()) menu_left();
+        return quitting ? SDL_APP_SUCCESS : SDL_APP_CONTINUE;
+    }
+    if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && (features & F_MENU) &&
+        (e->gbutton.button == SDL_GAMEPAD_BUTTON_BACK || e->gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE)) { open_menu(); return SDL_APP_CONTINUE; }
+    // Ctrl+Esc whatever goes on; Esc alone unless the program or the debugger has the keyboard (below)
+    if (e->type == SDL_EVENT_KEY_DOWN && e->key.key == SDLK_ESCAPE && (e->key.mod & SDL_KMOD_CTRL) && (features & F_MENU)) { open_menu(); return SDL_APP_CONTINUE; }
+#endif
     switch (e->type) {
     case SDL_EVENT_QUIT: return SDL_APP_SUCCESS;
     case SDL_EVENT_GAMEPAD_ADDED:   plug(e->gdevice.which); break;
@@ -675,7 +1137,7 @@ SDL_AppResult SDL_AppEvent(void *state, SDL_Event *e)
                 k == SDLK_F7 ? 't' : k == SDLK_F8 ? 'm' : k == SDLK_F11 ? 'f' : 0;
             if (c) { v32web_command(c); break; }
 #ifndef __EMSCRIPTEN__
-            if (k == SDLK_ESCAPE) return SDL_APP_SUCCESS;
+            if (k == SDLK_ESCAPE) { if (!(features & F_MENU)) return SDL_APP_SUCCESS; open_menu(); break; }
 #endif
         }
         if (typing) key_event(&e->key);
@@ -723,7 +1185,11 @@ SDL_AppResult SDL_AppIterate(void *state)
 {
     (void)state;
     static bool was_soft = true;
+#ifndef __EMSCRIPTEN__
+    if (running && !paused && !menu_is_open()) emulate();
+#else
     if (running && !paused) emulate();
+#endif
     int width = 0, height = 0;                                 // smaller than the console's screen, whole pixels would leave lines out
     SDL_GetRenderOutputSize(renderer, &width, &height);
     bool soft = smooth || (width > 0 && (width < VIEW_W || height < VIEW_H));
@@ -755,6 +1221,9 @@ SDL_AppResult SDL_AppIterate(void *state)
         SDL_SetRenderDrawColor(renderer, 255, 208, 96, 255);
         SDL_RenderDebugText(renderer, 4, V32_HEIGHT - 11, notice);
     }
+#ifndef __EMSCRIPTEN__
+    menu_draw(renderer, VIEW_W, VIEW_H);
+#endif
     SDL_RenderPresent(renderer);
     return SDL_APP_CONTINUE;
 }

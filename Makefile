@@ -3,14 +3,19 @@
 #   make web V32SIM=../v32sim        build/web/: index.html and embed.js for a web server, the same as one file
 #                                    (v32emu.html), and v32emu-headless.js for Node. See docs/WEB.md
 #   make headless | web-headless     only the test program, which needs no SDL
+#   make install | sysinstall        for you alone, or for everyone: see there
 #   make test V32SIM=... ORACLE=...  see tests/
 # SDL3:    found by pkg-config, or SDL3=/its/install/prefix ; for the web SDL3_WEB=/prefix
-# V32SIM is a v32sim source tree (20261223 or later): the git submodule v32sim/ if it is there, else ../v32sim.
+# V32SIM is a v32sim source tree (20261224 or later): the git submodule v32sim/ if it is there, else ../v32sim.
 V32SIM  ?= $(if $(wildcard v32sim/core),v32sim,../v32sim)
 OPT     ?= -O2
 EMCC    ?= emcc
 EMAR    ?= $(EMCC:%emcc=%emar)
 NODE    ?= node
+PREFIX  ?= /usr/local
+VROOT   ?= $(PREFIX)/Vircon32/v32tools
+USRLIB  ?= $(HOME)/.local/lib/v32emu
+ARCH    ?= $(shell uname -m)
 SDL3    ?=
 SDL3_WEB ?=
 
@@ -23,6 +28,7 @@ N = build/native
 W = build/web
 HEAD    = headless.o devices.o lang.o
 APP     = main.o devices.o panel.o console.o trace.o lang.o
+DESK    = files.o menu.o
 DEPH    = $(wildcard host/*.h $(V32SIM)/inc/*.h $(V32SIM)/core/*.h) Makefile
 CORE    = lib/libv32core.a
 DEVS    = lib/libv32debug.a lib/libv32devices.a
@@ -39,7 +45,7 @@ headless: $(N)/v32emu-headless
 web: $(W)/index.html $(W)/embed.js $(W)/v32emu.html web-headless
 web-headless: $(W)/v32emu-headless.js
 
-$(N)/v32emu: $(APP:%=$(N)/%) $(DEVS:%=$(N)/%) $(N)/$(CORE)
+$(N)/v32emu: $(APP:%=$(N)/%) $(DESK:%=$(N)/%) $(DEVS:%=$(N)/%) $(N)/$(CORE)
 	$(CC) -o $@ $^ $(SDLL) -lm
 $(N)/v32emu-headless: $(HEAD:%=$(N)/%) $(DEVS:%=$(N)/%) $(N)/$(CORE)
 	$(CC) -o $@ $^ -lm
@@ -62,8 +68,10 @@ $(W)/index.html: web/index.html | $(W)
 $(W)/v32emu.html: tools/v32page.py $(W)/embed.js
 	python3 -I tools/v32page.py --embed $(W)/embed.js -o $@
 
-# The IDE: v32cc, v32as, v32lua, v32cs, v32c++ and V32BASIC in WebAssembly, an editor, and the emulator. ide.js goes beside embed.js; v32ide.html is all in one file.
-#   make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC      the projects' trees, 20261220 or later; v32cc and v32as built (make in each)
+# The IDE: v32cc, v32as, v32lua, v32cs, v32c++, V32BASIC and v32opt in WebAssembly, an editor, and the emulator. ide.js goes beside embed.js; v32ide.html is all in one file.
+#   make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt      the projects' trees, 20261224 or later; v32cc and v32as built (make in each)
+#   LANGS="c asm": the languages to put in, of c cpp cs bas lua asm (all). A smaller IDE; the page can offer fewer still (docs/IDE.md). V32OPT= : without the optimizer
+LANGS  ?= c cpp cs bas lua asm
 V32CC  ?= ../v32cc
 V32AS  ?= ../v32as
 I       = build/ide
@@ -72,13 +80,19 @@ V32LUA ?= ../v32lua
 V32CS  ?= ../v32cs
 V32CXX ?= ../v32cxx
 V32BASIC ?= ../V32BASIC
+V32OPT ?= ../v32opt
 # MEDIAtoVIRCON, for the rarer kinds of sounds and pictures: build/web/media.js, about 1.4 MB, which a page loads only when a project needs it.
 # Optional. FFMPEG_WEB: what tools/ffmpeg-web.sh made
 MEDIACONV  ?= ../MEDIAtoVIRCON
 FFMPEG_WEB ?=
 ide: $(W)/ide.js
-$(W)/ide.js: $(I)/v32cc.js $(I)/v32as.js $(I)/v32lua.js $(I)/v32cs.js $(I)/v32cxx.js $(I)/v32basic.js $(I)/v32sound.js $(if $(FFMPEG_WEB),$(I)/v32media.js) $(I)/sdk.made $(W)/embed.js tools/ide.py $(wildcard ide/*) tools/lang.py lang/lang.js $(wildcard lang/ide.*)
-	python3 -I tools/ide.py $(I) $(W)
+IDETOOLS = v32as $(if $(filter c cpp cs bas,$(LANGS)),v32cc) $(if $(filter cpp,$(LANGS)),v32cxx) $(if $(filter cs,$(LANGS)),v32cs) $(if $(filter bas,$(LANGS)),v32basic) $(if $(filter lua,$(LANGS)),v32lua) \
+           $(if $(V32OPT),$(if $(filter-out asm,$(LANGS)),v32opt))
+$(W)/ide.js: $(IDETOOLS:%=$(I)/%.js) $(I)/v32sound.js $(I)/langs $(if $(FFMPEG_WEB),$(I)/v32media.js) $(I)/sdk.made $(W)/embed.js tools/ide.py $(wildcard ide/*) tools/lang.py lang/lang.js $(wildcard lang/ide.*)
+	python3 -I tools/ide.py $(I) $(W) $(LANGS) $(if $(filter v32opt,$(IDETOOLS)),opt) $(if $(FFMPEG_WEB),media)
+# written anew only when the choice is another one
+$(I)/langs: FORCE | $(I)
+	@echo "$(IDETOOLS) $(LANGS)" | cmp -s - $@ || echo "$(IDETOOLS) $(LANGS)" > $@
 $(I)/v32cc.js: $(wildcard $(V32CC)/src/*.c $(V32CC)/inc/v32cc.h) | $(I)
 	@test -f $(V32CC)/src/link.c || { echo "make ide: no v32cc at V32CC=$(V32CC)"; exit 2; }
 	$(EMCC) -std=c99 -Wno-implicit-function-declaration -iquote $(V32CC)/inc -DV32CC_INCDIR='"/sdk/include"' -DV32CC_LIBDIR='"/sdk/lib"' $(TOOLF) -sEXPORT_NAME=V32CC -o $@ $(V32CC)/src/*.c -lm
@@ -102,19 +116,27 @@ $(I)/v32basic.js: $(wildcard $(V32BASIC)/src/*.c $(V32BASIC)/inc/*.h) ide/handov
 	@test -f $(V32BASIC)/src/sema.c || { echo "make ide: no V32BASIC at V32BASIC=$(V32BASIC)"; exit 2; }
 	$(EMCC) -std=gnu99 -I$(V32BASIC)/inc -DV32BASIC_LIBDIR='"/sdk/basic"' -Dfork=ide_fork -Dexecvp=ide_execvp -Dwaitpid=ide_waitpid $(TOOLF) -sEXPORT_NAME=V32BASIC -o $@ \
 	    $(V32BASIC)/src/*.c ide/handover.c -lm
+$(I)/v32opt.js: $(wildcard $(V32OPT)/src/*.c $(V32OPT)/src/peephole/*.c $(V32OPT)/inc/*.h) ide/handover.c | $(I)
+	@test -f $(V32OPT)/src/peephole/movs.c || { echo "make ide: no v32opt at V32OPT=$(V32OPT) (V32OPT= builds the IDE without it)"; exit 2; }
+	$(EMCC) -std=gnu11 -I$(V32OPT)/inc -I$(V32OPT)/src -Dexecvp=ide_execvp $(TOOLF) -sEXPORT_NAME=V32OPT -o $@ $(V32OPT)/src/*.c $(V32OPT)/src/peephole/*.c ide/handover.c -lm
 $(I)/v32media.js: $(wildcard $(MEDIACONV)/src/*.c $(MEDIACONV)/inc/*.h) | $(I)
 	$(EMCC) -std=gnu11 -I$(MEDIACONV)/inc -I$(FFMPEG_WEB)/include $(TOOLF) -sEXPORT_NAME=V32MEDIA -o $@ $(MEDIACONV)/src/*.c -L$(FFMPEG_WEB)/lib -lavformat -lavcodec -lswscale -lswresample -lavutil -lm
 # sound: decoders, and V32SYNTH from v32lua
 $(I)/v32sound.js: ide/audio/audio.c $(wildcard ide/audio/*) $(V32LUA)/src/v32synth.c | $(I)
 	$(EMCC) -O3 -w -ffp-contract=off -Iide/audio -I$(V32LUA)/inc -sMODULARIZE -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=2GB -sENVIRONMENT=web,worker,node -sFILESYSTEM=0 -sSTACK_SIZE=1MB \
 	    -sEXPORT_NAME=V32SOUND -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8,UTF8ToString -o $@ ide/audio/audio.c $(V32LUA)/src/v32synth.c -lm
-$(I)/sdk.made: $(V32CC)/bin/lib/libc.v32a $(wildcard $(V32CC)/inc/* $(V32CC)/inc/*/* $(V32AS)/lib/* $(V32LUA)/lib/* $(V32CS)/lib/v32cs/* $(V32CXX)/v32/* $(V32CXX)/libc/* $(V32BASIC)/lib/V32BASIC/*) $(V32LUA)/doc/API.md tools/luawords.py tools/basicwords.py | $(I)
+CLIKE = $(filter c cpp cs bas,$(LANGS))
+$(I)/sdk.made: $(if $(CLIKE),$(V32CC)/bin/lib/libc.v32a $(wildcard $(V32CC)/inc/* $(V32CC)/inc/*/*)) $(wildcard $(V32AS)/lib/*) $(if $(filter lua,$(LANGS)),$(V32LUA)/doc/API.md $(wildcard $(V32LUA)/lib/*)) \
+    $(if $(filter cs,$(LANGS)),$(wildcard $(V32CS)/lib/v32cs/*)) $(if $(filter cpp,$(LANGS)),$(wildcard $(V32CXX)/v32/* $(V32CXX)/libc/*)) $(if $(filter bas,$(LANGS)),$(wildcard $(V32BASIC)/lib/V32BASIC/*)) \
+    tools/luawords.py tools/basicwords.py $(I)/langs | $(I)
 	rm -rf $(I)/sdk && mkdir -p $(I)/sdk/lib
-	cp -R $(V32CC)/inc $(I)/sdk/include && cp -R $(V32AS)/lib $(I)/sdk/aslib && cp $(filter-out %-std.v32a $(wildcard $(V32CC)/bin/lib/libc-v32nix*),$(wildcard $(V32CC)/bin/lib/*.v32a)) $(I)/sdk/lib
-	cp -R $(V32LUA)/lib $(I)/sdk/lua && python3 -I tools/luawords.py $(V32LUA)/doc/API.md > $(I)/sdk/lua/words.json
-	cp -R $(V32CS)/lib/v32cs $(I)/sdk/cs
-	mkdir $(I)/sdk/cxx && cp -R $(V32CXX)/v32 $(V32CXX)/libc $(I)/sdk/cxx/
-	cp -R $(V32BASIC)/lib/V32BASIC $(I)/sdk/basic && python3 -I tools/basicwords.py $(V32BASIC)/docs/USAGE.md > $(I)/sdk/basic/words.json && touch $@
+	cp -R $(V32AS)/lib $(I)/sdk/aslib
+	$(if $(CLIKE),cp -R $(V32CC)/inc $(I)/sdk/include && cp $(filter-out %-std.v32a $(wildcard $(V32CC)/bin/lib/libc-v32nix*),$(wildcard $(V32CC)/bin/lib/*.v32a)) $(I)/sdk/lib)
+	$(if $(filter lua,$(LANGS)),cp -R $(V32LUA)/lib $(I)/sdk/lua && python3 -I tools/luawords.py $(V32LUA)/doc/API.md > $(I)/sdk/lua/words.json)
+	$(if $(filter cs,$(LANGS)),cp -R $(V32CS)/lib/v32cs $(I)/sdk/cs)
+	$(if $(filter cpp,$(LANGS)),mkdir $(I)/sdk/cxx && cp -R $(V32CXX)/v32 $(V32CXX)/libc $(I)/sdk/cxx/)
+	$(if $(filter bas,$(LANGS)),cp -R $(V32BASIC)/lib/V32BASIC $(I)/sdk/basic && python3 -I tools/basicwords.py $(V32BASIC)/docs/USAGE.md > $(I)/sdk/basic/words.json)
+	touch $@
 $(I):
 	mkdir -p $@
 
@@ -136,8 +158,8 @@ endef
 $(eval $(call rules,$(N),$$(CC),$(CFLAGS_)))
 $(eval $(call rules,$(W),$$(EMCC),$(WEBC)))
 
-$(N)/main.o $(N)/panel.o $(N)/console.o $(N)/trace.o: $(N)/%.o: host/%.c $(DEPH) | $(N)
-	$(CC) $(CFLAGS_) -Wall -Wno-pointer-sign $(INC) $(SDLC) -c $< -o $@
+$(N)/main.o $(N)/panel.o $(N)/console.o $(N)/trace.o $(N)/files.o $(N)/menu.o: $(N)/%.o: host/%.c $(DEPH) | $(N)
+	$(CC) $(CFLAGS_) -DVIRCON32_ROOT='"$(PREFIX)/Vircon32"' -DV32EMU_DATA='"$(VROOT)/v32emu"' -Wall -Wno-pointer-sign $(INC) $(SDLC) -c $< -o $@
 $(W)/main.o $(W)/panel.o $(W)/console.o $(W)/trace.o: $(W)/%.o: host/%.c $(DEPH) | $(W)
 	$(EMCC) $(WEBC) -Wall -Wno-pointer-sign $(INC) -I$(SDL3_WEB)/include -c $< -o $@
 
@@ -155,6 +177,36 @@ test: $(if $(WEB),web-headless,headless)
 	$(if $(V32IO),bash tests/v32io.sh $(TC) $(V32IO) $(V32SIM) -- $(RUN))
 	$(if $(BASELINE),bash tests/compare.sh $(BASELINE) -- $(RUN) --paint)
 	$(if $(BASELINE),bash tests/compare.sh $(BASELINE) -- $(RUN) --paint --late-cart=@100)
+
+# What `make` has built, copied. Nothing is built here, so `sudo make sysinstall` leaves no files of root in the tree.
+#   make install       for you: the programs to ~/bin/bin.$(ARCH) if there is one, else ~/bin; the data to $(USRLIB) (~/.local/lib/v32emu)
+#   make sysinstall    for everyone: the programs to $(PREFIX)/bin, the data to $(VROOT)/v32emu (/usr/local/Vircon32/v32tools/v32emu). PREFIX=/opt/x: elsewhere;
+#                      DESTDIR=/tmp/pkg: for making a package
+# The data: StubBios.v32, used if there is no StandardBios.v32; the documents and the tutorial; v32page.py; and web/, if `make web` or `make ide` has made it.
+# What players have (~/.local/v32emu: cards, states, settings) is theirs: no rule here touches it.
+DATA = install -d $(1) && install -m 644 $(V32SIM)/bios/StubBios.v32 README*.md CHANGES.md $(1)/ && rm -rf $(1)/docs $(1)/tutorial $(1)/web $(1)/tools && \
+	cp -R docs tutorial $(1)/ && install -d $(1)/tools && install -m 755 tools/v32page.py $(1)/tools/ && \
+	if [ -f $(W)/embed.js ]; then install -d $(1)/web && for f in $(W)/*.html $(W)/embed.js $(W)/ide.js $(W)/media.js; do if [ -f $$f ]; then install -m 644 $$f $(1)/web/; fi; done; fi && \
+	chmod -R a+rX $(1)
+PROGRAMS = $(N)/v32emu $(N)/v32emu-headless
+HERE = $(if $(wildcard $(HOME)/bin/bin.$(ARCH)),$(HOME)/bin/bin.$(ARCH),$(HOME)/bin)
+built:
+	@test -x $(N)/v32emu && test -x $(N)/v32emu-headless || { echo "run make first (with the same options)"; exit 2; }
+	@test -f $(V32SIM)/bios/StubBios.v32 || { echo "no v32sim at V32SIM=$(V32SIM)"; exit 2; }
+install: built
+	install -d $(HERE) && install -m 755 $(PROGRAMS) $(HERE)/
+	@$(call DATA,$(USRLIB))
+	@echo "Installed v32emu and v32emu-headless in $(HERE), the data in $(USRLIB)"
+uninstall:
+	rm -f $(HERE)/v32emu $(HERE)/v32emu-headless
+	rm -rf $(USRLIB)
+sysinstall: built
+	install -d $(DESTDIR)$(PREFIX)/bin && install -m 755 $(PROGRAMS) $(DESTDIR)$(PREFIX)/bin/
+	@$(call DATA,$(DESTDIR)$(VROOT)/v32emu)
+	@echo "Installed v32emu and v32emu-headless in $(DESTDIR)$(PREFIX)/bin, the data in $(DESTDIR)$(VROOT)/v32emu"
+sysuninstall:
+	rm -f $(DESTDIR)$(PREFIX)/bin/v32emu $(DESTDIR)$(PREFIX)/bin/v32emu-headless
+	rm -rf $(DESTDIR)$(VROOT)/v32emu
 
 # make version: show it; make version VERSION=YYYYMMDD-dev: set it
 VERSION_NOW = $(shell sed -n 's/.*VERSION "\(.*\)".*/\1/p' host/version.h)
@@ -176,4 +228,4 @@ archive: clean
 clean:
 	rm -rf build tests/build
 
-.PHONY: ide all headless web web-headless test langcheck version archive clean
+.PHONY: built install uninstall sysinstall sysuninstall ide all headless web web-headless test langcheck version archive clean

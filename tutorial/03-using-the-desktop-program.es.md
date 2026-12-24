@@ -2,14 +2,15 @@
 
 # 3. Usar el programa de escritorio
 
-Este capítulo es el manual de `v32emu`, el programa de ventana: cómo arrancarlo, sus opciones y teclas, dónde guarda los archivos,
-los mandos y los dispositivos adicionales, el panel de depuración, el depurador y el grabador. La mayor parte se aplica también a la página web,
+Este capítulo es el manual de `v32emu`, el programa de ventana: cómo arrancarlo, sus opciones y teclas, el menú, dónde guarda los
+archivos y las tarjetas de memoria, los mandos y los dispositivos adicionales, el panel de depuración, el depurador y el grabador. La mayor parte se aplica también a la página web,
 que es el mismo código; donde la página difiere, los capítulos [7](07-building-for-the-web.es.md) a [9](09-inside-the-page.es.md) dicen
 cómo.
 
-En Linux, bajo un servidor X virtual (Xvfb), con pulsaciones de teclas simuladas, se probaron el panel, el depurador, la tecla del grabador, el
-dispositivo de teclado, los textos en español y una tarjeta de memoria nueva. El resto está tomado de `host/*.c`. No se probaron mandos reales,
-un ratón real, arrastrar y soltar, el sonido, macOS ni Windows.
+En Linux, bajo un servidor X virtual (Xvfb), con teclas y clics de ratón simulados, `tests/menu/menu.py`
+([capítulo 4](04-headless-and-tests.es.md)) ejecutó el menú, los estados guardados, las tarjetas de memoria, las carpetas y los ajustes;
+el panel, el depurador, la tecla del grabador, el dispositivo de teclado y los textos en español se probaron del mismo modo. El resto está
+tomado de `host/*.c`. No se probaron mandos reales, un ratón real, arrastrar y soltar, el sonido, macOS ni Windows.
 
 ## Contenido
 
@@ -19,7 +20,15 @@ un ratón real, arrastrar y soltar, el sonido, macOS ni Windows.
   - [Idioma](#idioma)
 - [Teclas](#teclas)
 - [Cargar archivos](#cargar-archivos)
+- [El menú](#el-menú)
+  - [Moverse por él](#moverse-por-él)
+  - [Sus páginas](#sus-páginas)
+  - [Estados guardados](#estados-guardados)
+- [Tus archivos](#tus-archivos)
+  - [El archivo de ajustes](#el-archivo-de-ajustes)
 - [Tarjetas de memoria](#tarjetas-de-memoria)
+  - [Qué tarjeta recibe un juego](#qué-tarjeta-recibe-un-juego)
+  - [Cambiar de tarjeta mientras el juego se ejecuta](#cambiar-de-tarjeta-mientras-el-juego-se-ejecuta)
 - [Mandos](#mandos)
 - [Dispositivos de teclado y ratón](#dispositivos-de-teclado-y-ratón)
 - [v32dev: almacenamiento y serie](#v32dev-almacenamiento-y-serie)
@@ -34,6 +43,7 @@ un ratón real, arrastrar y soltar, el sonido, macOS ni Windows.
   - [Matemáticas del anfitrión](#matemáticas-del-anfitrión)
 - [El depurador en la ventana](#el-depurador-en-la-ventana)
 - [Grabación V32TRACE](#grabación-v32trace)
+- [Por dentro: el menú y los archivos](#por-dentro-el-menú-y-los-archivos)
 - [Pruébalo](#pruébalo)
 
 ## Arrancarlo
@@ -48,7 +58,8 @@ se pierdan líneas de píxeles. La emulación va a 60 fotogramas por segundo sea
 de unos cuatro fotogramas no intenta recuperar el retraso.
 
 El título de la ventana es el nombre del archivo del cartucho. Los avisos breves (un mando encontrado, una grabación empezada, un error)
-aparecen durante seis segundos al pie de la imagen.
+aparecen durante seis segundos al pie de la imagen. Arrancado sin cartucho, el programa ejecuta la BIOS con el
+[menú](#el-menú) abierto. Tras [`make install` o `make sysinstall`](02-building.es.md#instalar), la orden es simplemente `v32emu`.
 
 ### La BIOS
 
@@ -56,15 +67,21 @@ Vircon32 no hace nada sin una BIOS. El programa toma la primera de estas:
 
 1. `-B FILE`
 2. la variable de entorno `V32BIOS`
-3. `StandardBios.v32` en el directorio del propio programa (no en el directorio actual)
+3. la elegida en el menú
+4. `StandardBios.v32` en el directorio del propio programa (no en el directorio actual)
+5. `StandardBios.v32` en `~/.local/v32emu/`, o en `~/.local/v32emu/bios/`
+6. donde la tiene el emulador oficial: `/usr/local/Vircon32/Emulator/Bios/StandardBios.v32` (con otro `PREFIX` al
+   compilar, bajo ese), o lo mismo relativo al programa, `../Vircon32/Emulator/Bios/`
+7. la StubBios que se instaló con v32emu
 
-No hay nada instalado junto a un programa recién compilado, así que o copias tu `StandardBios.v32` a `build/native/`, o defines
+Las dos primeras se toman tal cual: si el archivo no es una BIOS, no se prueba nada más. StubBios no muestra logotipo, así que el
+cartucho empieza de inmediato. Un programa compilado y no instalado solo tiene los lugares 1 a 6, así que en un ordenador sin el emulador oficial define
 
 ```sh
 export V32BIOS=$HOME/projects/v32sim/bios/StubBios.v32
 ```
 
-StubBios no muestra logotipo, así que el cartucho empieza de inmediato. Sin ninguna BIOS la ventana dice
+Sin ninguna BIOS la ventana dice
 `Sin BIOS: usa -B, o suelta StandardBios.v32 sobre la ventana` (en inglés, `No BIOS: use -B, or drop StandardBios.v32 on the window`). En ese caso se descarta un cartucho indicado en la línea de órdenes:
 suelta la BIOS y después el cartucho.
 
@@ -73,7 +90,7 @@ suelta la BIOS y después el cartucho.
 | opción | significado |
 |---|---|
 | `-B FILE` | la BIOS |
-| `-M FILE` | la tarjeta de memoria, en lugar de la propia de cada cartucho. Se crea si no existe |
+| `-M FILE` | la tarjeta de memoria, en lugar de la propia de cada juego. Se crea si no existe |
 | `--panel` | arrancar con el panel de depuración abierto |
 | `--features=LIST` | permitir solo algunas cosas ([más abajo](#restringir-funciones)) |
 | `--fixed-rng[=N]` | los mismos números aleatorios (semilla `N`, por defecto 1) y el mismo reloj en cada ejecución |
@@ -85,7 +102,7 @@ suelta la BIOS y después el cartucho.
 | `--v32trace[=PREFIX]` | grabar desde el principio |
 | `--v32trace-meta=FILE`, `--v32trace-labels=FILE` | dónde están los dos archivos de entrada del grabador |
 | `--v32trace-norestart`, `--v32trace-continue` | qué hace el grabador ante una trampa |
-| `--lang=en\|es\|fr` | el idioma de los textos propios de v32emu |
+| `--lang=en\|es\|fr` | el idioma de los textos propios de v32emu, incluido el menú |
 | un nombre que no empieza por `-` | el cartucho |
 
 No hay una opción `--help` como tal: cualquier opción que el programa no conozca, `--help` incluida, imprime el texto de uso y sale
@@ -93,8 +110,8 @@ con estado 1.
 
 ### Idioma
 
-Los textos propios de v32emu (los avisos, el panel, el texto de uso) existen en inglés, español y francés. La elección es, por orden:
-`--lang=es`, la variable de entorno `V32EMU_LANG`, los idiomas que el sistema operativo dice que prefieres (el primero de ellos
+Los textos propios de v32emu (el menú, los avisos, el panel, el texto de uso) existen en inglés, español y francés. La elección es, por
+orden: `--lang=es`, la variable de entorno `V32EMU_LANG`, el idioma elegido en el menú, los idiomas que el sistema operativo dice que prefieres (el primero de ellos
 que sea uno de los tres). Solo cuentan las dos primeras letras, así que `fr_FR.UTF-8` es francés, y cualquier cosa desconocida es inglés.
 
 ```sh
@@ -120,34 +137,128 @@ El depurador es el propio código de v32sim y responde en inglés, como la mayor
 | F10, Shift+F10, Ctrl+F10 | depurador: `next`, `step`, `finish` |
 | F11 | activar y desactivar la pantalla completa |
 | Ctrl+Alt+K, Ctrl+Alt+M | pasar el v32kbd o el v32mouse al puerto siguiente |
-| Esc | salir |
+| Esc | el [menú](#el-menú); Esc otra vez sigue con el juego |
+| Ctrl+Esc | el menú, también mientras el programa o el depurador tienen el teclado |
 | con el panel abierto: 1 a 4 | elegir la página |
 | con el panel abierto: P, y después N o I | pausar; en pausa, un fotograma o una instrucción |
 
 Las teclas del mando se toman por posición (*scancodes* de SDL: la tecla física, sea cual sea la letra que tu distribución imprima en ella), así que
-en un teclado francés AZERTY el botón B es la tecla marcada con W.
+en un teclado francés AZERTY el botón B es la tecla marcada con W. Las teclas del mando se pueden cambiar en el menú. Para salir del
+programa, elige **Salir** en el menú o cierra la ventana.
 
 ## Cargar archivos
 
 Se puede soltar un cartucho o una BIOS sobre la ventana. El programa los distingue por sus ocho primeros bytes (`V32-BIOS`),
 no por el nombre. En ambos casos la consola se enciende de nuevo con el archivo nuevo. Un cartucho que no se pueda usar se retira,
-y se muestra el motivo.
+y se muestra el motivo. También se puede elegir un cartucho en el menú, de la lista de los últimos que se jugaron o de una lista
+de archivos.
+
+## El menú
+
+Esc, o el botón Back de un mando físico (también Guide), detiene el juego y abre un menú sobre la imagen.
+
+| página principal | qué hace |
+|---|---|
+| **Seguir jugando** | cierra el menú (**Cerrar el menú** si no hay cartucho) |
+| **Reiniciar (F2)** | apagar y encender |
+| **Cartucho** | una página: cargar uno, sacarlo, los últimos |
+| **Tarjeta de memoria** | una página: [qué tarjeta está puesta](#tarjetas-de-memoria) |
+| **Guardar el estado**, **Cargar el estado** | [nueve ranuras](#estados-guardados) por cartucho; Izquierda y Derecha eligen la ranura |
+| **Controles**, **Imagen y sonido**, **Opciones** | páginas |
+| **Guardar una imagen de la pantalla** | una imagen de 640 x 360, como la dibuja la consola, en `screenshots/` |
+| **Salir** | termina el programa |
+
+### Moverse por él
+
+| teclado | mando físico | ratón | qué hace |
+|---|---|---|---|
+| Arriba, Abajo | cruceta | mover, rueda | elegir una línea |
+| Intro, Espacio | botón inferior, Start | clic izquierdo | hacerlo, o abrir la página |
+| Izquierda, Derecha | cruceta | | cambiar el valor de una línea que muestra `< >` al estar elegida |
+| Esc, Retroceso | botón derecho | clic derecho | atrás; desde la página principal, al juego |
+| PgUp, PgDn, Home, End | | | saltar |
+| una letra o una cifra | | | la siguiente línea que empiece por ella |
+| | Back, Guide | | cerrar el menú desde cualquier página |
+
+Cuando se cierra el menú, las teclas y botones que sigan pulsados no se pasan al juego hasta que se sueltan todos, así que el Intro que
+eligió **Seguir jugando** no pulsa Start.
+
+### Sus páginas
+
+| página | líneas |
+|---|---|
+| **Cartucho** | **Cargar un cartucho** (una lista de archivos), **Sacarlo**, hasta nueve de **Los últimos**, **Olvidar esta lista** |
+| **Tarjeta de memoria** | **Ahora:** el archivo en uso; **Cada juego con su tarjeta, creada sola**; **Otra tarjeta**; **Una tarjeta nueva y vacía**; **Sin tarjeta** |
+| **Controles** | qué mando toca el teclado; qué mando físico está en cada mando (Izquierda y Derecha los intercambian); **Teclas** y **Botones del control** (elige una línea y pulsa lo nuevo); **Teclas y botones como al principio**; el teclado y el ratón v32io, y cuánto se mueve el ratón para un paso |
+| **Imagen y sonido** | pantalla completa, tamaño de la ventana, imagen suavizada, sonido, volumen |
+| **Opciones** | idioma, BIOS, panel de depuración, **Parar en el depurador**, números aleatorios fijos, la coma flotante propia de este equipo, grabar un V32TRACE; la carpeta de tus archivos y la versión |
+
+Una tecla o un botón que ya tiene otra función se intercambia con ella. Esc, F1 a F12 y la tecla a la izquierda del `1` siguen
+siendo de v32emu, y Back y Guide siguen siendo del menú. La lista de archivos muestra carpetas y los archivos del tipo buscado
+(`.v32`, `.memc`), no aquellos cuyos nombres empiezan por un punto; `../` sube.
+
+### Estados guardados
+
+Un estado guardado es la consola entera en un archivo, `states/GAME-N.state`, en el formato de v32sim: **Cargar el estado** lo
+restaura, y también lo hace `restore FILE` en el depurador. Está ligado a la BIOS y al cartucho que lo escribieron; con otros, el aviso es
+`La ranura N no corresponde a este cartucho y esta BIOS` (en inglés, `Slot N does not go with this cartridge and BIOS`). Los archivos
+toman su nombre del nombre de archivo del cartucho, así que dos juegos que se llamen ambos `game.v32` usan los mismos nueve nombres.
+
+> [!WARNING]
+> Un estado incluye también la tarjeta de memoria. Al cargarlo, la tarjeta vuelve a quedar como estaba en aquel momento, y eso **se
+> escribe en el archivo de la tarjeta**: lo que el juego guardó después de crear el estado se pierde.
+
+## Tus archivos
+
+Todo lo que v32emu escribe para ti está en una carpeta, `~/.local/v32emu/` (en Windows `%APPDATA%\v32tools\v32emu\`, no probado),
+o en la carpeta que indique la variable de entorno `V32EMU_HOME`. Se crea cuando hace falta.
+
+| dentro | qué |
+|---|---|
+| `cards/` | tarjetas de memoria |
+| `states/` | estados guardados |
+| `screenshots/` | imágenes guardadas desde el menú (`.png`; `.bmp` con una SDL anterior a la 3.4) |
+| `traces/` | grabaciones V32TRACE |
+| `settings` | lo que se ajustó en el menú |
+
+`V32EMU_HOME` da a cada una de varias configuraciones su propia copia de todo esto, por ejemplo una para cada estudiante en una cuenta compartida:
+
+```sh
+V32EMU_HOME=$HOME/marking/ann v32emu ann/game.v32
+```
+
+`make uninstall` y `sysuninstall` no tocan esta carpeta.
+
+### El archivo de ajustes
+
+`settings` es texto plano, un `name=value` por línea; sin él, todo está como al principio. Después de cargar un cartucho una vez y
+no cambiar nada:
+
+```text
+card.game=One
+recent.0=/tmp/.../one/game.v32
+```
+
+El menú conserva el idioma, la BIOS, la pantalla completa, el tamaño de la ventana, la imagen suavizada, el sonido y el volumen, el panel de
+depuración, qué mando toca el teclado, las teclas y los botones, la última carpeta examinada y los cartuchos jugados por último. No conserva lo que
+hace que una ejecución difiera de otra: números aleatorios fijos, coma flotante, grabación, los dispositivos v32io, una tarjeta que no sea la del propio juego.
+Lo que diga la línea de órdenes tiene preferencia y no se conserva.
 
 ## Tarjetas de memoria
 
-Sin `-M`, cada cartucho recibe su propia tarjeta, con el nombre del archivo del cartucho (`game.v32` recibe `game.memc`), en el
-directorio que SDL asigna a una aplicación para sus datos. En Linux:
+### Qué tarjeta recibe un juego
 
-```text
-~/.local/share/v32tools/v32emu/game.memc
-```
+Sin `-M` ni una elección en el menú, cada cartucho tiene su propia tarjeta en `cards/`, creada vacía la primera vez y
+escrita al final de cada fotograma en el que el juego guardó. `game.v32` recibe `game.memc`.
 
-(`$XDG_DATA_HOME` cambia el comienzo de esa ruta. En macOS y Windows SDL usa los lugares habituales de esos sistemas; no se
-ha probado). La tarjeta se crea en blanco la primera vez y se escribe a medida que el programa guarda, al final del fotograma.
+El primer juego que usa un nombre se lo queda: el título de su definición de ROM se anota en los ajustes (`card.game=One` arriba). Si
+llega otro cartucho con el mismo nombre de archivo y **otro título**, recibe `game (TITLE).memc`, de modo que las entregas de dos
+estudiantes, ambas llamadas `game.v32`, no leen las partidas guardadas de la otra, siempre que sus títulos difieran. Con títulos iguales
+comparten la tarjeta; usa entonces `V32EMU_HOME` o `-M`. Un programa cuyo título cambies empieza con una tarjeta vacía; la antigua se puede
+elegir en el menú.
 
-> [!IMPORTANT]
-> La tarjeta se elige **solo por el nombre del archivo**. Dos cartuchos distintos que se llamen ambos `game.v32`, como las entregas
-> de dos estudiantes, comparten una tarjeta. Usa `-M` para mantenerlas separadas.
+Las tarjetas de v32emu anteriores a la 20261224 estaban en `~/.local/share/v32tools/v32emu/` (o bajo `$XDG_DATA_HOME`). Una tarjeta así se
+**copia** a `cards/` la próxima vez que se juega su cartucho, salvo que `cards/` ya tenga una o que `V32EMU_HOME` esté definida.
 
 `-M card.memc` usa un solo archivo para lo que se cargue, y lo crea si no está. Una tarjeta en blanco son los ocho bytes
 `V32-MEMC` seguidos de 1 MiB de ceros, así que un script también puede crear una:
@@ -156,13 +267,29 @@ ha probado). La tarjeta se crea en blanco la primera vez y se escribe a medida q
 { printf 'V32-MEMC'; head -c 1048576 /dev/zero; } > card.memc
 ```
 
+Un archivo que no tenga ese tamaño y ese comienzo se **rechaza y se deja como está**, y el juego funciona sin tarjeta:
+`Este archivo no es una tarjeta de memoria: se juega sin ella` (`This file is not a memory card: playing without one`). Un archivo vacío
+se convierte en una tarjeta. Si no se puede crear ninguna, el aviso es
+`No se pudo crear una tarjeta de memoria: no se guardará el progreso` (`Could not make a memory card: progress will not be saved`).
+
+### Cambiar de tarjeta mientras el juego se ejecuta
+
+En el menú, **Tarjeta de memoria** saca la tarjeta, pone otra o crea una nueva vacía (`game-2.memc`, y así sucesivamente), y el
+juego sigue sin reiniciarse. Según la especificación de Vircon32, una tarjeta puede entrar y salir con la consola encendida: el programa lee
+el IOPort `MEM_Connected` para saber si hay una. Lo que el juego había escrito se queda en el archivo de la tarjeta anterior. Un programa que
+solo mira la tarjeta al arrancar no advierte el cambio, y guarda en la tarjeta nueva lo que tiene en RAM.
+
+Una tarjeta elegida así (o con `-M`) se queda puesta, también para el cartucho siguiente, hasta que v32emu termina o se elige **Cada juego
+con su tarjeta, creada sola**.
+
 ## Mandos
 
 El mando 1 está siempre conectado y responde siempre al teclado (salvo que un v32kbd haya tomado el teclado). Los mandos físicos que
 SDL reconoce toman los mandos 1 a 4 en el orden en que se encuentran, así que el primero comparte el mando 1 con las teclas. Al desenchufar
-uno se desconecta su mando, salvo el mando 1. Un aviso indica el puerto y el nombre del mando físico.
+uno se desconecta su mando, salvo el que toca el teclado. Un aviso indica el puerto y el nombre del mando físico. **Controles**, en el
+menú, mueve los mandos físicos de un mando a otro y da otro al teclado. Back y Guide abren el menú.
 
-Los botones se asignan **por posición**, como en un mando de SNES, no por las letras impresas en tu mando:
+Al principio, los botones se asignan **por posición**, como en un mando de SNES, no por las letras impresas en tu mando:
 
 | Vircon32 | mando físico |
 |---|---|
@@ -185,7 +312,8 @@ ningún cambio en la consola. Los puertos se numeran desde 0 en las opciones y l
 ninguno. Un puerto ocupado por el otro dispositivo se salta, y los mandos físicos se mueven a los puertos que quedan libres.
 
 Con un teclado conectado, todas las teclas van al programa, F2 y Esc incluidas. Las teclas propias de v32emu funcionan entonces con Ctrl y Alt
-**izquierdos** mantenidos (`Ctrl+Alt+F2`, `` Ctrl+Alt+` ``, `Ctrl+Alt+P`), o en pausa. Los caracteres tecleados siguen la distribución
+**izquierdos** mantenidos (`Ctrl+Alt+F2`, `` Ctrl+Alt+` ``, `Ctrl+Alt+P`), o en pausa. El menú se abre con Ctrl+Esc; Windows
+se reserva esa combinación, y allí es Ctrl+Alt+Esc. Los caracteres tecleados siguen la distribución
 de teclado de tu sistema, así que `ñ`, `é` y las teclas muertas llegan como caracteres.
 
 Con un ratón conectado, haz clic en la imagen para cederle el puntero (ese clic no se transmite); `Ctrl+Alt` lo devuelve, igual
@@ -267,15 +395,24 @@ pulsas `R`.
 
 ## Restringir funciones
 
-`--features` admite una lista de nombres: `open`, `restart`, `panel`, `random`, `trace`, `fullscreen`, `devices`, `debugger`.
+`--features` admite una lista de nombres: `open`, `restart`, `panel`, `random`, `trace`, `fullscreen`, `devices`, `debugger`, `menu`.
 
 ```sh
-build/native/v32emu --features=restart,fullscreen game.v32        # solo estas
+build/native/v32emu --features=restart,fullscreen,menu game.v32   # solo estas
 build/native/v32emu --features=-debugger,-trace game.v32          # todas menos estas
 ```
 
-Una función que se omite pierde su tecla: `open` es arrastrar y soltar, `panel` abarca el panel, la pausa y el avance paso a paso, `devices` las dos
-rotaciones con `Ctrl+Alt`, y así sucesivamente. Las opciones de la línea de órdenes siguen funcionando. Ordena un quiosco o una demostración; no es un candado.
+Una función que se omite pierde su tecla y sus líneas en el menú: `open` es arrastrar y soltar y, en el menú, **Cartucho**, **Tarjeta de
+memoria** y la BIOS; `panel` abarca el panel, la pausa y el avance paso a paso; `devices` las dos rotaciones con `Ctrl+Alt` y las líneas de v32io;
+y así sucesivamente. Los estados guardados, las teclas, la imagen, el idioma y **Salir** se quedan en el menú diga lo que diga la lista. Las opciones de la
+línea de órdenes siguen funcionando.
+
+| para | lista | resultado |
+|---|---|---|
+| un aula donde los estudiantes juegan al cartucho que se les da | `-open,-debugger,-trace` | ningún otro cartucho ni tarjeta; el menú sigue teniendo estados y controles |
+| un quiosco | `-menu,-open,-restart,-panel,-debugger,-trace` | sin menú; **Esc termina el programa**, igual que cerrar la ventana |
+
+Una lista sin `-` debe nombrar `menu`, o no hay menú. Todo esto ordena un quiosco o una demostración; no es un candado.
 
 ## Ejecuciones que se repiten
 
@@ -299,7 +436,7 @@ respuestas son las de v32sim: `help`, `break`, `watch`, `step`, `next`, `finish`
 `x`, `set`, `asm`, `save`, `restore` y las demás. El [capítulo 15](15-the-debugger.es.md) lo trata a fondo.
 
 - Mientras el programa está detenido, lo que escribes es para el depurador. Mientras se ejecuta, para el programa.
-- Arriba y Abajo recuperan órdenes anteriores, PgUp y PgDn desplazan el texto, Esc borra la línea, Intro en una línea vacía repite el
+- Arriba y Abajo recuperan órdenes anteriores, PgUp y PgDn desplazan el texto, Esc borra la línea (Ctrl+Esc abre el menú), Intro en una línea vacía repite el
   último paso.
 - F2 reinicia y conserva los puntos de interrupción, así que puedes atrapar algo que ocurre al mismísimo principio.
 - `quit` cierra el depurador; el programa continúa.
@@ -313,12 +450,40 @@ que la consola.
 
 Esto es para cartuchos producidos por un traductor como SYStoV32. El grabador necesita dos archivos junto al cartucho,
 `NAME.v32trace.meta` y `NAME.labels.txt`, que escribe el traductor. Entonces F7 empieza y detiene una grabación, y F8 pone un
-marcador en ella; mientras tanto se muestra `REC` en la esquina. El resultado son `.trace.txt`, `.traps.txt` y `.blocks.txt`, en el
-directorio `Traces/` junto a las tarjetas de memoria, con el nombre del cartucho y la hora, más una copia llamada `NAME_latest`.
+marcador en ella; mientras tanto se muestra `REC` en la esquina. El resultado son `.trace.txt`, `.traps.txt` y `.blocks.txt`, en la
+carpeta `traces/` de [tus archivos](#tus-archivos), con el nombre del cartucho y la hora, más una copia llamada `NAME_latest`.
 `--v32trace=PREFIX` te deja elegir los nombres (y no hace copia `latest`).
 
 Para un cartucho sin esos archivos, F7 solo muestra `No se graba: ...` (`Not recording: ...`). F7 graba a partir de ese momento. Si quieres una
 grabación cuya línea de entrada se pueda reproducir desde el principio, usa `--v32trace`, o pulsa F2 después de F7.
+
+## Por dentro: el menú y los archivos
+
+El menú es `host/menu.c`, que no sabe nada del emulador, y las páginas en `host/main.c` (la sección encabezada «the
+menu»). Una página son tres cosas:
+
+```c
+typedef struct {
+    const char *title;                                 // in English: T() is applied when it is shown
+    void (*build)(void);                               // calls menu_add() for each line
+    void (*act)(int id, int turn);                     // Enter: turn 0; left and right on a MENU_TURN line: -1, 1
+} menu_page;
+```
+
+`build()` se llama de nuevo en cada dibujado y en cada evento, así que una página no guarda estado propio y siempre muestra cómo están
+las cosas: el **Cargar el estado** de una ranura aparece en gris porque `build` busca el archivo, no porque alguien se acordara de actualizarlo.
+`menu_open()` pone una página en una pequeña pila, `menu_back()` la quita. `menu_browse()` es una página que lista una carpeta, y
+`menu_capture()` espera la siguiente tecla o botón. Mientras el menú está abierto, `SDL_AppIterate` no ejecuta fotogramas. Para añadir una línea, añade
+un `menu_add()` al `build` de una página y un caso a su `act`, y su texto a `host/lang.c` ([capítulo 18](18-translating.es.md)).
+
+La marca `let_up` de `main.c` es lo que impide que un Intro mantenido llegue al juego: `menu_left()` la activa, e `input()` no pasa nada
+hasta que todas las teclas y botones asignados estén sueltos.
+
+`host/files.c` responde dónde están las cosas: la carpeta del usuario, la búsqueda de una BIOS (`files_bios`), la tarjeta de un cartucho
+(`files_card`, `files_usable_card`) y los ajustes, que se escriben en `settings.new` y después se renombra sobre el archivo antiguo.
+La página web no lo usa; guarda las tarjetas en el navegador ([capítulo 9](09-inside-the-page.es.md#las-tarjetas-de-memoria-en-indexeddb)). Una
+tarjeta se cambia con `v32_change_card()`, en `core/v32core.c` de v32sim, que descarga la antigua, carga la nueva y fija
+`MEM_Connected`.
 
 ## Pruébalo
 
@@ -327,8 +492,10 @@ grabación cuya línea de entrada se pueda reproducir desde el principio, usa `-
 2. Pulsa `P`, después `1`, después `I` unas cuantas veces. El desensamblado baja una instrucción cada vez, y los registros que escribió esa
    instrucción se ponen amarillos. `N` avanza un fotograma entero.
 3. Pulsa F9, escribe `backtrace` y después `continue`. La zona de texto muestra dónde estaba el programa, y el juego sigue.
-4. Ejecuta `build/native/v32emu --lang=es --panel game.v32`. Los nombres de las páginas y las cifras de carga están en español.
-5. Arranca con `-M new.memc`. El archivo aparece, con 1048584 bytes; compáralo con el que crea la orden de más arriba (`cmp`).
-6. Arranca con `--v32kbd` y pulsa F2: nada se reinicia, porque la tecla fue al programa. `Ctrl+Alt+F2` reinicia.
+4. Pulsa Esc, guarda el estado en la ranura 1, sigue jugando y cárgalo. Después mira en `~/.local/v32emu/states/`.
+5. Ejecuta `V32EMU_HOME=/tmp/h v32emu -B StubBios.v32 game.v32`, sal y compara `/tmp/h/cards/game.memc` con el archivo que crea la
+   orden de más arriba (`cmp`). Para un juego que no guarda nada al arrancar, son iguales.
+6. Arranca con `--v32kbd` y pulsa F2: nada se reinicia, porque la tecla fue al programa. `Ctrl+Alt+F2` reinicia, y
+   `Ctrl+Esc` abre el menú.
 
 Anterior: [Compilar el programa de escritorio](02-building.es.md) · Arriba: [Índice](README.es.md) · Siguiente: [El programa sin interfaz y las pruebas](04-headless-and-tests.es.md)

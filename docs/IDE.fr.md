@@ -2,7 +2,7 @@
 
 # L’IDE
 
-Un éditeur, `v32cc`, `v32c++`, `v32cs`, `V32BASIC`, `v32lua` et `v32as`, des éditeurs de textures, de musique et de sons, un empaqueteur de cartouches, l’émulateur et son débogueur dans une seule page web. Tout s’exécute dans le navigateur : pas de
+Un éditeur, `v32cc`, `v32c++`, `v32cs`, `V32BASIC`, `v32lua`, `v32as` et `v32opt`, des éditeurs de textures, de cartes de tuiles, de musique et de sons, un empaqueteur de cartouches, l’émulateur et son débogueur dans une seule page web. Tout s’exécute dans le navigateur : pas de
 programme serveur, rien à installer.
 
 | fichier | contenu |
@@ -11,12 +11,15 @@ programme serveur, rien à installer.
 | `v32ide.html` | tout dans un fichier, qui fonctionne aussi depuis le disque |
 
 ```
-make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC     # avec les options de `make web` ; v32cc et v32as compilés au préalable (make dans chacun)
+make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt     # avec les options de `make web` ; v32cc et v32as compilés au préalable (make dans chacun)
 ```
+
+`LANGS="c asm"` n’inclut que ces langages (parmi `c cpp cs bas lua asm`), et `V32OPT=` laisse de côté l’optimiseur. Avec tout, `ide.js` pèse environ 4 Mo ; avec `LANGS=asm`, 1,6 Mo, et avec `LANGS="c asm"`,
+2,5 Mo. Une page peut proposer encore moins de langages : voyez « Ce qu’une page peut décider ».
 
 Pour `media.js`, une fois `tools/ffmpeg-web.sh FFMPEG_SOURCE PREFIX`, puis ajoutez aussi `FFMPEG_WEB=PREFIX MEDIACONV=../MEDIAtoVIRCON`.
 
-`v32cc`, `v32c++`, `v32cs`, `V32BASIC`, `v32lua` et `v32as` sont les sources mêmes de ces projets, compilées en WebAssembly ; ce qu’ils acceptent et produisent est donc ce que fait la
+`v32cc`, `v32c++`, `v32cs`, `V32BASIC`, `v32lua`, `v32as` et `v32opt` sont les sources mêmes de ces projets, compilées en WebAssembly ; ce qu’ils acceptent et produisent est donc ce que fait la
 ligne de commande.
 
 ## Y travailler
@@ -32,6 +35,9 @@ et retirer des points d’arrêt pendant que le programme tourne ; il est arrê
 
 **Les projets** sont conservés dans le navigateur au fil de la frappe. **Exporter** donne un `.zip`, **Importer** (ou déposer des fichiers sur la page) en prend un, ou des fichiers
 isolés. Le stockage d’un navigateur se perd avec « effacer les données de site », et il est différent sur chaque ordinateur : exportez ce qui compte, ou utilisez un dossier.
+
+**Les fichiers** se créent avec **+** : `.png` crée une image, `.tmx` une carte de tuiles, `.tone` de la musique, `.wav` un enregistrement, et toute autre terminaison un fichier vide. Un nom avec un dossier (`gfx/ship.png`) l’y place ; les dossiers apparaissent
+et disparaissent avec les fichiers qu’ils contiennent. **Renommer** déplace un fichier de la même façon.
 
 **Ouvrir dossier** (Chrome, Edge) travaille au contraire sur un dossier de votre ordinateur : les fichiers y sont lus et enregistrés, et ce qu’un autre
 éditeur a modifié entre-temps est lu avant chaque compilation. Les noms commençant par un point, et les dossiers nommés `obj`, `bin`, `build` et
@@ -49,7 +55,7 @@ tous les navigateurs. Les changements restent dans le navigateur jusqu’à ce q
   bibliothèques (`.v32a`) ne sont pas disponibles ici. *Compiler le C avec v32c* (Options) prend de la même façon le C de l’ancien Unix, avec la bibliothèque C de v32c++.
 - **BASIC** : un projet avec des fichiers `.bas` passe par `V32BASIC -g`, `v32cc` et `v32as`. Le programme est `main.bas`, ou le seul fichier qu’aucun autre ne nomme dans `'$INCLUDE`.
 - **C#** : un projet avec des fichiers `.cs` passe par `v32cs -g`, tous ensemble, puis par `v32cc` et `v32as`. `--exceptions`, `--alloc=gc` et les options du même genre
-  se mettent dans Options. Il n’y a pas de `v32opt` dans l’IDE, `-O2` et les options semblables sont donc ignorées.
+  se mettent dans Options.
 - **Lua** : un projet avec des fichiers `.lua` et rien de ce qui précède passe par `v32lua -g`. Le programme est `main.lua`, ou le seul fichier qu’aucun autre
   ne nomme dans `--#include`. `--#texture`, `--#sound`, `--#tilemap` et `--#tone` fonctionnent comme sur la ligne de commande ; les autres options (`--int`, `--gc arena`...)
   se mettent dans Options. Les cartouches PICO-8 (`.p8`) et TIC-80 (`.tic`, ou Lua) sont compilées elles aussi.
@@ -60,7 +66,13 @@ tous les navigateurs. Les changements restent dans le navigateur jusqu’à ce q
   que les échantillons sont les mêmes dans tous les navigateurs. Opus, M4A, Windows Media, AU et VOC, ainsi que les images autres que PNG (JPEG,
   GIF, BMP, WebP, TGA, TIFF, PCX...), passent par **MEDIAtoVIRCON**, dans `media.js` (1,4 Mo), qu’une page charge quand un projet en a besoin pour la première fois. Sans ce fichier, on s’adresse au
   navigateur, et tous les navigateurs ne les connaissent pas tous.
-- **Cartes Tiled** : chaque calque d’un fichier `.tmx` devient `obj/LAYER.vmap`, pour des inclusions de type `embed`.
+- **Optimisation** : *Optimiser avec v32opt*, dans Options, place `v32opt` entre le compilateur et `v32as`, au niveau qui y est choisi ; les compilateurs écrivent alors leurs indications pour lui (`--emit-hints`). `-O2` et
+  les options semblables tapées parmi les options d’un compilateur veulent dire la même chose. Les points d’arrêt, l’exécution pas à pas et les variables fonctionnent aussi dans le programme optimisé, dans la mesure où les lignes existent encore. Les scripts de compilation de la ligne de commande produisent les deux
+  cartouches, `NAME.v32` et `NAMEOpt.v32` ; l’IDE produit celle que vous avez choisie. Les projets en assembleur sont assemblés tels qu’ils sont écrits.
+- **Cartes de tuiles** : `#tilemap` et ses équivalents nomment un calque d’un fichier `.tmx` (voir plus bas). Pour les lignes `embedded` et `datafile`, chaque calque est aussi là tel que `tiled2vircon` l’écrit : `obj/LAYER.vmap`, le
+  dossier qu’un fichier de compilation du projet donne à `tiled2vircon`, et `obj/MAP/LAYER.vmap`, qui tient séparé ce que plusieurs cartes appellent du même nom.
+- **Le même nom dans plusieurs dossiers** (`a/ball.png`, `b/ball.png`) : les sources qui nomment les fichiers (`#texture A "a/ball.png"`) obtiennent toujours les bons. Une `<rom-definition>` qui dit seulement `obj/ball.vtex` convient aux deux. Ce sont alors
+  les lignes de conversion du `Make.bat`, `Make.sh` ou `Makefile` du projet qui décident (elles sont lues, pas exécutées), et s’il n’y en a aucune, l’IDE prend le premier et avertit, en nommant les autres.
 - Les Makefiles et les scripts de compilation ne sont pas exécutés, mais certaines choses sont lues dans `Make.bat`, `Make.sh` et `Makefile` : à partir de quel fichier une texture ou un son de la définition de ROM est
   converti (`png2vircon art\ship\all.png -o obj\ship_all.vtex`), et si le C est compilé avec le `compile` d’origine, dont le dialecte est alors utilisé,
   ou avec `v32c` ; ainsi que les dossiers donnés avec `-I`.
@@ -97,6 +109,38 @@ select_region( SHIP_WALK_1 );           // les noms venant de l'éditeur
 ```
 
 Ce sont des fichiers ordinaires du projet, la ligne de commande le compile donc de la même façon.
+
+## Cartes de tuiles : les fichiers `.tmx`
+
+Un fichier `.tmx` est une carte de [Tiled](https://www.mapeditor.org), et s’ouvre dans un éditeur à part ; **+** avec un nom finissant par `.tmx` en crée une de 40 x 23 tuiles. Choisissez l’image qui contient
+les tuiles, côte à côte, et leur taille ; cliquez sur une tuile, ou faites glisser sur plusieurs, et peignez.
+
+| | | |
+|---|---|---|
+| pinceau, gomme, remplissage, rectangle | B E F R | avec la tuile ou le bloc de tuiles choisi |
+| sélection | S | Suppr la vide ; Ctrl+C, Ctrl+X et Ctrl+V en font un pinceau |
+| prélèvement | I, ou le bouton droit | prend une tuile sur la carte, ou plusieurs en faisant glisser |
+| affichage | + - molette, H, Espace+glisser | **Numéros** montre ce que lit le programme |
+
+Les calques sont listés comme ils sont empilés, celui du dessus en premier ; ceux qui sont au-dessus de celui qu’on peint sont affichés en pâle. **Taille…** change la taille de la carte, et Ctrl+Z annule cela aussi. Au bas du panneau se trouve la ligne qui fait entrer le
+calque dans le programme, dans le langage du projet :
+
+| | | une tuile |
+|---|---|---|
+| C, C++ | `#tilemap LEVEL "level.tmx" "Walls"` | `LEVEL[y][x]` |
+| C#  | `#tilemap level "level.tmx" "Walls"` | `level[y, x]` |
+| BASIC | `TILEMAP level, "level.tmx", "Walls"` | `level(y, x)` |
+| Lua | `--#tilemap LEVEL "level.tmx" "Walls"` | `tilemap.get(LEVEL, x, y)` |
+| assembleur | `%tilemap _level "level.tmx" "Walls"` | l’étiquette `_level`, ligne par ligne |
+
+(En assembleur, les noms commencent par `_`, comme toutes les étiquettes, et la ligne se place avant le code qui utilise ses constantes, derrière un saut qui la contourne.)
+
+Sans nom de calque, c’est le premier calque de la carte. `LEVEL_WIDTH`, `LEVEL_HEIGHT` (en tuiles), `LEVEL_TILE_WIDTH` et `LEVEL_TILE_HEIGHT` (en pixels) viennent avec. Les outils lisent eux-mêmes le `.tmx`, sur la ligne de commande
+aussi. Dans le dialecte du compilateur d’origine, la ligne est un tableau `embedded` du `.vmap`, que `tiled2vircon` produit sur la ligne de commande.
+
+Les numéros sont ceux de `tiled2vircon` : les tuiles se comptent à partir de 0, et une case vide vaut 0 elle aussi. Laissez donc vide la première tuile de l’image. Les tuiles retournées dans Tiled sont affichées retournées, mais le programme ne reçoit que leur numéro.
+Tout le reste de ce que Tiled garde dans le fichier (objets, propriétés, groupes, autres jeux de tuiles) reste tel quel. Les calques peuvent être enregistrés en CSV, en XML ou en Base64, sans compression, en zlib ou en gzip ; ce qui est modifié ici est écrit en CSV. Les cartes infinies et
+Zstandard ne sont pas lus.
 
 ## Musique et effets : les fichiers `.tone`
 
@@ -135,14 +179,51 @@ qui est ouverte. Supprimer le projet (Options) et recharger la page recommence �
 | `data-stock` | ce projet est compilé dans le dialecte du compilateur d’origine |
 | `data-storage="NAME"` | les pages de même nom partagent leurs projets, au lieu de celles d’un même dossier |
 | `data-features="LIST"` | les commandes de l’émulateur, comme dans [WEB.fr.md](WEB.fr.md) (par défaut `-open,-reload`) |
+| `data-languages`, `data-options` et d’autres | voyez la section suivante |
 | `data-bios="FILE"`, `data-fixed-rng[="N"]`, `data-lang="LL"` | comme dans WEB.fr.md |
 
 `ide.js` trouve `embed.js` dans son propre dossier. Les projets appartiennent à l’adresse web sur laquelle se trouve la *page*. Sur un même serveur, les pages de différentes personnes
 partagent cette adresse, un script d’une page pourrait donc lire les projets créés dans une autre, comme avec toute forme de stockage du navigateur.
 
+## Ce qu’une page peut décider
+
+Par défaut, tout est ouvert. Ces attributs du même `<div>` retirent des choses, les fixent ou en ajoutent :
+
+| attribut | |
+|---|---|
+| `data-languages="c,asm"` | les langages de cette page, parmi `c`, `cpp`, `cs`, `bas`, `lua`, `asm`. Le premier est celui avec lequel un nouveau visiteur commence. On ne peut pas créer de fichiers des autres, et les projets écrits dans ceux-ci ne sont pas compilés |
+| `data-templates="c,lab3.zip"` | ce que propose **Nouveau…** : des noms de points de départ intégrés (`c`, `sprite`, `map`, `cxx`, `cs`, `bas`, `lua`, `luasprite`, `asm`), et des fichiers `.zip` à côté de la page, affichés sous leur nom. Le premier est celui avec lequel un nouveau visiteur commence |
+| `data-actions="-import,-folder"` | les boutons : `projects` (la liste), `new`, `import`, `folder`, `export`, `options`, `get` (la cartouche), `build`, `add`, `rename`, `delete`, `wide`, et `log` (la sortie des outils) |
+| `data-editors="pixels,tiles"` | les éditeurs : `pixels`, `tiles`, `tone`, `wave`. Un fichier dont l’éditeur est écarté s’ouvre comme du texte, ou est seulement affiché |
+| `data-options="optimize,cc"` | ce que montre Options : `name`, `delete`, `stock`, `hosted`, `v32c`, `optimize`, et les lignes d’options `cc`, `cxx`, `bas`, `lua`, `cs`, `as`, `opt` |
+| `data-defaults='{"hosted":true}'` | comment un nouveau projet est réglé, avec les mêmes noms |
+| `data-fixed='{"cc":"-Wextra","optimize":"-O2"}'` | comment tout projet est compilé, quoi qu’on ait choisi auparavant. Options les montre grisés, ou pas du tout si `data-options` les écarte |
+| `data-readonly="given.*,lib/*"` | des fichiers qu’on peut lire ici, mais ni modifier, ni renommer, ni supprimer |
+| `data-features="LIST"` | les commandes propres à l’émulateur, comme dans [WEB.fr.md](WEB.fr.md) |
+
+Une liste donne soit ce qu’il doit y avoir (`"c,asm"`), soit, avec un signe moins devant chaque élément, ce qui est écarté (`"-cs,-bas"`) ; une liste vide écarte tout (sauf pour `data-features` : vide, c’est sa valeur par défaut). Écarter `debugger` de `data-features` supprime aussi les points d’arrêt. `data-options` et `data-fixed` sont indépendants : une page peut fixer `cc` sans le mentionner. Pour
+`data-defaults` et `data-fixed`, `stock`, `hosted` et `v32c` valent `true` ou `false`, `optimize` vaut `""`, `"-O1"`, `"-O2"`, `"-O3"` ou `"-Os"`, et les autres sont du texte.
+
+Trois pages à partir d’un seul `ide.js` :
+
+```html
+<!-- cours au niveau machine : assembleur seul, pas d’optimiseur, le débogueur et rien qui distraie -->
+<div data-v32ide data-languages="asm" data-options="name,delete" data-actions="-folder,-get" data-editors=""></div>
+
+<!-- semaine 5 : le squelette est fourni, son en-tête ne peut pas être modifié, les avertissements sont activés pour tous -->
+<div data-v32ide data-languages="c" data-project="week5" data-files="main.c,week5.h,tiles.png,level.tmx"
+     data-readonly="week5.h" data-fixed='{"cc":"-Wall -Wextra","hosted":false}' data-options="optimize"></div>
+
+<!-- un atelier libre : tous les langages, nos points de départ d’abord, optimisé sauf si quelqu’un le désactive -->
+<div data-v32ide data-templates="platformer.zip,shooter.zip,c,cxx,lua,bas" data-defaults='{"optimize":"-O2"}'></div>
+```
+
+Cela rend une page plus simple ; cela ne la rend pas sûre. Tout s’exécute dans le navigateur du visiteur : qui le veut peut ouvrir les outils du navigateur ou une autre copie de l’IDE. Ce qui est rendu doit être compilé et vérifié de nouveau de
+votre côté.
+
 ## À l’intérieur
 
 `ide/build.js` fabrique une cartouche à partir d’un ensemble de fichiers et ne connaît aucune page (`tests/ide.js` l’exécute dans Node) ; `ide/worker.js` l’exécute hors du thread de la page ;
-`ide/pixels.js`, `ide/tone.js` et `ide/wave.js` sont les éditeurs de textures, de musique et de sons, sans dépendances ; `ide/audio.js` et
+`ide/pixels.js`, `ide/tiles.js`, `ide/tone.js` et `ide/wave.js` sont les éditeurs de textures, de cartes de tuiles, de musique et de sons, sans dépendances ; `ide/tmx.js` lit et écrit les fichiers de Tiled ; `ide/audio.js` et
 `ide/audio/` décodent les sons et exécutent V32SYNTH en WebAssembly ; `ide/editor.mjs` est CodeMirror 6, assemblé par `tools/editor.sh` dans le `editor.js` versionné ; `ide/ide.js` est la page. Elle pilote l’émulateur par
 `window.v32emu` (fin de `web/page.js`), que d’autres pages peuvent aussi utiliser.

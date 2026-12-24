@@ -1,6 +1,21 @@
 # Changes
 
-## 20261224-dev
+## 20261224-dev, second build
+- **IDE: a tile map editor** for Tiled's `.tmx` files: brushes of one or many tiles, fill, rectangles, layers, undo. It writes the line that brings a layer into the program, in the project's language; the compilers and the
+  assembler read `.tmx` themselves now (`#tilemap` and its likes; v32cc, v32as, v32lua, v32cs, v32c++ and V32BASIC 20261224). A new C template has a map to walk on.
+- **IDE: v32opt**, in WebAssembly: a level in Options, and `-O2` typed for a compiler means the same. Breakpoints hold in the optimized program.
+- **IDE: a page can decide what it offers**: languages, templates (also its own, as `.zip`), buttons, editors, the options shown, set beforehand or fixed, files that cannot be changed. `make ide LANGS="c asm"` builds a smaller IDE.
+- IDE: **pictures and sounds with the same name in several folders**: C# projects with them did not build. A ROM definition that fits several files gives a warning that names them, and the conversion lines of a build
+  file are understood whatever stands for the converter (`"$TEXCONV" a/ball.png -o ...`).
+- **A menu in the desktop program**: Esc (it quit before), Ctrl+Esc, or Back on a controller. Cartridges and those played last, memory cards, nine save states, controls with keys of your own, picture and sound, options.
+- **`make install`, `make sysinstall`** and their opposites. The BIOS is also found in `/usr/local/Vircon32/Emulator/Bios/`, and an installed StubBios fills in when there is none.
+- **Your files are in `~/.local/v32emu/`** now: cards in `cards/`, traces, pictures, states and settings. Cards from the old place are copied when needed.
+- **Memory cards can be changed while a game runs** (in the menu), as the console allows. Two games with the same file name no longer share a card; a file that is no card, or an empty one, no longer throws the cartridge out.
+- `docs/BUILD.md`: every component and library, its version and license, and what needs it.
+- IDE: layers with the same name in several `.tmx` files are kept apart (`obj/MAP/LAYER.vmap`), and `tiled2vircon ... -o FOLDER` lines of a build file are followed. XML and Base64 layers are read too, not only CSV.
+- The machine-code example (`tutorial/examples/hex`) stays a patch, not applied.
+
+## 20261224-dev, first build
 - **Spanish and French**: the pages, the IDE with its editors and templates, and the desktop program (`--lang`, `$V32EMU_LANG`, `data-lang`, a menu in the page). The texts are in `lang/` and
   `host/lang.c`; `make langcheck` finds what is missing.
 - **A tutorial** in `tutorial/`: 19 chapters, with a small translator that is added to the IDE (`examples/v32pic`) and `v32as --hex` machine code as a language of the IDE (`examples/hex`), both as patches.

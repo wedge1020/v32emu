@@ -36,6 +36,9 @@ La console elle-même, son CPU, son GPU et son son, est décrite dans [v32ref](h
 | 17 | [Le code machine en hexadécimal](17-machine-code.fr.md) | `v32as --hex` en classe : trois configurations et des exercices |
 | 18 | [Traduire les pages et le programme](18-translating.fr.md) | Textes, langues, documents |
 | 19 | [Le maintenir en service](19-maintenance.fr.md) | Quoi recompiler et tester après un changement, les mises à jour, le dépannage |
+| | **Les cartes et l’offre de l’IDE** | |
+| 20 | [Les cartes de tuiles et Tiled](20-tile-maps.fr.md) | Le format `.tmx`, l’éditeur de cartes, `#tilemap` dans chaque langage |
+| 21 | [Décider de ce qu’offre une page](21-configuring-the-ide.fr.md) | Langages, boutons, options, fichiers verrouillés : à la compilation et dans la page |
 
 ```mermaid
 flowchart LR
@@ -46,9 +49,11 @@ flowchart LR
     c12 --> c13[13 Textures] & c14[14 Son] & c15[15 Débogueur]
     c11 --> c16[16 Un nouveau langage] --> c17[17 Code machine]
     c12 --> c18[18 Traduire]
+    c12 --> c20[20 Cartes de tuiles]
+    c10 --> c21[21 Ce qu’offre une page]
 ```
 
-**Si vous êtes pressé :** les chapitres 7, 8 et 10 mettent l’émulateur et l’IDE sur un serveur ; les chapitres 11 et 16 ajoutent un langage.
+**Si vous êtes pressé :** les chapitres 7, 8 et 10 mettent l’émulateur et l’IDE sur un serveur, et le chapitre 21 décide de ce qu’offrent ses pages ; les chapitres 11 et 16 ajoutent un langage.
 
 ## Les exemples
 

@@ -2,9 +2,9 @@
 
 # 10. The IDE: building it and working in it
 
-The IDE is one web page that holds an editor, the compilers and the assembler of the v32tools, editors for textures, music and sounds, a cartridge packer, the emulator and v32sim's debugger. All of it runs in the visitor's browser. A server only hands out files.
+The IDE is one web page that holds an editor, the compilers and the assembler of the v32tools, editors for textures, tile maps, music and sounds, the optimizer v32opt, a cartridge packer, the emulator and v32sim's debugger. All of it runs in the visitor's browser. A server only hands out files.
 
-This chapter builds it from the tool projects' sources and then works through it: a first project, an error, a breakpoint, a project of several files, the rules by which the IDE decides what it is compiling, and where your work is kept. How it does these things inside is the subject of chapters [11](11-inside-the-ide.md) and [12](12-editor-and-projects.md). The reference page is [docs/IDE.md](../docs/IDE.md).
+This chapter builds it from the tool projects' sources and then works through it: a first project, an error, a breakpoint, a project of several files, the rules by which the IDE decides what it is compiling, and where your work is kept. How it does these things inside is the subject of chapters [11](11-inside-the-ide.md) and [12](12-editor-and-projects.md). The reference page is [docs/IDE.md](../docs/IDE.md). What a page can leave out, fix or add is the subject of chapter [21](21-configuring-the-ide.md).
 
 ## Contents
 
@@ -44,10 +44,11 @@ The `Makefile` expects the projects side by side. Each has a variable for anothe
 | `V32LUA` | `../v32lua` | compiler and runtime sources, Lua libraries, `doc/API.md`, the synthesizer `v32synth.c` | no |
 | `V32CS` | `../v32cs` | compiler sources, C# library | no |
 | `V32CXX` | `../v32cxx` | v32c++ sources, its headers and C library | `src/parser.c` and `src/lexer.c` must exist |
+| `V32OPT` | `../v32opt` | optimizer sources; set it empty (`V32OPT=`) to leave the optimizer out | no |
 | `V32BASIC` | `../V32BASIC` | translator sources, runtime, `docs/USAGE.md` | no |
 | `MEDIACONV` | `../MEDIAtoVIRCON` | converter sources, only for `media.js` | no |
 
-The `Makefile` asks for tool trees dated 20261220 or later. The pages of this chapter were produced with v32cc and v32as `20261220-dev`, v32lua, v32cs and v32c++ `20261223-dev`, V32BASIC `20261222-dev` and MEDIAtoVIRCON `20261221-dev`.
+The `Makefile` asks for tool trees dated 20261224 or later. `LANGS="c asm"` puts in only these languages. That makes a smaller `ide.js`, and only the trees of these languages are needed, plus v32as and v32lua ([chapter 21](21-configuring-the-ide.md#what-make-ide-puts-in)).
 
 The reason two trees need a native build first: the C libraries of v32cc are Vircon32 object archives, made by running v32cc itself, and v32as's parser is generated code. The IDE's build compiles C to WebAssembly; it does not run the native steps of other projects.
 
@@ -69,16 +70,16 @@ make ide SDL3_WEB=$HOME/sdl3-web
 
 ```sh
 make ide SDL3_WEB=$HOME/sdl3-web V32CC=/src/v32cc V32AS=/src/v32as V32LUA=/src/v32lua \
-         V32CS=/src/v32cs V32CXX=/src/v32cxx V32BASIC=/src/V32BASIC
+         V32CS=/src/v32cs V32CXX=/src/v32cxx V32BASIC=/src/V32BASIC V32OPT=/src/v32opt
 ```
 
 `make ide` builds `embed.js` as well, since the IDE needs the emulator. Intermediate files go into `build/ide/`: one `.js` and `.wasm` pair per tool (`.wasm` is the compiled program, `.js` is the code that loads it; chapter [6](06-emscripten.md)) and `sdk/`, the headers and libraries the tools will see. The last step is a Python program, `tools/ide.py`, which puts everything together and prints the sizes:
 
 ```text
-ide.js: 3641 KB
-media.js: 1373 KB
+ide.js: 4112 KB
+media.js: 1379 KB
 ide.html: 0 KB
-v32ide.html: 8473 KB
+v32ide.html: 8983 KB
 ```
 
 ### media.js, the optional converter
@@ -95,7 +96,7 @@ make ide SDL3_WEB=$HOME/sdl3-web FFMPEG_WEB=$HOME/ffmpeg-web MEDIACONV=../MEDIAt
 Without `media.js` the IDE asks the browser to decode what it cannot read itself, and browsers differ in what they know.
 
 > [!NOTE]
-> `tools/ide.py` writes `media.js` whenever `build/ide/v32media.wasm` exists. After one build with `FFMPEG_WEB`, a later build without it still includes the old converter. `make clean` removes it.
+> `media.js` is written only by a build with `FFMPEG_WEB`. One from an earlier build stays in `build/web/`, not updated, until `make clean`.
 
 > [!IMPORTANT]
 > `media.js` contains parts of FFmpeg, under the LGPL 2.1 or later. If you give the file to others, that license applies to it. The banner at its top says so.
@@ -133,7 +134,7 @@ hello.v32: 376 words of program, 0 textures, 0 sounds, 2 KB, in 0.8 s
 
 The files exist only in the page's memory; `obj/` is a directory inside each tool's private file system (chapter [11](11-inside-the-ide.md#the-project-folder-in-memory)).
 
-**Build** (Ctrl+B) builds without starting. **Get .v32** downloads the last cartridge built. **New…** offers the templates: C (text and gamepad, or sprite and sound), Lua (the same two), C++, BASIC, C#, assembly, or nothing.
+**Build** (Ctrl+B) builds without starting. **Get .v32** downloads the last cartridge built. **New…** offers the templates: C (text and gamepad, sprite and sound, or a tile map to walk on), Lua (the same two), C++, BASIC, C#, assembly, or nothing.
 
 Once the emulator's picture has the keyboard, keys go to the game. Click in the source to give the keyboard back to the editor.
 
@@ -174,7 +175,7 @@ The keys work in the editor too. Breakpoints can be set and removed while the pr
 
 ## A project of several files
 
-**+** beside *Files* makes a file; the name may contain a folder, such as `src/square.c`. A name ending in `.png` makes an empty picture and opens the texture editor, `.tone` a small song, `.wav` a silent recording.
+**+** beside *Files* makes a file; the name may contain a folder, such as `src/square.c`. Folders come and go with the files in them, and **Rename** moves a file from one to another. A name ending in `.png` makes an empty picture and opens the texture editor, `.tmx` an empty tile map ([chapter 20](20-tile-maps.md)), `.tone` a small song, `.wav` a silent recording.
 
 Take a project laid out like this:
 
@@ -248,7 +249,7 @@ When BASIC or Lua has several candidates and none is `main` or named like the pr
 which file is the program? Call it main.lua, or --#include the others (a.lua, b.lua)
 ```
 
-Every `.tmx` map is converted before any of this, whatever the language: each layer becomes `obj/LAYER.vmap`. The map's layer format must be CSV.
+Every `.tmx` map is converted before any of this, whatever the language: each layer becomes `obj/LAYER.vmap` and `obj/MAP/LAYER.vmap`, for sources that include the converter's output. `#tilemap` and its likes read the `.tmx` itself ([chapter 20](20-tile-maps.md)).
 
 ## Options
 
@@ -260,12 +261,15 @@ Every `.tmx` map is converted before any of this, whatever the language: each la
 | Compile C as the stock compiler does | `v32cc --stock-mode`, one source file and what it includes |
 | Use the C library | `v32cc --hosted` |
 | Compile C through v32c | old Unix C, with v32c++'s C library |
-| More options for v32c, v32c++, V32BASIC, v32lua, v32cs, v32cc, v32as | added to that tool's command line; double quotes keep a word with spaces together |
+| Optimize with v32opt | no, `-O1`, `-O2`, `-O3` or `-Os`: `v32opt` between the compiler and `v32as` (not for assembly) |
+| More options for v32c, v32c++, V32BASIC, v32lua, v32cs, v32cc, v32as, v32opt | added to that tool's command line; double quotes keep a word with spaces together |
 | Delete this project | removes it and its files; for an opened folder, only the list entry |
 
-There is no v32opt in the IDE. For C#, `-O1` to `-O3` and `-Os` are removed, and the log says so.
+`-O2` and the like typed among the options of v32cc, v32cs, v32c++, V32BASIC or v32lua turn the optimizer on as well, if the menu says no (unless the page fixes the level). With it, the compilers write their hints (`--emit-hints`), the output pane has a `v32opt` line, and breakpoints still work as far as the lines still exist.
 
-The two boxes for the stock dialect and v32c start ticked when the build files call for them (next section). Once you press **Save** in the dialog, the stored values count, not the detection.
+A page can show only some of these fields, set them beforehand or fix them; a fixed one is greyed ([chapter 21](21-configuring-the-ide.md#data-options-data-defaults-data-fixed)).
+
+The two boxes for the stock dialect and v32c start ticked when the build files call for them (next section). **Save** stores such a box only if you changed it; otherwise the build files keep deciding.
 
 ## What is read from build files
 
@@ -276,7 +280,8 @@ The IDE does not run `make`, `Make.sh` or `Make.bat`: there is no shell and ther
 | written for the stock compiler | a line that runs `compile ... .c`, in a file that never says `v32cc` | stock dialect |
 | goes through v32c | the word `v32c`, `v32c++` or `v32cxx` outside comment lines | C is compiled through v32c |
 | header folders | `-I FOLDER` (without `..`) naming a folder of the project | `-I` for v32cc and v32c++ |
-| what a converted file is made from | a `...2vircon`, `...tovircon`, `...tovtex` or `...tovsnd` command with a source and `-o` | used to find textures and sounds |
+| what a converted file is made from | a command with a picture or sound and `-o` whose output ends in `.vtex` or `.vsnd`, or that is a `...2vircon` or similar converter | used to find textures and sounds |
+| where a map's layers go | such a command with a `.tmx` file (`tiled2vircon level.tmx -o obj/level`) | the layers are also made in that folder |
 
 For the last one, variables set in the same file are substituted (`set X=`, `X=`, `X ?=`, `export X=`), `\` continues a line, and `&&`, `||`, `;` separate commands. This line in a `Make.bat` tells the IDE that the definition's `obj\ship_all.vtex` is made from `art\ship\all.png`:
 
@@ -297,12 +302,12 @@ Natively you would first run `png2vircon` and `wav2vircon`. In the IDE the defin
 
 1. the path as written, then the same path with each picture or sound extension;
 2. the source named by a conversion line of a build file;
-3. a file with the same name in another folder, preferring the one whose folder names match best;
+3. a file with the same name in another folder, preferring the one whose folder names match best (if several match equally, the first is taken and a warning names them all);
 4. for `kenney_all`, a single file such as `graphics/kenney/all.png`.
 
 Textures are at most 1024 x 1024 pixels, a title at most 63 characters, and a BIOS has exactly one texture and one sound. A file that is not found gives an error that names it and says that no build file explains where it comes from.
 
-The texture, music and sound editors open when you click a `.png`, `.tone` or sound file. Chapters [13](13-textures.md) and [14](14-sound.md) are about them. **Wide** puts the emulator away to give them room.
+The texture, tile map, music and sound editors open when you click a `.png`, `.tmx`, `.tone` or sound file. Chapters [13](13-textures.md), [20](20-tile-maps.md) and [14](14-sound.md) are about them. **Wide** puts the emulator away to give them room.
 
 ## Open folder, Import and Export
 
@@ -321,7 +326,7 @@ Left out when reading a folder:
 
 Every other file is read, whatever its extension, because a program may be built from it: a level file `level1.lev` that an `#embed` names, for instance. A file of an unknown extension that looks like UTF-8 text opens in the editor.
 
-The automated test of the IDE exercises Open folder with the browser's private file system standing in for a disk folder, and Import folder with the interface removed. The real folder dialog, and Firefox and Safari, were not tried for this chapter.
+The automated test of the IDE exercises Open folder with the browser's private file system standing in for a disk folder, and Import folder with the interface removed. The real folder dialog was not tried for this chapter. Users report that the IDE works on Windows, and on macOS in Safari and Chrome; its author has tried Chromium and Firefox on Linux.
 
 ## Storage and its limits
 
@@ -366,6 +371,8 @@ The listed files are fetched from beside this page and copied into the visitor's
 | `data-bios`, `data-fixed-rng`, `data-lang` | BIOS file, repeatable random numbers, language of the page |
 
 `data-files` needs a server: a page opened from disk may not read the files beside it. A page may instead define `window.v32files["main.c"]` with the file in base64 in a script before `ide.js`, which the IDE looks at first.
+
+Other attributes leave out languages, buttons and editors, fix compiler options and lock given files: chapter [21](21-configuring-the-ide.md), with complete pages.
 
 To collect the work, have students use **Export** and submit the zip.
 

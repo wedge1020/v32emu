@@ -439,6 +439,8 @@ Estas no forman parte de `make test`. Los archivos `.js` se ejecutan bajo Node c
 | `audio.js TOOLS SOUNDS V32LUA` | todos los tipos de archivo de sonido (los crea `sounds.sh SOUNDS`; necesita ffmpeg), y canciones `.tone` frente a `v32tone` |
 | `page.py WEB ROMS V32IO DEBUGCART` | la página del emulador en Chromium: dispositivos, discos, terminal, depurador |
 | `pixels_page.py`, `tone_page.py`, `wave_page.py` | los editores de texturas, música y sonido en Chromium |
+| `tiles_page.py WEB` | el editor de mapas de baldosas, el optimizador y lo que puede decidir una página, en Chromium |
+| `menu/menu.py V32EMU BIOS TC` | el programa de ventana: el menú, los estados guardados, los ajustes, las carpetas y las tarjetas de memoria |
 | `ide_page.py WEB` | el IDE en Chromium |
 | `ide_firefox.py WEB FIREFOX GECKODRIVER` | el IDE en Firefox (necesita Selenium) |
 
@@ -456,7 +458,25 @@ ok    Make.sh, with variables
 ...
 ```
 
-De este segundo grupo, para este capítulo solo se ejecutó `ide_paths.js`.
+`menu.py` maneja la ventana real en un servidor X propio, que arranca él mismo: necesita Xvfb, `import` de ImageMagick y los
+paquetes de Python python-xlib y Pillow. `TC` es un directorio con `compile`, `assemble`, `packrom` e `include/`, con el que
+compila su cartucho de prueba (`tests/menu/save.c`, un programa que cuenta sus ejecuciones en la tarjeta de memoria). Pulsa teclas, hace clics
+y lee la pantalla y los archivos:
+
+```sh
+python3 tests/menu/menu.py build/native/v32emu StandardBios.v32 $HOME/tc
+```
+
+```text
+ok    Esc, Quit
+ok    a card of its own is made in ~/.local/v32emu/cards
+ok    what the program saved is there the next time
+...
+ok    the BIOS in Vircon32/Emulator/Bios
+all is well
+```
+
+Tardó unos dos minutos y medio. De este segundo grupo, para este capítulo se ejecutaron `ide_paths.js` y `menu.py`.
 
 ## Pruébalo
 

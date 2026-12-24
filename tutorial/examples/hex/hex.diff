@@ -1,11 +1,16 @@
 diff --git a/ide/build.js b/ide/build.js
-index f14ddd3..a628b7b 100644
+index f60678a..7933290 100644
 --- a/ide/build.js
 +++ b/ide/build.js
-@@ -268,6 +268,18 @@ function sources(files, name) {
-   return { all, kind, own, main, plusplus, cs, cxx, bas, c, lua, language: cs.length ? 'cs' : cxx.length ? 'cpp' : bas.length ? 'bas' : c.length ? 'c' : lua.length ? 'lua' : kind('asm').length ? 'asm' : '' };
+@@ -287,10 +287,22 @@ function sources(files, name) {
+   const cs = kind('cs'), plusplus = [...kind('cpp'), ...kind('cc'), ...kind('cxx')], first = l => Math.min(...l.map(main), 3);
+   const cxx = cs.length || first(kind('c')) < first(plusplus) ? [] : plusplus, bas = cs.length || cxx.length ? [] : kind('bas'), c = cs.length || cxx.length || bas.length ? [] : kind('c');
+   const lua = cs.length || cxx.length || bas.length || c.length ? [] : [...kind('lua'), ...kind('p8'), ...kind('tic')];
+-  return { all, kind, own, main, plusplus, cs, cxx, bas, c, lua, language: cs.length ? 'cs' : cxx.length ? 'cpp' : bas.length ? 'bas' : c.length ? 'c' : lua.length ? 'lua' : kind('asm').length ? 'asm' : '' };
++  return { all, kind, own, main, plusplus, cs, cxx, bas, c, lua, language: cs.length ? 'cs' : cxx.length ? 'cpp' : bas.length ? 'bas' : c.length ? 'c' : lua.length ? 'lua' : kind('asm').length || kind('hex').length ? 'asm' : '' };
  }
  
+ const LEVELS = ['-O1', '-O2', '-O3', '-Os'];             // of v32opt
 +// Machine code (.hex): v32as --hex writes no debug files, so the lines the debugger shows are found here: the words of each line, counted as
 +// v32as counts them. A line of a listing (OFFSET: ...) or a tag alone has none of its own
 +function hexLines(source, file) {
@@ -18,19 +23,19 @@ index f14ddd3..a628b7b 100644
 +  return bytes(out);
 +}
 +
- async function build({ name, files, options: chosen = {} }, tools, decodeAudio) {
+ async function build({ name, files, options: chosen = {}, only }, tools, decodeAudio) {
    const options = { ...chosen, stock: chosen.stock ?? forStock(files), v32c: chosen.v32c ?? forV32c(files) };
    const log = [], messages = [], started = Date.now();
-@@ -288,7 +300,7 @@ async function build({ name, files, options: chosen = {} }, tools, decodeAudio)
-     } catch (e) { throw new Wrong(`${f}: ${e.message}`, f); }
-     for (const m in layers) if (!files[m]) input[m] = layers[m].data;
+@@ -311,7 +323,7 @@ async function build({ name, files, options: chosen = {}, only }, tools, decodeA
+     const optimize = level && language && language !== 'asm' && tools.opt ? level : '', free = s => words(s).filter(o => !LEVELS.includes(o) && o !== '-O' && o !== '-O0'), hints = optimize ? ['--emit-hints'] : [];
+     if (level && !optimize) log.push(language === 'asm' ? tr('(v32opt works on what a compiler makes: assembly is built as it is written)') : tr('(this IDE was made without v32opt: built without {0})', level));
      const bios = own && definition(own.x).bios ? ['-b'] : [];
 -    let made = input, xml = null, assembly;
 +    let made = input, xml = null, assembly, machine = false;
      const byLua = lua.length > 0, byCxx = cxx.length > 0 || c.length > 0 && options.v32c;
      if (cs.length) {
        cs.sort((a, b) => main(a) - main(b) || (a < b ? -1 : 1));
-@@ -364,19 +376,24 @@ async function build({ name, files, options: chosen = {} }, tools, decodeAudio)
+@@ -387,9 +399,13 @@ async function build({ name, files, options: chosen = {}, only }, tools, decodeA
        log.push(...r.said.filter(l => l)); messages.push(...understand(r.said, top[0]));
        if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', 'v32lua', r.status)); return result; }
        made = r.files; assembly = `obj/${base}.asm`;
@@ -44,6 +49,10 @@ index f14ddd3..a628b7b 100644
 +      if (!a.length) throw new Wrong(tr('nothing to build: the project has no .c, .cpp, .cs, .bas, .lua, .asm or .hex file'));
        assembly = a.length === 1 ? a[0] : a.find(f => /^main\.asm$/i.test(nameOf(f))) || a.find(f => stem(nameOf(f)) === base);
        if (!assembly) throw new Wrong(tr('several .asm files: call the one to build main.asm'));
+     }
+@@ -409,13 +425,14 @@ async function build({ name, files, options: chosen = {}, only }, tools, decodeA
+       made = { ...made, [assembly]: r.files[assembly] };
+       for (const f in made) if (f.startsWith(assembly + '.')) delete made[f];                // v32cc's line tables, of the text before; v32as makes them anew from the ;@src marks
      }
 -    const args = ['-g', ...bios, ...words(options.as), assembly, '-o', `obj/${base}.vbin`, ...(made !== input ? [] : [`--rom-xml=obj/${base}.xml`]), '--no-build-scripts'];
 +    const args = machine ? ['--hex', ...words(options.as), assembly, '-o', `obj/${base}.vbin`] : ['-g', ...bios, ...words(options.as), assembly, '-o', `obj/${base}.vbin`, ...(made !== input ? [] : [`--rom-xml=obj/${base}.xml`]), '--no-build-scripts'];
@@ -71,19 +80,25 @@ index 7aae615..e763450 100644
        c || asm || script || cs || basic ? [breaks, gutter({ class: 'cm-breaks', markers: v => v.state.field(breaks), initialSpacer: () => dot, domEventHandlers: { mousedown(v, l) {
          const n = v.state.doc.lineAt(l.from).number, set = breakLines(v.state);
 diff --git a/ide/ide.js b/ide/ide.js
-index 5a71177..fcae034 100644
+index 704e6b8..07f6095 100644
 --- a/ide/ide.js
 +++ b/ide/ide.js
-@@ -12,7 +12,7 @@ const el = (html) => { const t = document.createElement('template'); t.innerHTML
- const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
- const { tr, many } = V32LANG; V32LANG.choose(set.lang);
+@@ -22,12 +22,12 @@ const ACTIONS = ['projects', 'new', 'import', 'folder', 'export', 'options', 'ge
+ const OPTIONS = ['name', 'delete', 'stock', 'hosted', 'v32c', 'optimize', 'cc', 'cxx', 'bas', 'lua', 'cs', 'as', 'opt'], shown = some(set.options, OPTIONS), FIXED = settings('fixed'), DEFAULTS = settings('defaults');
+ const EDITORS = some(set.editors, ['pixels', 'tiles', 'tone', 'wave']);
+ const LOCKED = (set.readonly || '').split(',').map(s => s.trim()).filter(Boolean).map(p => new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i')), locked = f => LOCKED.some(r => r.test(f));
+-const kindOf = f => ({ c: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', cs: 'cs', bas: 'bas', bi: 'bas', lua: 'lua', p8: 'lua', tic: 'lua', asm: 'asm' })[extension(f)];
++const kindOf = f => ({ c: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', cs: 'cs', bas: 'bas', bi: 'bas', lua: 'lua', p8: 'lua', tic: 'lua', asm: 'asm', hex: 'asm' })[extension(f)];
+ const barred = f => { const k = kindOf(f); return !!k && !LANGUAGES.includes(k); };
+ const titles = () => LANGUAGES.map(V32BUILD.title).join(', ');
+ 
  const { extension, nameOf, stem } = V32BUILD, bytes = s => new TextEncoder().encode(s), text = b => new TextDecoder().decode(b);
 -const textual = /^(c|h|cs|cpp|cc|cxx|hpp|hh|hxx|bas|bi|asm|inc|p8|regions|xml|txt|md|tone|csv|tmx|tsx|json|lua|py|sh|bat|mk|meta)$/, opaque = /^(png|jpe?g|gif|bmp|webp|tga|tiff?|pcx|p[pgb]m|xpm|ico|wav|ogg|mp3|flac|aiff?|opus|m4a|aac|wma|au|voc|vtex|vsnd|vmap|tic|zip)$/;
 +const textual = /^(c|h|cs|cpp|cc|cxx|hpp|hh|hxx|bas|bi|asm|inc|hex|p8|regions|xml|txt|md|tone|csv|tmx|tsx|json|lua|py|sh|bat|mk|meta)$/, opaque = /^(png|jpe?g|gif|bmp|webp|tga|tiff?|pcx|p[pgb]m|xpm|ico|wav|ogg|mp3|flac|aiff?|opus|m4a|aac|wma|au|voc|vtex|vsnd|vmap|tic|zip)$/;
  const isText = f => textual.test(extension(f)) || /^(makefile|readme|license)$/i.test(nameOf(f)) || !opaque.test(extension(f)) && !!files[f] && looksText(files[f]);
  const looksText = d => {                               // a file of the project's own kind, level.lev perhaps: is it something to read?
    const some = d.subarray(0, 4000); if (some.some(b => b < 32 && b !== 9 && b !== 10 && b !== 13 || b === 127)) return false;
-@@ -208,7 +208,7 @@ async function openProject(n) {
+@@ -226,7 +226,7 @@ async function openProject(n) {
    try { localStorage.setItem('v32ide:' + drawer, n); } catch (e) {}
    await listProjects(); listFiles(); showFile(files[about.file] ? about.file : first());
  }
@@ -93,14 +108,14 @@ index 5a71177..fcae034 100644
    const l = await kept.projects(); $('projects').innerHTML = l.map(n => `<option>${esc(n)}</option>`).join(''); $('projects').value = name;
  }
 diff --git a/ide/templates.js b/ide/templates.js
-index 8068ada..68f5766 100644
+index bbd4bfa..e52ce49 100644
 --- a/ide/templates.js
 +++ b/ide/templates.js
-@@ -307,6 +307,15 @@ static class Program
+@@ -376,6 +376,15 @@ static class Program
      }
  }
  `, 'ball.png': await ball(), 'bounce.wav': bounce(), 'tunes.tone': V32TONE.blank(), 'ball.regions': 'WHOLE 0 0 31 31 0 0\n', 'ball_regions.cs': V32PIXELS.code(V32PIXELS.parse('WHOLE 0 0 31 31 0 0\n'), 'ball', 'cs') }) },
-+hex: { get what() { return tr('Machine code: a color, word by word'); }, files: async () => ({ 'main.hex': `; ${tr('A blue screen, written as the words that the CPU reads.')}
++hex: { language: 'asm', get what() { return tr('Machine code: a color, word by word'); }, files: async () => ({ 'main.hex': `; ${tr('A blue screen, written as the words that the CPU reads.')}
 +; ${tr('A word is: opcode (6 bits), immediate bit, R1 (4), R2 (4), mode (3), port (14)')}
 +
 +4E000000 FF803000       ; mov  R0, 0xFF803000   ${tr('(alpha, blue, green, red)')}
@@ -113,10 +128,10 @@ index 8068ada..68f5766 100644
  
  %title "Hello, assembly"
 diff --git a/lang/ide.es.json b/lang/ide.es.json
-index 04be059..4d5d573 100644
+index 10923e5..ab11735 100644
 --- a/lang/ide.es.json
 +++ b/lang/ide.es.json
-@@ -114,7 +114,7 @@
+@@ -111,7 +111,7 @@
   "(C project: the .asm files are not built by themselves)": "(proyecto C: los archivos .asm no se ensamblan por separado)",
   "(the build file here calls the stock compiler, so this is compiled in its dialect: see Options)": "(el archivo de compilación llama al compilador original, así que se compila en su dialecto: ver Opciones)",
   "which file is the program? Call it main.lua, or --#include the others ({0})": "¿qué archivo es el programa? Llámalo main.lua, o incluye los demás con --#include ({0})",
@@ -125,12 +140,12 @@ index 04be059..4d5d573 100644
   "several .asm files: call the one to build main.asm": "hay varios archivos .asm: llama main.asm al que se deba ensamblar",
   "{0} {1} is not in the project, nor a file it could be made from: the ROM definition names it, and no Make.bat, Make.sh or Makefile here says which file is converted into it": "{0} {1} no está en el proyecto, ni tampoco un archivo del que se pueda obtener: la definición de ROM lo nombra, y ningún Make.bat, Make.sh o Makefile de aquí dice qué archivo se convierte en él",
   "texture": "textura",
-@@ -464,5 +464,12 @@
-  "A program can have 64 instruments at most": "Un programa puede tener como máximo 64 instrumentos",
-  "{0} is used by {1}: change those channels first": "{0} se usa en {1}: cambia antes esos canales",
-  "'{0}' cannot be the name: use letters, digits and _, not starting with a digit, and not a name already in the file": "«{0}» no puede ser el nombre: usa letras, cifras y _, sin empezar por cifra, y que no esté ya en el archivo",
-- "(a .c file is the program here, so this is a C project: {0} not built)": "(aquí el programa es un archivo .c, así que es un proyecto en C: no se compila {0})"
-+ "(a .c file is the program here, so this is a C project: {0} not built)": "(aquí el programa es un archivo .c, así que es un proyecto en C: no se compila {0})",
+@@ -536,5 +536,12 @@
+  "the tiles, by their numbers in the picture: 0 is empty, 1 grass, 2 brick": "las baldosas, por sus números en la imagen: 0 es vacío, 1 hierba, 2 ladrillo",
+  "is there brick at this pixel?": "¿hay ladrillo en este píxel?",
+  "a step only where all four corners stay out of the brick": "un paso solo donde las cuatro esquinas quedan fuera del ladrillo",
+- "This page has a mistake": "Esta página tiene un error"
++ "This page has a mistake": "Esta página tiene un error",
 + "several .hex files: call the one to build main.hex": "varios archivos .hex: llama main.hex al que hay que compilar",
 + "Machine code: a color, word by word": "Código máquina: un color, palabra a palabra",
 + "A blue screen, written as the words that the CPU reads.": "Una pantalla azul, escrita con las palabras que lee la CPU.",
@@ -140,10 +155,10 @@ index 04be059..4d5d573 100644
 + "back to the third instruction: the program begins at 0x20000000": "vuelta a la tercera instrucción: el programa empieza en 0x20000000"
  }
 diff --git a/lang/ide.fr.json b/lang/ide.fr.json
-index 6ecbced..03249b1 100644
+index 03b4061..fecccd3 100644
 --- a/lang/ide.fr.json
 +++ b/lang/ide.fr.json
-@@ -114,7 +114,7 @@
+@@ -111,7 +111,7 @@
   "(C project: the .asm files are not built by themselves)": "(projet C : les fichiers .asm ne sont pas assemblés à part)",
   "(the build file here calls the stock compiler, so this is compiled in its dialect: see Options)": "(le fichier de compilation appelle le compilateur d’origine : compilé dans son dialecte, voir Options)",
   "which file is the program? Call it main.lua, or --#include the others ({0})": "quel fichier est le programme ? Appelez-le main.lua, ou incluez les autres avec --#include ({0})",
@@ -152,12 +167,12 @@ index 6ecbced..03249b1 100644
   "several .asm files: call the one to build main.asm": "plusieurs fichiers .asm : appelez main.asm celui qu’il faut assembler",
   "{0} {1} is not in the project, nor a file it could be made from: the ROM definition names it, and no Make.bat, Make.sh or Makefile here says which file is converted into it": "{0} {1} ne figure pas dans le projet, ni aucun fichier dont on pourrait le tirer : la définition de ROM le nomme, et aucun Make.bat, Make.sh ou Makefile ici ne dit quel fichier est converti pour l’obtenir",
   "texture": "texture",
-@@ -464,5 +464,12 @@
-  "A program can have 64 instruments at most": "Un programme peut avoir 64 instruments au plus",
-  "{0} is used by {1}: change those channels first": "{0} est utilisé par {1} : modifiez d’abord ces canaux",
-  "'{0}' cannot be the name: use letters, digits and _, not starting with a digit, and not a name already in the file": "« {0} » ne peut pas être le nom : utilisez des lettres, des chiffres et _, sans commencer par un chiffre, et un nom absent du fichier",
-- "(a .c file is the program here, so this is a C project: {0} not built)": "(ici, le programme est un fichier .c : c’est donc un projet en C, et {0} n’est pas construit)"
-+ "(a .c file is the program here, so this is a C project: {0} not built)": "(ici, le programme est un fichier .c : c’est donc un projet en C, et {0} n’est pas construit)",
+@@ -536,5 +536,12 @@
+  "the tiles, by their numbers in the picture: 0 is empty, 1 grass, 2 brick": "les tuiles, par leurs numéros dans l’image : 0 est vide, 1 herbe, 2 brique",
+  "is there brick at this pixel?": "y a-t-il de la brique à ce pixel ?",
+  "a step only where all four corners stay out of the brick": "un pas seulement là où les quatre coins restent hors de la brique",
+- "This page has a mistake": "Cette page contient une erreur"
++ "This page has a mistake": "Cette page contient une erreur",
 + "several .hex files: call the one to build main.hex": "plusieurs fichiers .hex : appelez main.hex celui qu’il faut construire",
 + "Machine code: a color, word by word": "Code machine : une couleur, mot à mot",
 + "A blue screen, written as the words that the CPU reads.": "Un écran bleu, écrit avec les mots que lit le CPU.",

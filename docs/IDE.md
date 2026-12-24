@@ -2,7 +2,7 @@
 
 # The IDE
 
-An editor, `v32cc`, `v32c++`, `v32cs`, `V32BASIC`, `v32lua` and `v32as`, editors for textures, music and sounds, a cartridge packer, the emulator and its debugger in one web page. Everything runs in the browser: no
+An editor, `v32cc`, `v32c++`, `v32cs`, `V32BASIC`, `v32lua`, `v32as` and `v32opt`, editors for textures, tile maps, music and sounds, a cartridge packer, the emulator and its debugger in one web page. Everything runs in the browser: no
 server program, nothing to install.
 
 | file | what |
@@ -11,12 +11,15 @@ server program, nothing to install.
 | `v32ide.html` | all in one file, also works from disk |
 
 ```
-make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC     # with the options of `make web`; v32cc and v32as built before (make in each)
+make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt     # with the options of `make web`; v32cc and v32as built before (make in each)
 ```
+
+`LANGS="c asm"` puts in only these languages (of `c cpp cs bas lua asm`), and `V32OPT=` leaves the optimizer out. With everything `ide.js` is about 4 MB; with `LANGS=asm` 1.6 MB, `LANGS="c asm"`
+2.5 MB. A page can offer fewer languages still: see "What a page can decide".
 
 For `media.js`, once `tools/ffmpeg-web.sh FFMPEG_SOURCE PREFIX`, then `FFMPEG_WEB=PREFIX MEDIACONV=../MEDIAtoVIRCON` as well.
 
-`v32cc`, `v32c++`, `v32cs`, `V32BASIC`, `v32lua` and `v32as` are those projects' own sources, compiled to WebAssembly, so what they accept and produce is what the
+`v32cc`, `v32c++`, `v32cs`, `V32BASIC`, `v32lua`, `v32as` and `v32opt` are those projects' own sources, compiled to WebAssembly, so what they accept and produce is what the
 command line does.
 
 ## Working in it
@@ -32,6 +35,9 @@ and taken away while the program runs; it is stopped for a moment.
 
 **Projects** are kept in the browser as you type. **Export** gives a `.zip`, **Import** (or dropping files on the page) takes one, or single
 files. A browser's storage is lost with "clear site data", and is another one on each computer: export what matters, or use a folder.
+
+**Files** are made with **+**: `.png` makes a picture, `.tmx` a tile map, `.tone` music, `.wav` a recording, anything else an empty file. A name with a folder (`gfx/ship.png`) puts it there; folders come
+and go with the files in them. **Rename** moves a file the same way.
 
 **Open folder** (Chrome, Edge) works on a folder of your computer instead: files are read from it and saved to it, and what another
 editor has changed meanwhile is read before each build. Names beginning with a dot, and folders named `obj`, `bin`, `build` and
@@ -49,7 +55,7 @@ every browser. Changes stay in the browser until you **Export**.
   libraries (`.v32a`) are not available here. *Compile C through v32c* (Options) takes old Unix C the same way, with v32c++'s C library.
 - **BASIC**: a project with `.bas` files goes through `V32BASIC -g`, `v32cc` and `v32as`. The program is `main.bas`, or the only file that no other one names in `'$INCLUDE`.
 - **C#**: a project with `.cs` files goes through `v32cs -g`, all of them together, then `v32cc` and `v32as`. `--exceptions`, `--alloc=gc` and the like
-  go into Options. There is no `v32opt` in the IDE, so `-O2` and the like are left out.
+  go into Options.
 - **Lua**: a project with `.lua` files and none of the above goes through `v32lua -g`. The program is `main.lua`, or the only file that no other one
   names in `--#include`. `--#texture`, `--#sound`, `--#tilemap` and `--#tone` work as on the command line; more options (`--int`, `--gc arena`...)
   go into Options. PICO-8 (`.p8`) and TIC-80 (`.tic`, or Lua) cartridges are compiled as well.
@@ -60,7 +66,13 @@ every browser. Changes stay in the browser until you **Export**.
   the samples are the same in every browser. Opus, M4A, Windows Media, AU and VOC, and pictures other than PNG (JPEG,
   GIF, BMP, WebP, TGA, TIFF, PCX...) go through **MEDIAtoVIRCON**, in `media.js` (1.4 MB), which a page loads when a project first needs it. Without that file the browser
   is asked, and not every browser knows them all.
-- **Tiled maps**: each layer of a `.tmx` file becomes `obj/LAYER.vmap`, for `embed`-style includes.
+- **Optimizing**: *Optimize with v32opt* in Options puts `v32opt` between the compiler and `v32as`, with the level chosen there; the compilers then write their hints for it (`--emit-hints`). `-O2` and the
+  like typed among the options of a compiler mean the same. Breakpoints, stepping and variables work in the optimized program too, as far as the lines still exist. The build scripts of the command line make both
+  cartridges, `NAME.v32` and `NAMEOpt.v32`; the IDE makes the one you chose. Assembly projects are assembled as they are written.
+- **Tile maps**: `#tilemap` and its likes name a layer of a `.tmx` file (below). For `embedded` and `datafile` lines each layer is also there as `tiled2vircon` writes it: `obj/LAYER.vmap`, the
+  folder that a build file of the project gives `tiled2vircon`, and `obj/MAP/LAYER.vmap`, which keeps apart what several maps call the same.
+- **The same name in several folders** (`a/ball.png`, `b/ball.png`): sources that name the files (`#texture A "a/ball.png"`) always get the right ones. A `<rom-definition>` that only says `obj/ball.vtex` fits both. Then the
+  conversion lines of the project's `Make.bat`, `Make.sh` or `Makefile` decide (they are read, not run), and without any the IDE takes the first and warns, naming the others.
 - Makefiles and build scripts are not run, but some things are read from `Make.bat`, `Make.sh` and `Makefile`: which file a texture or sound of the ROM definition is
   converted from (`png2vircon art\ship\all.png -o obj\ship_all.vtex`), and whether C is compiled with the stock `compile`, whose dialect is then used,
   or through `v32c`; and the folders given with `-I`.
@@ -97,6 +109,38 @@ select_region( SHIP_WALK_1 );           // the names from the editor
 ```
 
 These are ordinary files of the project, so the command line builds it just the same.
+
+## Tile maps: `.tmx` files
+
+A `.tmx` file is a map of [Tiled](https://www.mapeditor.org), and opens in an editor of its own; **+** with a name that ends in `.tmx` makes one of 40 x 23 tiles. Choose the picture that holds
+the tiles, side by side, and their size; click a tile, or drag over several, and paint.
+
+| | | |
+|---|---|---|
+| brush, eraser, fill, rectangle | B E F R | with the tile or the block of tiles that was chosen |
+| select | S | Delete empties it; Ctrl+C, Ctrl+X and Ctrl+V make a brush of it |
+| pick | I, or the right button | takes a tile, or by dragging several, from the map |
+| view | + - wheel, H, Space+drag | **Numbers** shows what the program reads |
+
+Layers are listed as they lie, the upper one first; those above the one being painted are shown pale. **Size** changes the map's size, and Ctrl+Z undoes that too. At the bottom of the panel stands the line that brings the
+layer into the program, in the project's language:
+
+| | | a tile |
+|---|---|---|
+| C, C++ | `#tilemap LEVEL "level.tmx" "Walls"` | `LEVEL[y][x]` |
+| C#  | `#tilemap level "level.tmx" "Walls"` | `level[y, x]` |
+| BASIC | `TILEMAP level, "level.tmx", "Walls"` | `level(y, x)` |
+| Lua | `--#tilemap LEVEL "level.tmx" "Walls"` | `tilemap.get(LEVEL, x, y)` |
+| assembly | `%tilemap _level "level.tmx" "Walls"` | the label `_level`, row by row |
+
+(In assembly the names begin with `_`, as all labels do, and the line stands before the code that uses its constants, behind a jump over it.)
+
+Without a layer's name it is the map's first layer. `LEVEL_WIDTH`, `LEVEL_HEIGHT` (in tiles), `LEVEL_TILE_WIDTH` and `LEVEL_TILE_HEIGHT` (in pixels) come with it. The tools read the `.tmx` themselves, on the command line
+too. In the stock compiler's dialect the line is an `embedded` array of the `.vmap`, which `tiled2vircon` makes on the command line.
+
+The numbers are `tiled2vircon`'s: the tiles count from 0, and an empty place is 0 as well. So leave the picture's first tile empty. Tiles flipped in Tiled are shown flipped, but the program gets only their number.
+Everything else that Tiled keeps in the file (objects, properties, groups, more tilesets) stays as it is. Layers may be stored as CSV, XML or Base64, plain, zlib or gzip; what is changed here is written as CSV. Infinite maps and
+Zstandard are not read.
 
 ## Music and effects: `.tone` files
 
@@ -135,14 +179,51 @@ is opened. Deleting the project (Options) and reloading the page starts over. Th
 | `data-stock` | that project is compiled in the stock compiler's dialect |
 | `data-storage="NAME"` | pages with the same name share their projects, instead of those in the same folder |
 | `data-features="LIST"` | the emulator's controls, as in [WEB.md](WEB.md) (default `-open,-reload`) |
+| `data-languages`, `data-options` and more | see the next section |
 | `data-bios="FILE"`, `data-fixed-rng[="N"]`, `data-lang="LL"` | as in WEB.md |
 
 `ide.js` finds `embed.js` in its own folder. Projects belong to the web address the *page* is on. On one server, pages of different people
 share that address, so a script in one page could read the projects made in another, as with every kind of browser storage.
 
+## What a page can decide
+
+By default everything is open. These attributes of the same `<div>` leave things out, fix them, or add to them:
+
+| attribute | |
+|---|---|
+| `data-languages="c,asm"` | the languages of this page, of `c`, `cpp`, `cs`, `bas`, `lua`, `asm`. The first one is what a new visitor begins with. Files of the others cannot be made, and projects in them are not built |
+| `data-templates="c,lab3.zip"` | what **New** offers: names of the built-in beginnings (`c`, `sprite`, `map`, `cxx`, `cs`, `bas`, `lua`, `luasprite`, `asm`), and `.zip` files beside the page, shown under their name. The first is what a new visitor begins with |
+| `data-actions="-import,-folder"` | the buttons: `projects` (the list), `new`, `import`, `folder`, `export`, `options`, `get` (the cartridge), `build`, `add`, `rename`, `delete`, `wide`, and `log` (the tools' output) |
+| `data-editors="pixels,tiles"` | the editors: `pixels`, `tiles`, `tone`, `wave`. A file whose editor is left out opens as text, or is only shown |
+| `data-options="optimize,cc"` | what Options shows: `name`, `delete`, `stock`, `hosted`, `v32c`, `optimize`, and the option lines `cc`, `cxx`, `bas`, `lua`, `cs`, `as`, `opt` |
+| `data-defaults='{"hosted":true}'` | how a new project is set, by the same names |
+| `data-fixed='{"cc":"-Wextra","optimize":"-O2"}'` | how every project is built, whatever was chosen before. Options shows these greyed, or not at all if `data-options` leaves them out |
+| `data-readonly="given.*,lib/*"` | files that can be read but not changed, renamed or deleted here |
+| `data-features="LIST"` | the emulator's own controls, as in [WEB.md](WEB.md) |
+
+A list is either what there is to be (`"c,asm"`) or, with a minus before each, what is left out (`"-cs,-bas"`); an empty one leaves out all (not `data-features`: empty is its default). Leaving `debugger` out of `data-features` takes the breakpoints away as well. `data-options` and `data-fixed` are independent: a page can fix `cc` and not mention it. For
+`data-defaults` and `data-fixed`, `stock`, `hosted` and `v32c` are `true` or `false`, `optimize` is `""`, `"-O1"`, `"-O2"`, `"-O3"` or `"-Os"`, and the others are text.
+
+Three pages from one `ide.js`:
+
+```html
+<!-- machine-level course: assembly only, no optimizer, the debugger and nothing that distracts -->
+<div data-v32ide data-languages="asm" data-options="name,delete" data-actions="-folder,-get" data-editors=""></div>
+
+<!-- week 5: the skeleton is given, its header cannot be changed, warnings are on for everyone -->
+<div data-v32ide data-languages="c" data-project="week5" data-files="main.c,week5.h,tiles.png,level.tmx"
+     data-readonly="week5.h" data-fixed='{"cc":"-Wall -Wextra","hosted":false}' data-options="optimize"></div>
+
+<!-- an open workshop: all languages, own beginnings first, optimized unless someone turns it off -->
+<div data-v32ide data-templates="platformer.zip,shooter.zip,c,cxx,lua,bas" data-defaults='{"optimize":"-O2"}'></div>
+```
+
+This makes a page simpler; it does not make it secure. All of it runs in the visitor's browser: whoever wants to can open the browser's tools or another copy of the IDE. What is handed in has to be built and checked again on
+your side.
+
 ## Inside
 
 `ide/build.js` makes a cartridge of a set of files and knows no page (`tests/ide.js` runs it in Node); `ide/worker.js` runs it off the page's thread;
-`ide/pixels.js`, `ide/tone.js` and `ide/wave.js` are the texture, music and sound editors, with no dependencies; `ide/audio.js` and
+`ide/pixels.js`, `ide/tiles.js`, `ide/tone.js` and `ide/wave.js` are the texture, tile map, music and sound editors, with no dependencies; `ide/tmx.js` reads and writes Tiled's files; `ide/audio.js` and
 `ide/audio/` decode sounds and run V32SYNTH in WebAssembly; `ide/editor.mjs` is CodeMirror 6, bundled by `tools/editor.sh` into the checked-in `editor.js`; `ide/ide.js` is the page. It drives the emulator through
 `window.v32emu` (end of `web/page.js`), which other pages can use as well.

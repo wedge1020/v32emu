@@ -52,7 +52,7 @@ Dans `build/web/`, avec des tailles approximatives (les traductions dans `embed.
 | `embed.js` | 3,6 Mo (1,2 Mo compressé avec gzip) | tout l’émulateur avec ses commandes de page et StubBios | oui |
 | `index.html` | 503 octets | une page qui charge `embed.js` | oui |
 | `v32emu.html` | 3,6 Mo | cette page avec `embed.js` à l’intérieur ; fonctionne depuis le disque | pour la distribuer |
-| `v32emu-headless.js`, `.wasm` | 79 Ko, 458 Ko | le programme de test, pour Node | non |
+| `v32emu-headless.js`, `.wasm` | 79 Ko, 464 Ko | le programme de test, pour Node | non |
 | `single.js` | 2,1 Mo | l’émulateur lié, un intermédiaire | non |
 | `*.o`, `lib/` | | les objets et les bibliothèques | non |
 
@@ -65,7 +65,7 @@ Le [chapitre 8](08-deploying.fr.md) met les deux premiers sur un serveur.
 | Emscripten 4.0 ou plus récent | `emcc --version` |
 | les **sources** de SDL3 (une version publiée ou un clone de SDL) | elles contiennent `CMakeLists.txt` |
 | CMake | `cmake --version` |
-| un arbre de sources de v32sim, 20261223 ou plus récent | `../v32sim/core` existe, ou un sous-module `v32sim/`, ou `V32SIM=DIR` |
+| un arbre de sources de v32sim, 20261224 ou plus récent | `../v32sim/core` existe, ou un sous-module `v32sim/`, ou `V32SIM=DIR` |
 | Python 3 et un shell POSIX | pour `embed.sh` et les outils |
 
 Aucune SDL3 native n’est nécessaire pour la version web.
@@ -211,12 +211,13 @@ Il n’y a pas de branche web de l’émulateur. SDL couvre la vidéo, le son, l
 |---|---|---|
 | les inclusions | `EMSCRIPTEN_KEEPALIVE` définie comme vide | `<emscripten.h>` |
 | `captured()` | SDL sait si la souris est capturée | interroge aussi `document.pointerLockElement` : Échap la libère sans le dire à SDL |
-| `own_card()` | la carte sous `SDL_GetPrefPath` | `/cards/`, que la page conserve dans IndexedDB |
+| `choose_card()` | `files.c` : `cards/` dans le dossier de l’utilisateur | `own_card()` : `/cards/`, que la page conserve dans IndexedDB |
+| le menu, les sauvegardes d’état, les réglages (`menu.c`, `files.c`) | intégrés | non compilés : la page a ses propres commandes |
 | la hauteur de la vue, `size_window()` | de la place pour la console du débogueur sous l’image ; la fenêtre est redimensionnée | la page a la console ; pas de fenêtre à redimensionner |
 | `hear()`, `debug_line()`, `v32web_debug_text()` | la sortie du débogueur est dessinée dans la fenêtre | recueillie, et allée chercher par la page |
 | `choose_language()` | `--lang`, `$V32EMU_LANG`, la locale du système | la page appelle `v32web_language` |
 | `SDL_AppInit` | lit le BIOS et la cartouche nommés sur la ligne de commande | règle SDL pour ne prendre les touches que du canvas ; les fichiers arrivent de la page |
-| le traitement des touches dans `SDL_AppEvent` | les touches vont à la console dessinée ; Échap quitte | la ligne de saisie de la page les prend ; on ne quitte pas |
+| le traitement des touches dans `SDL_AppEvent` | les touches vont à la console dessinée ; Échap ouvre le menu | la ligne de saisie de la page les prend ; on ne quitte pas |
 
 Dans v32sim, `devices/hostio.c` a des bouchons pour le web là où le bureau utilise l’entrée standard et des sockets TCP.
 
@@ -313,7 +314,7 @@ Un second `make web` sans rien de changé n’affiche rien et prend une fraction
 $ make web SDL3_WEB=~/sdl3-web
 sh web/embed.sh build/web/single.js ../v32sim/bios/StubBios.v32 > build/web/embed.js
 python3 -I tools/v32page.py --embed build/web/embed.js -o build/web/v32emu.html
-wrote build/web/v32emu.html (3479 KB)
+wrote build/web/v32emu.html (3487 KB)
 ```
 
 Rechargez la page : le bouton **Ouvrir une cartouche** est bleu. Pour des essais rapides en CSS, modifiez d’abord la règle en direct dans le panneau Elements du navigateur.

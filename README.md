@@ -6,14 +6,14 @@ A Vircon32 emulator for the desktop (Linux, macOS, Windows, OpenBSD) and the web
 The console itself is `v32core`, the library in v32sim's `core/`, so it behaves as v32sim does.
 
 **State: phases 1 to 4 and 6 of the plan.** It plays cartridges natively and in a browser, with v32io's keyboard and mouse,
-v32dev's storage and serial devices, and v32sim's debugger. An **IDE** runs in the browser, for C, C++, C#, BASIC, Lua and assembly, with editors for textures, music and sounds:
+v32dev's storage and serial devices, and v32sim's debugger. An **IDE** runs in the browser, for C, C++, C#, BASIC, Lua and assembly, with v32opt and editors for textures, tile maps, music and sounds:
 [docs/IDE.md](docs/IDE.md). The program and the pages speak English, Spanish and French. Missing so far: the IDE in the desktop program, a Windows build. See "Tested" for what was run where.
 
 **[The tutorial](tutorial/README.md)** explains all of it from the ground up: building, hosting it for a class, how the web part and the IDE work inside, and how to add a language to it.
 
 ## Build
 
-It needs a v32sim source tree, 20261223 or later: in `v32sim/` (a git submodule does well), beside it, or `V32SIM=DIR`.
+It needs a v32sim source tree, 20261224 or later: in `v32sim/` (a git submodule does well), beside it, or `V32SIM=DIR`.
 
 ```
 git submodule add https://github.com/wedge1020/v32sim      # once, in the repository
@@ -23,6 +23,8 @@ git clone --recurse-submodules ...                         # for everyone after 
 ```
 make                        # build/native/v32emu, v32emu-headless      (SDL3 through pkg-config, or SDL3=PREFIX)
 make headless               # only the test program: no SDL needed
+sudo make sysinstall        # for everyone: /usr/local/bin and /usr/local/Vircon32/v32tools/v32emu/
+make install                # or for you alone: ~/bin and ~/.local/lib/v32emu/
 
 tools/sdl3-web.sh SDL_SOURCE PREFIX                  # once: SDL3 for the web, with Emscripten
 make web EMCC=emcc SDL3_WEB=PREFIX                   # build/web/
@@ -33,10 +35,15 @@ web server. **Pages for one cartridge, pages with fewer controls, one emulator f
 [docs/WEB.md](docs/WEB.md)**, and `tools/v32page.py` makes them.
 
 ```
-make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC     # with the same options: ide.html, ide.js, v32ide.html (all in one file)
+make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt     # with the same options: ide.html, ide.js, v32ide.html (all in one file)
 ```
 
+**[docs/BUILD.md](docs/BUILD.md)** lists every component and library, with version, license and which command needs it (SDL3, CodeMirror, FFmpeg, the v32 tools...).
+
 Use Emscripten 4.0 or later (tried: 4.0.9). Ubuntu's 3.1.6 is too old for SDL3 and for `make ide`.
+
+`install` and `sysinstall` copy what is built and build nothing. Beside the programs they put StubBios (used when no StandardBios is found), the documents and the tutorial, `v32page.py`, and
+the pages of `make web` and `make ide` if they are there. `PREFIX=`, `DESTDIR=` and `V32SIM=` work as in v32sim; `uninstall` and `sysuninstall` take it out again. None of them touches anyone's cards and settings.
 
 ## Use
 
@@ -45,7 +52,7 @@ v32emu [-B BIOS.v32] [-M CARD.memc] [options] [GAME.v32]
 
   --panel               start with the debug panel open
   --lang=en|es|fr       the language of the program (default: $V32EMU_LANG, else the system's)
-  --features=LIST       only these of open,restart,panel,random,trace,fullscreen,devices,debugger; or -panel,-trace: all but these
+  --features=LIST       only these of open,restart,panel,random,trace,fullscreen,devices,debugger,menu; or -panel,-trace: all but these
   --fixed-rng[=N]       the same random numbers (seed N, default 1) and clock in every run (F6)
   --host-math           float instructions as this computer does them, not the same everywhere
   --v32kbd[=PORT]       a v32io keyboard on gamepad port PORT (0-3, default 2: gamepad 3)
@@ -56,8 +63,9 @@ v32emu [-B BIOS.v32] [-M CARD.memc] [options] [GAME.v32]
   --v32trace-meta=FILE  --v32trace-labels=FILE  --v32trace-norestart  --v32trace-continue
 ```
 
-The BIOS is `-B`, else `$V32BIOS`, else `StandardBios.v32` beside the program. ROMs can also be dropped on the window.
-Each cartridge gets its own memory card among your files (in a browser: kept in its IndexedDB, with buttons to save it to a
+The BIOS is `-B`, else `$V32BIOS`, else the one chosen in the menu, else `StandardBios.v32` beside the program, in `~/.local/v32emu/`, or where the stock emulator has it
+(`/usr/local/Vircon32/Emulator/Bios/`), else the StubBios that was installed with v32emu. ROMs can also be dropped on the window.
+Each cartridge gets its own memory card, made by itself (see "Your files"; in a browser it is kept in its IndexedDB, with buttons to save it to a
 file and load it back). The browser page starts with StubBios, and remembers another BIOS once you open one.
 
 | Gamepad 1 | key | | |
@@ -66,7 +74,40 @@ file and load it back). The browser page starts with StubBios, and remembers ano
 | A, B | X, Z | X, Y | S, A |
 | L, R | Q, W | | |
 
-Controllers take gamepads 1 to 4 in the order found. F2 restarts, F6 to F8 are described below, F11 is full screen, Esc quits (not in a browser).
+Controllers take gamepads 1 to 4 in the order found. F2 restarts, F6 to F8 are described below, F11 is full screen, **Esc opens the menu** (not in a browser, whose page has its buttons).
+
+## The menu
+
+Esc, or Back on a controller, stops the game and opens it; Esc again goes on. **Ctrl+Esc** opens it also while the program or the debugger has the keyboard (Windows keeps Ctrl+Esc for itself: there
+Ctrl+Alt+Esc). It works with the arrow keys and Enter, the mouse, or a controller. Without a cartridge v32emu starts with it.
+
+| | |
+|---|---|
+| Restart, Cartridge | load one, those played last, take it out |
+| Memory card | each game its own, another file, a new empty one, or none. It changes at once and the game goes on, as on the console: the program sees it in `MEM_Connected` |
+| Save, Load the state | nine slots for each cartridge (left and right choose). The files are v32sim's: `restore FILE` reads them there too. A state has the memory card in it, so loading one also puts the card back |
+| Controls | which gamepad the keyboard plays, which controller is which gamepad, keys and controller buttons, the v32io keyboard and mouse |
+| Picture and sound | full screen, size, smooth, volume |
+| Options | language, BIOS, debug panel and debugger, fixed random numbers, this computer's float arithmetic, V32TRACE |
+| Save a picture of the screen | 640 x 360, as the console draws it |
+
+Settings are kept, but for those that make a run different (random numbers, float arithmetic, trace, v32io devices, another card): these last until v32emu ends. What the command line says goes first and is not kept.
+`--features=-menu` leaves the menu out, and Esc quits.
+
+## Your files
+
+They are in `~/.local/v32emu/` (on Windows `%APPDATA%\v32tools\v32emu\`), or in `$V32EMU_HOME`:
+
+| | |
+|---|---|
+| `cards/GAME.memc` | the memory card of `GAME.v32`, made empty the first time, and written while the game plays, at the end of each frame in which it saved |
+| `states/GAME-N.state` | slot N |
+| `screenshots/`, `traces/` | pictures, and V32TRACE recordings |
+| `settings` | lines `name=value`; without the file everything is as at first |
+
+If two cartridges with different titles have the same file name, the second gets a card `GAME (TITLE).memc`, so that they do not read each other's. (The title is the one in the ROM definition. A program whose title you change
+therefore starts with an empty card; the old one can be chosen in the menu.) Cards of v32emu before 20261224, in `~/.local/share/v32tools/v32emu/`, are copied when their cartridge is next played. A `.memc` that is not a card is left
+as it is, and the game plays without one.
 
 ## v32io: keyboard, mouse, storage, serial
 For programs written with the libraries of the v32io project. The devices are v32sim's (`devices/`), the options have the
@@ -144,7 +185,7 @@ ConsoleLogic does: for comparing with a ConsoleLogic built on the same machine.
 ## V32TRACE
 For cartridges made by a translator (SYStoV32): with `NAME.v32trace.meta` and `NAME.labels.txt` beside `NAME.v32`, F7 starts and
 stops a recording and F8 sets a marker, as in the DesktopEmulator's recorder patch. The recorder is v32sim's (spec 2.5), and writes the
-same `.trace.txt`, `.traps.txt` and `.blocks.txt`. They go to `Traces/` among your files, with a copy named `NAME_latest`; `--v32trace=PREFIX`
+same `.trace.txt`, `.traps.txt` and `.blocks.txt`. They go to `traces/` among your files, with a copy named `NAME_latest`; `--v32trace=PREFIX`
 names them yourself. In a browser, open the three files together (or press Record trace and pick two); stopping downloads the results.
 
 F7 records from that moment. For a recording whose `V32_INPUT=` line can be replayed, start with `--v32trace`, or press F2 after F7.
@@ -164,7 +205,9 @@ by `tests/baseline.sh V32SIM_BINARY DIR` from two games.
 - `tests/ide_lua.js`: v32lua's tests and demos, compiled by the IDE and natively: the same assembly and `.vbin`
 - `tests/ide_cs.js`: the same for v32cs
 - `tests/ide_cxx.js`: v32c++'s demos and tests, V32BASIC's samples and tests, likewise
-- `tests/ide_paths.js`: which picture or sound a build file converts into which `.vtex` or `.vsnd`
+- `tests/ide_paths.js`: which picture or sound a build file converts into which `.vtex` or `.vsnd`, equal names in several folders, tile maps, v32opt
+- `tests/tiles_page.py`: the tile map editor, v32opt with a breakpoint, and what a page can decide, in Chromium
+- `tests/menu/menu.py`: the desktop program's menu, folders, cards and states, with real keys and clicks under Xvfb
 - `tests/cards_page.py`: two tabs of one folder keep each other's memory cards
 - `tests/ide_firefox.py`: the IDE in Firefox (needs geckodriver)
 - `make langcheck`: every text has its Spanish and French, and so has every document
@@ -173,10 +216,10 @@ by `tests/baseline.sh V32SIM_BINARY DIR` from two games.
 - `tests/ide_page.py`: the IDE in Chromium: writing, errors, breakpoints, projects, folders
 - `tests/compare.sh`: two games with scripted input: screenshots, sound, all of RAM, memory card, load per frame
 
-### Tested (2026-12-23)
+### Tested (2026-12-24)
 All of the above match exactly on Linux x86-64 (gcc) and in WebAssembly under Node. The version before (same console code, other
 layout) also did on ARM64 (gcc, under qemu). The window's keyboard, mouse and debugger were tried under Xvfb. Pages were run in Chromium at 60 fps. The user has played `v32emu.html` with sound.
-The IDE was run in Chromium and in Firefox 162. Not run yet: macOS, Windows and OpenBSD builds, Safari, phones, real controllers.
+The IDE was run in Chromium and in Firefox 162; users report it working on Windows, and on macOS in Safari and Chrome. Not run yet: macOS, Windows and OpenBSD builds of the desktop program, phones, real controllers.
 
 ## Known limits
 - Messages of the compilers and of the debugger (v32sim's) are in English in every language; so are `CHANGES.md` and the help of `v32page.py`.

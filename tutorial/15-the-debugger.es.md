@@ -343,7 +343,7 @@ if (v32dbg_active()) {
 `debug_changed()` pasa el texto a la consola, cambia el tamaño de la ventana cuando la consola aparece o desaparece, suelta los botones y
 las teclas que el juego tenía pulsados y da el teclado al lado que corresponde. [`host/console.c`](../host/console.c) es la consola: un anillo
 de 1000 líneas dibujado con la fuente de 8 x 8 integrada en SDL, una línea de entrada con 64 líneas de historial (arriba y abajo), Re Pág y Av Pág para
-desplazarse, Esc para vaciar. Con el panel de depuración abierto, sus teclas conservan su significado: `P` detiene, `N` ejecuta un fotograma, `I` una
+desplazarse, Esc para vaciar (Ctrl+Esc abre el [menú](03-using-the-desktop-program.es.md#el-menú)). Con el panel de depuración abierto, sus teclas conservan su significado: `P` detiene, `N` ejecuta un fotograma, `I` una
 instrucción.
 
 Mientras el programa está detenido, lo que escribes va al depurador; mientras se ejecuta, al programa, aunque lea el teclado
@@ -433,7 +433,9 @@ El panel del depurador que hay bajo la imagen es el de la propia página, así q
   `x` y `watch`.
 - No hay puntos de interrupción condicionales. Un punto de vigilancia es una condición sobre un valor.
 - No hay código fuente para lo que no tenga archivos de depuración: la BIOS (salvo que uses la de v32sim), las bibliotecas, las variables locales con las herramientas originales.
-- El código reordenado por un optimizador se corresponde con las líneas con menos exactitud. En el IDE no está v32opt, así que esto ocurre con compilaciones desde la línea de órdenes.
+- El código reordenado por un optimizador se corresponde con las líneas con menos exactitud. Esto vale para las compilaciones desde la línea de órdenes con v32opt y para el IDE
+  con **Optimizar con v32opt** en Opciones ([capítulo 10](10-the-ide.es.md#opciones)): los puntos de interrupción, la ejecución paso a paso y las variables funcionan en la medida en que
+  las líneas sigan existiendo.
 - Es el depurador de v32sim sin la línea de órdenes de v32sim: las opciones de ejecución como `--frame-stats` o `--input` no están, y
   en la ventana el depurador no puede tomar el teclado de un terminal para v32kbd.
 - En un navegador, las órdenes que escriben archivos (`screenshot`, `save`) escriben en la memoria de la página, y la página no ofrece ninguna forma de
@@ -447,7 +449,7 @@ Para las ejecuciones que necesiten las opciones del simulador, usa el propio v32
 Un depurador muestra un instante. Para cartuchos traducidos (SYStoV32), v32emu puede además grabar una ejecución entera con el grabador **V32TRACE** de
 v32sim: F7 empieza y para, F8 pone un marcador, `--v32trace[=PREFIX]` graba desde el principio. Necesita los archivos
 `NAME.v32trace.meta` y `NAME.labels.txt` del traductor junto al cartucho, y escribe `.trace.txt`, `.traps.txt` y `.blocks.txt` en una
-carpeta `Traces/` de tus datos de usuario (en un navegador, como descargas). La orden `mark` del depurador también pone un marcador.
+carpeta `traces/` de tus archivos (`~/.local/v32emu/traces/`) (en un navegador, como descargas). La orden `mark` del depurador también pone un marcador.
 [`host/trace.c`](../host/trace.c) solo se ocupa de nombrar los archivos; el grabador es el de v32sim, enganchado a la consola.
 
 ## Depurar el propio emulador

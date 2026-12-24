@@ -2,7 +2,7 @@
 
 # 12. Inside the IDE: the editor and the projects
 
-Chapter [11](11-inside-the-ide.md) was the worker: files in, cartridge out. This one is the other half, the page. It shows how many source files become one script, how the CodeMirror editor is put together and rebuilt, where projects are stored and when they are saved, how folders and zip files are handled, how the texture and sound editors plug in, and how to extend and test it.
+Chapter [11](11-inside-the-ide.md) was the worker: files in, cartridge out. This one is the other half, the page. It shows how many source files become one script, how the CodeMirror editor is put together and rebuilt, where projects are stored and when they are saved, how folders and zip files are handled, how the texture, tile map and sound editors plug in, and how to extend and test it.
 
 ## Contents
 
@@ -40,16 +40,16 @@ Chapter [11](11-inside-the-ide.md) was the worker: files in, cartridge out. This
 
 ## How one file is made
 
-`ide.js` is concatenation. There is no web build system: `tools/ide.py`, about 50 lines of Python, reads the pieces and writes them one after another with a license banner on top.
+`ide.js` is concatenation. There is no web build system: `tools/ide.py`, about 70 lines of Python, reads the pieces and writes them one after another with a license banner on top.
 
 | part | from | size in the build used here |
 |---|---|---|
 | the editor | `ide/editor.js` (checked in) | 551 KB |
-| the style sheets, as a string `V32IDE_CSS` | `ide.css`, `pixels.css`, `tone.css`, `wave.css` | 24 KB |
-| the worker's whole program, as a string `V32IDE_WORKER` | the tools (compressed), their loaders, the message tables, `audio.js`, `build.js`, `worker.js` | 2.6 MB |
-| the page's scripts | translations, `build.js`, the three studios, the sound decoders, `templates.js`, `ide.js` | 424 KB |
+| the style sheets, as a string `V32IDE_CSS` | `ide.css`, `pixels.css`, `tiles.css`, `tone.css`, `wave.css` | 25 KB |
+| the worker's whole program, as a string `V32IDE_WORKER` | the tools (compressed), their loaders, the message tables, `audio.js`, `tmx.js`, `build.js`, `worker.js` | 2.9 MB |
+| the page's scripts | translations, `tmx.js`, `build.js`, the four studios, the sound decoders, `templates.js`, `ide.js` | 541 KB |
 
-Order matters as in a C file without prototypes: each part defines a global (`V32EDITOR`, `V32BUILD`, `V32PIXELS`, `V32TONE`, `V32WAVE`, `V32AUDIO`, `V32TEMPLATES`) that later parts use. Most parts are wrapped in a function that is called at once and returns its public members, JavaScript's usual way of getting `static`:
+Order matters as in a C file without prototypes: each part defines a global (`V32EDITOR`, `V32TMX`, `V32BUILD`, `V32PIXELS`, `V32TILES`, `V32TONE`, `V32WAVE`, `V32AUDIO`, `V32TEMPLATES`) that later parts use. Most parts are wrapped in a function that is called at once and returns its public members, JavaScript's usual way of getting `static`:
 
 ```js
 const V32PIXELS = (() => {
@@ -118,7 +118,7 @@ The returned object:
 | `messages(list)` | underlines |
 | `go(line, col)` | moves the cursor there, centered, and takes the keyboard |
 | `here(line)` | marks the debugger's line, 0 for none |
-| `lock(yes)` | read-only on or off, through a `Compartment` (an extension that can be swapped); the page does not use it at present |
+| `lock(yes)` | read-only on or off, through a `Compartment` (an extension that can be swapped); the page uses it for files that `data-readonly` names ([chapter 21](21-configuring-the-ide.md#data-readonly)) |
 | `focus()`, `view` | the keyboard; the underlying view, used by the tests |
 
 The update listener at the end of the extension list calls `on.changed()` when the user edits, and `on.breaksChanged(lines)` when an edit moved a breakpoint.
@@ -253,12 +253,13 @@ All paths that come from outside pass through `usable()`, which drops `..` and `
 
 ## Studios
 
-The texture editor, the music editor and the sound editor are called **studios** in `ide.js`. The page does not know what they draw. It knows this table:
+The texture editor, the tile map editor, the music editor and the sound editor are called **studios** in `ide.js`. The page does not know what they draw. It knows this table:
 
 ```js
 const studios = {
   pixels: { files: /\.png$/i, make: at => V32PIXELS.make(at, { ...also, regions: regionsChanged }), show: (s, f) => s.show(f, files[f], files[stem(f) + '.regions'] && text(files[stem(f) + '.regions'])) },
   tone: { files: /\.tone$/i, make: at => V32TONE.make(at, { ...also, wav: (data, name) => addFile(folderOf(opened.f) + name, data), edit: (name, line) => { showFile(name, true); editor.go(line || 1); } }), show: (s, f) => s.show(f, text(files[f])) },
+  tiles: { files: /\.tmx$/i, make: at => V32TILES.make(at, { ...also, files: () => files, stock: () => language() === 'c' && !!chosen().stock }), show: (s, f) => s.show(f, files[f]) },
   wave: { files: /\.(wav|ogg|mp3|flac|aiff?|opus|m4a|aac|wma|au|voc)$/i, make: at => V32WAVE.make(at, also), show: (s, f) => s.show(f, files[f]) }
 };
 ```
@@ -273,7 +274,7 @@ The interface is five things, an abstract class by convention:
 | `flush()` | hand over pending changes now; may return a promise |
 | `hooks.changed(data, name)` | the studio's way to write a file: bytes or text |
 
-`hooks` also offers `audio()` (the decoders), `error(text)` and `language()`. Showing a file is serialised on a promise chain (`art`), so a slow flush of one file cannot write into the next. A fourth studio, for `.tmx` maps say, needs an object with these members, a line in the table, its script and style sheet in `tools/ide.py`, and the file in the `Makefile`'s dependencies, which `$(wildcard ide/*)` already covers. Chapters [13](13-textures.md) and [14](14-sound.md) describe the three that exist.
+`hooks` also offers `audio()` (the decoders), `error(text)` and `language()`; the map editor gets `files()`, to read the tiles' picture, and `stock()`. Showing a file is serialised on a promise chain (`art`), so a slow flush of one file cannot write into the next. A fifth studio, one that shows a `.vtex` file as a picture say, needs an object with these members, a line in the table, its name in the `EDITORS` list so that a page can leave it out, its script and style sheet in `tools/ide.py`, and nothing in the `Makefile`, whose `$(wildcard ide/*)` already covers them. Which studios a page has is `data-editors` ([chapter 21](21-configuring-the-ide.md#data-editors)), and no studio opens for a locked file. Chapters [13](13-textures.md), [20](20-tile-maps.md) and [14](14-sound.md) describe the four that exist.
 
 ### Generated region code
 
@@ -294,12 +295,12 @@ The text comes from `V32PIXELS.code()`, which also runs without a page. For one 
 
 ## Templates, and adding one
 
-`ide/templates.js` is a table: a key, a description, and a function returning the files. The **New…** dialog lists whatever is in it. Pictures and sounds are not stored in the file; `picture()` draws one on an off-screen canvas and `wav()` computes one.
+`ide/templates.js` is a table: a key, a description, a function returning the files and, where the key is not itself the name of a language, `language`. `beginnings()` in `ide.js` makes the list of the **New…** dialog from it: the entries whose language the page has, or those that `data-templates` names ([chapter 21](21-configuring-the-ide.md#data-templates)). An entry without a language it knows is not listed. Pictures and sounds are not stored in the file; `picture()` draws one on an off-screen canvas and `wav()` computes one.
 
 To add a template, put an entry into the object that `V32TEMPLATES` returns. This one goes before the `asm:` entry:
 
 ```js
-square: { get what() { return tr('C: a picture that moves'); }, files: async () => ({ 'main.c': `#include "video.h"
+square: { language: 'c', get what() { return tr('C: a picture that moves'); }, files: async () => ({ 'main.c': `#include "video.h"
 #include "input.h"
 #include "time.h"
 
@@ -354,7 +355,7 @@ For a course, this is one way to hand out a starting point; the other is an assi
 | `run()` | build and start |
 | `files()` | the open project's files, path to bytes |
 | `result()` | the last build's result |
-| `studio(k)` | the `pixels`, `tone` or `wave` studio |
+| `studio(k)` | the `pixels`, `tiles`, `tone` or `wave` studio |
 | `settled()` | a promise: pending studio changes are in `files()` |
 | `stoppedAt()` | `{ file, line }` where the debugger stands, or `null` |
 | `editor` | the object of `make()` |
@@ -383,6 +384,8 @@ ok    an assignment page begins with its files
 ok    nothing is wider than a phone
 ok    v32ide.html, from disk
 ```
+
+`tests/tiles_page.py` does the same for the map editor, the optimizer and the attributes that restrict a page.
 
 A test of your own template is short. It takes the build directory as argument:
 

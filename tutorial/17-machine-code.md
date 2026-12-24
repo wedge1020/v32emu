@@ -201,7 +201,7 @@ This assembles to the same `.vbin` as `blue.hex`. It has two shortcomings: nothi
 
 ## Way 3: an IDE for .hex files
 
-[examples/hex/hex.diff](examples/hex/hex.diff) teaches the IDE the `.hex` extension. It is a small instance of chapter [16](16-adding-a-language.md) with no new tool, since v32as is already there.
+[examples/hex/hex.diff](examples/hex/hex.diff) teaches the IDE the `.hex` extension. It is a small instance of chapter [16](16-adding-a-language.md) with no new tool, since v32as is already there. The IDE in the tree does not have this: by its author's decision it stays a patch that you apply to your own copy.
 
 ```sh
 patch -p1 < tutorial/examples/hex/hex.diff
@@ -216,7 +216,7 @@ ok    its errors are at their lines
 ok    a breakpoint stops it
 ```
 
-Apply it to a tree without the patch of chapter 16: both change the same lines.
+Apply it to a tree without the patch of chapter 16: both change the same lines. To the pages of chapter [21](21-configuring-the-ide.md), `.hex` files are assembly: a page whose `data-languages` leaves out `asm` neither makes nor builds them.
 
 ### The patch, piece by piece
 
@@ -227,8 +227,9 @@ Apply it to a tree without the patch of chapter 16: both change the same lines.
 | `ide/build.js` | `hexLines()` | makes the debug file that v32as cannot |
 | `ide/build.js` | `.hex` in the "nothing to build" text | |
 | `ide/ide.js` | `hex` in `textual` and `first()` | the file is text, and opens first |
+| `ide/ide.js`, `ide/build.js` | `.hex` counts as assembly in `kindOf` and `sources()` | `data-languages` applies to it |
 | `ide/editor.mjs` | `.hex` counts as assembly | coloring, comment key and the breakpoint gutter |
-| `ide/templates.js` | the entry `hex`, a blue screen | |
+| `ide/templates.js` | the entry `hex`, a blue screen | its `language: 'asm'` lists it on pages that offer assembly |
 | `lang/ide.es.json`, `lang/ide.fr.json` | the new texts | |
 
 The branch sits after all other languages, just before assembly:
@@ -336,7 +337,7 @@ v32as --hex main.hex -o obj/main.vbin
 main.v32: 29 words of program, 1 texture, 0 sounds, 2 KB, in 0.1 s
 ```
 
-and the square is in the middle of the screen. The texture editor writes a `square_regions.h` or `.inc` according to the project's language, and a `.hex` project has none, so the region is defined by hand, as above.
+and the square is in the middle of the screen. The texture editor writes the file with the regions in the project's language. A `.hex` project has none, so it gets the C form, `square_regions.h`, which hexadecimal cannot include: the region is defined by hand, as above.
 
 ## In class
 

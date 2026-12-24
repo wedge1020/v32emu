@@ -251,7 +251,7 @@ The `Makefile` part of the patch:
 +	$(EMCC) -std=gnu99 $(TOOLF) -sEXPORT_NAME=V32PIC -o $@ $<
 ```
 
-and `$(I)/v32pic.js` added to the prerequisites of `$(W)/ide.js`. `TOOLF` is the set of flags all tools share (chapter [11](11-inside-the-ide.md#the-compiler-flags)). `-sEXPORT_NAME` is the name of the factory function; it must be unique, since all loaders end up in one script. A tool in its own project gets `V32PIC ?= ../v32pic` and a `test -f` line that names the variable when the sources are missing.
+and `v32pic` added to `IDETOOLS`, from which the prerequisites of `$(W)/ide.js` are made (below). `TOOLF` is the set of flags all tools share (chapter [11](11-inside-the-ide.md#the-compiler-flags)). `-sEXPORT_NAME` is the name of the factory function; it must be unique, since all loaders end up in one script. A tool in its own project gets `V32PIC ?= ../v32pic` and a `test -f` line that names the variable when the sources are missing.
 
 In `ide/node-tools.js` one entry, so that Node can load it:
 
@@ -271,9 +271,17 @@ const tools = require('./ide/node-tools.js').load('build/ide'), fs = require('fs
 })();
 ```
 
-It prints `status 0` and then the same C, byte for byte, as the native program wrote. Errors appear through `printErr`. The result is small: `v32pic.wasm` is 25 KB, and about 17 KB in `ide.js` after gzip and base64.
+It prints `status 0` and then the same C, byte for byte, as the native program wrote. Errors appear through `printErr`. The result is small: `v32pic.wasm` is 25 KB, and about 16 KB in `ide.js` after gzip and base64.
 
-**Forgotten prerequisite**: the rule exists but `$(W)/ide.js` does not depend on it. In a fresh tree nothing builds it, and the last step stops:
+**Forgotten prerequisite**: the rule exists but `$(W)/ide.js` does not depend on it. The patch adds the tool to the list that the
+prerequisites are made from:
+
+```make
+$(if $(filter c,$(LANGS)),v32pic)
+```
+
+This is one more term of `IDETOOLS`: v32pic goes in when C is among the `LANGS`, since it needs v32cc. Without the term, a fresh tree
+builds no module, and the last step stops:
 
 ```text
 FileNotFoundError: [Errno 2] No such file or directory: 'build/ide/v32pic.wasm'
@@ -283,32 +291,22 @@ In a tree where it was once built, the failure is quieter: an edited translator 
 
 ## Step 3: into the worker
 
-Two files carry the tool into the browser. `tools/ide.py` puts the compressed module into `V32IDE_TOOLS` and appends the loader's text to the worker's program:
+One entry carries the tool into the browser. `tools/ide.py` has a table of all tools, `all_tools`, and the patch adds a row at its end:
 
-```diff
--worker = 'const V32IDE_TOOLS = %s;\n' % json.dumps({'cxx': packed(read(tools, 'v32cxx.wasm')), ...
-+worker = 'const V32IDE_TOOLS = %s;\n' % json.dumps({'pic': packed(read(tools, 'v32pic.wasm')), 'cxx': packed(read(tools, 'v32cxx.wasm')), ...
--worker += ... + text(tools, 'v32basic.js') + '\n' + text(tools, 'v32sound.js') + ...
-+worker += ... + text(tools, 'v32basic.js') + '\n' + text(tools, 'v32pic.js') + '\n' + text(tools, 'v32sound.js') + ...
+```python
+'pic': ('v32pic', 'V32PIC', 'c', ())
 ```
 
-`ide/worker.js` unpacks and compiles the module with the others, and adds its factory to `tools`. In the patch this is `module(V32IDE_TOOLS.pic)` in the `Promise.all` list, `pic` in the list of names that receives the results (the order of the two lists must agree), and:
+The fields are the key under which `build()` finds the tool, the name of its files, the name of its factory, the languages that need
+it, and its folders in the sdk (none). From the rows whose languages are among `LANGS`, `ide.py` packs the modules, appends the
+loaders to the worker's program, and writes there a list of keys and factories, `V32IDE_MAKE`. `ide/worker.js` compiles the modules and
+builds `tools` from that list, so it needs no line for a new tool. The third field here and the condition in `IDETOOLS` must say the
+same.
 
-```js
-pic: tool(V32PIC, pic)
-```
+**Check**: `make ide`, open the page with its developer console (F12) and look for errors. The tool is not called until step 4.
 
-**Check**: `make ide`, open the page with its developer console (F12) and look for errors. The tool is not called until step 4, but a broken worker shows at once: completion is empty and no build of any language works.
-
-What the three omissions look like, each tried with the rest of the patch in place:
-
-| left out | what the visitor sees |
-|---|---|
-| the factory in `worker.js` | only v32pic projects fail: `Not built: 1 error`, `tool is not a function` |
-| the loader text in `ide.py` | the worker dies at start: `The builder stopped: ReferenceError: V32PIC is not defined`, for every language |
-| the packed module in `ide.py` | `The builder stopped: InvalidCharacterError: Failed to execute 'atob' on 'WorkerGlobalScope': ...`, for every language |
-
-The same `tool is not a function` comes in Node when `node-tools.js` lacks the entry.
+With the row left out and the rest of the patch in place, only v32pic projects fail: `Not built: 1 error`, `tool is not a function`.
+The same message comes in Node when `node-tools.js` lacks the entry.
 
 ## Step 4: build.js
 
@@ -330,8 +328,8 @@ The position says what wins in a mixed folder. v32pic comes after C: a project w
 `build()` must also take `pic` out of what `sources()` returns:
 
 ```diff
--    const { all, kind, own, main, plusplus, cs, cxx, bas, c, lua } = sources(files, name);
-+    const { all, kind, own, main, plusplus, cs, cxx, bas, c, pic, lua } = sources(files, name);
+-    const { all, kind, own, main, plusplus, cs, cxx, bas, c, lua, language } = sources(files, name);
++    const { all, kind, own, main, plusplus, cs, cxx, bas, c, pic, lua, language } = sources(files, name);
 ```
 
 ### The branch
@@ -347,7 +345,7 @@ Each language is one branch of an `if` chain that ends with assembly text in `ob
       let r = await run(tools.pic, args, input, tools.sdk);
       log.push(...r.said); messages.push(...understand(r.said));
       if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(`v32pic failed (${r.status})`); return result; }
-      const then = ['-g', ...words(options.cc), `obj/${base}.c`, '-o', `obj/${base}.asm`, '--rom-xml', `obj/${base}.xml`, '--rom-xml-ext', '--no-build-scripts'];
+      const then = ['-g', ...hints, ...free(options.cc), `obj/${base}.c`, '-o', `obj/${base}.asm`, '--rom-xml', `obj/${base}.xml`, '--rom-xml-ext', '--no-build-scripts'];
       log.push('v32cc ' + then.join(' '));
       r = await run(tools.cc, then, r.files, tools.sdk);
       log.push(...r.said); messages.push(...understand(r.said));
@@ -358,6 +356,7 @@ Each language is one branch of an `if` chain that ends with assembly text in `ob
 The parts that every branch has:
 
 - **Choose the file.** `main()` here is not C's: it ranks a name (0 like the `<binary>` of the ROM definition, 1 `main`, 2 like the project, 3 other). Sort by rank, then by name. If the best is rank 3 and there are several, ask rather than guess. `throw new Wrong(...)` ends the build with a message in the list.
+- **Pass the typed options on.** `free()` splits a field of the Options dialog into words and drops `-O` levels. `hints` is `--emit-hints` when the optimizer is going to run, and empty otherwise. v32opt then works on the assembly of this branch as on any other (chapter [11](11-inside-the-ide.md#the-optimizer-step)).
 - **Log the command line** before running it. It is how a user reproduces the build at a terminal, and how the test of step 10 gets its commands.
 - **Run**, on `input`: the project's files plus the converted Tiled maps.
 - **Collect** the output lines and the diagnostics.
@@ -402,7 +401,9 @@ The C branch also passes `-b` to v32cc for a definition of type `bios` (`...bios
 
 ## Step 5: the page
 
-Three small hunks in `ide/ide.js`, and one in `ide/worker.js`.
+Four small hunks in `ide/ide.js`, and one in `ide/worker.js`.
+
+**Which language a file is in.** A page may offer only some languages (chapter [21](21-configuring-the-ide.md)). `kindOf` says which one a file belongs to, and the patch adds `pic: 'c'`: a page without C refuses `.pic` files. Without the entry such a page accepts the file, and only the build refuses it.
 
 **Which files are text.** `pic` joins the pattern `textual`:
 
@@ -464,10 +465,12 @@ Then `sh tools/editor.sh` and `make ide`.
 `ide/templates.js` gets an entry `pic`, whose key is what the New dialog lists:
 
 ```js
-pic: { get what() { return tr('v32pic: a moving picture'); }, files: async () => ({ 'main.pic': `# ${tr('the sun rises, and sets')}
+pic: { language: 'c', get what() { return tr('v32pic: a moving picture'); }, files: async () => ({ 'main.pic': `# ${tr('the sun rises, and sets')}
 let height = 300
 ...
 ```
+
+`language: 'c'` is what the page's list of languages is compared with. An entry without it counts as a language of its own key, `pic`, which no page offers, so the New dialog does not list it.
 
 Keep the template short and visibly alive: it is the first thing a user runs, and the test of step 10 builds it. `get what()` makes the description be translated when the dialog opens, not when the script loads (chapter [18](18-translating.md)).
 
@@ -480,7 +483,7 @@ python3 -I tools/lang.py check -v
 With the French description left out:
 
 ```text
-ide.fr.json: 1 of 469 texts have no translation
+ide.fr.json: 1 of 540 texts have no translation
 {
  "v32pic: a moving picture": ""
 }
@@ -526,7 +529,7 @@ In `ide.js`, two lines in the handler of the Options button: a field, before the
     ${V32BUILD.sources(files, name).pic.length ? more('pic', 'v32pic', '--slow') : ''}
 ```
 
-and `'pic'` in the list of names that are stored when the dialog is saved:
+`'pic'` in the list `OPTIONS` near the top of the file, without which `more()` draws nothing, and in the list of names that are stored when the dialog is saved:
 
 ```js
   for (const n of ['pic', 'cc', 'cxx', 'bas', 'lua', 'cs', 'as']) if (n in v) about.options[n] = v[n].trim();
@@ -545,6 +548,7 @@ A language that wants its own code needs:
 | place | change |
 |---|---|
 | `sources()` in `build.js` | return its own `language` value |
+| `TITLES` and `offered()` in `build.js`; `LANGUAGES` in `ide.js`; the two lists of languages in `tools/ide.py`; `LANGS` in the `Makefile`; `kindOf`; the template's `language` | the new value, or the IDE says it was made without it |
 | `regionsChanged()` in `ide.js` | the file extension for that value, in the table `{ c: 'h', cpp: 'hpp', bas: 'bi', cs: 'cs', lua: 'lua', asm: 'inc' }` |
 | `code()` in `pixels.js` | a branch that writes names and the calls that define the regions |
 | `snippet()` in `wave.js` | the loop code; without a branch it offers C |
@@ -600,23 +604,23 @@ Build the native tools with the sources the IDE was built from. For the page, ad
 - [docs/IDE.md](../docs/IDE.md): a bullet under "What is built": extensions, how the program is chosen, what is not supported.
 - `README.md`: the make line and the list of tests.
 - `CHANGES.md`.
-- The banner that `tools/ide.py` writes on top of `ide.js`, which lists the tools contained and their licenses. A tool with another license changes what you may distribute.
+- The banner that `tools/ide.py` writes on top of `ide.js`. The names of the tools in it come from `all_tools`; the license text is written by hand, and a tool with another license changes what you may distribute.
 - The comment above the `ide:` rule in the `Makefile`.
 
 ## All the places
 
 | file | what | if forgotten |
 |---|---|---|
-| `Makefile` | variable, compile rule, prerequisite of `ide.js`, sdk rule and `-D` paths if it has data | `ide.py` misses the `.wasm`, or keeps an old one |
+| `Makefile` | variable, compile rule, term of `IDETOOLS`, sdk rule and `-D` paths if it has data | `ide.py` misses the `.wasm`, or keeps an old one |
 | `ide/handover.c` (compile flags) | only if it runs v32cc itself | the run fails: no processes |
-| `tools/ide.py` | packed module, loader text, license banner | the worker does not start |
-| `ide/worker.js` | factory in `tools`; completion words | `tool is not a function` |
+| `tools/ide.py` | row in `all_tools`, license banner | `tool is not a function` |
+| `ide/worker.js` | completion words | no completion |
 | `ide/node-tools.js` | factory | the tests cannot run it |
 | `ide/build.js` | `sources()`, the branch, the "nothing to build" text | "nothing to build", or built as something else |
-| `ide/ide.js` | `textual`, `first()`, words, own names, Options, regions | wrong file opens; no completion; no field |
+| `ide/ide.js` | `kindOf`, `textual`, `first()`, words, own names, Options, regions | a page without the language takes its files; wrong file opens; no field |
 | `ide/editor.mjs`, then `tools/editor.sh` | mode, gutter, completion condition | no colors, **no breakpoints** |
 | `ide/pixels.js`, `ide/wave.js` | generated code, if it has its own `language` | `no such language` |
-| `ide/templates.js` | a starting program | users have nothing to start from |
+| `ide/templates.js` | a starting program, with its `language` | users have nothing to start from |
 | `lang/ide.es.json`, `lang/ide.fr.json` | every new `tr()` text | `make langcheck` fails; English is shown |
 | `tests/` | compare with the native tools; `ide_page.py` | nobody notices when they drift apart |
 | `docs/IDE.md`, `README.md`, `CHANGES.md` | what users need to know | |
@@ -631,7 +635,8 @@ A language that is in the tree shows the full set, `grep -rn -i basic Makefile i
 | `tools/basicwords.py` | completion words from V32BASIC's `docs/USAGE.md` |
 | `ide/build.js` | `bas` in `sources()`, a branch that follows `obj/next` and inserts `--rom-xml-ext`, `'$INCLUDE` |
 | `ide/ide.js` | `.bas` and `.bi`, own names (`SUB`, `FUNCTION`, `DIM`...), its Options field, regions as `.bi` with numbers counted over all pictures |
-| `ide/worker.js` | factory and words |
+| `tools/ide.py` | a row in `all_tools` |
+| `ide/worker.js` | words |
 | `ide/editor.mjs` | `basicCode`, `'$` metacommands and labels |
 | `ide/pixels.js`, `ide/wave.js` | `SPRITEDEF` subroutine; loop points with `ASM` |
 | `ide/templates.js`, `lang/` | the sprite-and-sound program |
@@ -641,12 +646,12 @@ A language that is in the tree shows the full set, `grep -rn -i basic Makefile i
 
 ```text
 [ ] native: translates, exit status, FILE:LINE:COL errors, #line or ;@src, break in the debugger
-[ ] Makefile: variable, rule, prerequisite of ide.js, (sdk files, -D paths, handover)
+[ ] Makefile: variable, rule, IDETOOLS, (sdk files, -D paths, handover)
 [ ] node-tools.js; run the module by hand in Node
-[ ] tools/ide.py: module, loader, banner
-[ ] ide/worker.js: factory, words
+[ ] tools/ide.py: all_tools, banner
+[ ] ide/worker.js: words
 [ ] ide/build.js: sources(), language, branch, error texts
-[ ] ide/ide.js: textual, first(), words, own names, Options
+[ ] ide/ide.js: kindOf, textual, first(), words, own names, Options
 [ ] ide/editor.mjs: mode, gutter, completion; sh tools/editor.sh
 [ ] (pixels.js, wave.js)
 [ ] templates.js; lang/*.json; python3 -I tools/lang.py check

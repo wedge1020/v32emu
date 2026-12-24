@@ -7,7 +7,7 @@ By default everything goes into the one page: emulator, cartridge, card and BIOS
 web server. With --server the page is small: it uses the emulator of a server, and the cartridge beside the page.
 
   --server URL      folder of the server's embed.js, e.g. https://lab46.example.edu/v32emu (or /v32emu on the same server)
-  --embed FILE      the embed.js to put into the page (default: beside this program, or in ../build/web)
+  --embed FILE      the embed.js to put into the page (default: beside this program, or in ../build/web or ../web)
   --js              with --server: the cartridge goes into CART.v32.js beside the page, so that it also works from disk
   --features LIST   only these of open,reload,restart,panel,random,trace,fullscreen,sound,card,devices,debugger,status,pad,language; or --features=-panel,-trace:
                     all but these. A page with a cartridge does not open others unless "open" is listed
@@ -88,7 +88,7 @@ if A.server:
         scripts = '<script src="%s"></script>\n' % html.escape(name)
     scripts += '<script src="%s/embed.js"></script>\n' % html.escape(A.server.rstrip('/'))
 else:
-    embed = A.embed or next((p for p in (os.path.join(here, 'embed.js'), os.path.join(here, '..', 'build', 'web', 'embed.js')) if os.path.exists(p)), None)
+    embed = A.embed or next((p for p in (os.path.join(here, 'embed.js'), os.path.join(here, '..', 'build', 'web', 'embed.js'), os.path.join(here, '..', 'web', 'embed.js')) if os.path.exists(p)), None)
     if not embed: sys.exit('v32page: no embed.js found: name it with --embed, or use --server')
     scripts = ('<script>\n%s</script>\n' % script(files) if files else '') + '<script>\n%s</script>\n' % read(embed).decode().replace('</script', '<\\/script')
 title = A.title or (os.path.splitext(os.path.basename(A.cart))[0] if A.cart else 'v32emu')

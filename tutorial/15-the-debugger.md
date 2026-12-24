@@ -343,7 +343,7 @@ if (v32dbg_active()) {
 `debug_changed()` moves the text into the console, resizes the window when the console comes or goes, releases the buttons and
 keys held by the game, and gives the keyboard to the right side. [`host/console.c`](../host/console.c) is the console: a ring
 of 1000 lines drawn with SDL's built-in 8 x 8 font, one input line with 64 lines of history (up and down), PgUp and PgDn to
-scroll, Esc to clear. With the debug panel open, its keys keep their meaning: `P` stops, `N` runs one frame, `I` one
+scroll, Esc to clear (Ctrl+Esc opens the [menu](03-using-the-desktop-program.md#the-menu)). With the debug panel open, its keys keep their meaning: `P` stops, `N` runs one frame, `I` one
 instruction.
 
 While the program is stopped, what you type goes to the debugger; while it runs, to the program, even if it reads the keyboard
@@ -433,7 +433,9 @@ The debugger pane below the picture is the page's own, so `print`, `watch`, `bac
   `x` and `watch`.
 - No conditional breakpoints. A watchpoint is a condition on one value.
 - No source for code without debug files: the BIOS (unless you give v32sim's own), libraries, the stock tools' locals.
-- Code rearranged by an optimizer maps to lines less exactly. The IDE has no v32opt, so this arises with command-line builds.
+- Code rearranged by an optimizer maps to lines less exactly. That holds for command-line builds with v32opt and for the IDE
+  with **Optimize with v32opt** in Options ([chapter 10](10-the-ide.md#options)): breakpoints, stepping and variables work as far as
+  the lines still exist.
 - It is v32sim's debugger without v32sim's command line: run options such as `--frame-stats` or `--input` are not there, and
   in the window the debugger cannot take the keyboard of a terminal for v32kbd.
 - In a browser, commands that write files (`screenshot`, `save`) write into the page's memory, and the page offers no way to
@@ -447,7 +449,7 @@ For runs that need the simulator's options, use v32sim itself on the same cartri
 A debugger shows one moment. For translated cartridges (SYStoV32) v32emu can also record a whole run with v32sim's **V32TRACE**
 recorder: F7 starts and stops, F8 sets a marker, `--v32trace[=PREFIX]` records from the start. It needs the translator's
 `NAME.v32trace.meta` and `NAME.labels.txt` beside the cartridge and writes `.trace.txt`, `.traps.txt` and `.blocks.txt`, to a
-`Traces/` folder in your user data (in a browser, as downloads). The debugger's `mark` command sets a marker too.
+`traces/` folder of your files (`~/.local/v32emu/traces/`) (in a browser, as downloads). The debugger's `mark` command sets a marker too.
 [`host/trace.c`](../host/trace.c) is only the naming of files; the recorder is v32sim's, hooked into the console.
 
 ## Debugging the emulator itself

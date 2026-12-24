@@ -86,7 +86,8 @@ Two more libraries come from the same place:
 
 `build/native/v32emu` is the desktop program. It uses [SDL3](https://www.libsdl.org/), a C library that gives one interface to
 windows, sound, keyboard and game controllers on Linux, macOS, Windows and the BSDs. Its source is `host/main.c`, plus
-`host/panel.c` (the debug panel), `host/console.c` (the debugger's text area), `host/devices.c` and `host/trace.c`.
+`host/panel.c` (the debug panel), `host/console.c` (the debugger's text area), `host/devices.c`, `host/trace.c`, `host/menu.c`
+(the menu that Esc opens) and `host/files.c` (your folder, memory cards, settings).
 [Chapter 3](03-using-the-desktop-program.md) is about using it.
 
 ### The web page
@@ -94,8 +95,8 @@ windows, sound, keyboard and game controllers on Linux, macOS, Windows and the B
 The same `host/*.c` files, compiled by Emscripten (a C compiler whose target is the browser), become the emulator of a web
 page. SDL3 has a browser back end, so most of the program does not know where it is. The parts a browser does differently
 (files, buttons, menus) are written in JavaScript in `web/`. The **IDE** in `ide/` is a further page: an editor, the
-compilers and assembler of the v32tools compiled for the browser, editors for textures and sounds, and this emulator.
-Chapters 5 to 15 cover all of it.
+compilers and assembler of the v32tools compiled for the browser, editors for textures, tile maps and sounds, and this emulator.
+Chapters 5 to 15, 20 and 21 cover all of it.
 
 ### The headless program
 
@@ -113,13 +114,13 @@ flowchart TB
         dbg[src/<br>debugger, recorder, screenshots]
     end
     subgraph v32emu [v32emu]
-        hostapp[host/main.c, panel.c, console.c,<br>devices.c, trace.c, lang.c]
+        hostapp[host/main.c, panel.c, console.c,<br>devices.c, trace.c, lang.c,<br>menu.c, files.c]
         headless[host/headless.c]
         web[web/<br>page controls]
         ide[ide/<br>editor and builder]
     end
     sdl[SDL3]
-    tools[v32cc, v32as, v32lua,<br>v32cs, v32c++, V32BASIC]
+    tools[v32cc, v32as, v32lua, v32cs,<br>v32c++, V32BASIC, v32opt]
 
     core --> hostapp
     dev --> hostapp
@@ -149,13 +150,13 @@ when you close it. The test `tests/debug.sh` runs games that change between the 
 
 | directory or file | what is in it |
 |---|---|
-| `host/` | the C code of this project: `main.c` (window, sound, input), `headless.c`, `panel.c`, `console.c`, `devices.c`, `trace.c`, `lang.c` (Spanish and French texts of the program), `version.h` |
+| `host/` | the C code of this project: `main.c` (window, sound, input), `headless.c`, `panel.c`, `console.c`, `devices.c`, `trace.c`, `menu.c`, `files.c`, `lang.c` (Spanish and French texts of the program), `version.h` |
 | `web/` | what a web page adds: `page.js` and `page.css` (controls, files, terminal, debugger pane), `embed.sh` (puts everything into one `embed.js`), `index.html`, `node.js` (for the headless build under Node) |
-| `ide/` | the IDE: its page (`ide.js`), the builder (`build.js`), the worker that runs the compilers (`worker.js`), the editor bundle (`editor.js`), the texture, music and sound editors, project templates, and `audio/` (C sound decoders) |
+| `ide/` | the IDE: its page (`ide.js`), the builder (`build.js`), the worker that runs the compilers (`worker.js`), the editor bundle (`editor.js`), the texture, tile map, music and sound editors, the reader of Tiled maps (`tmx.js`), project templates, and `audio/` (C sound decoders) |
 | `lang/` | translation tables of the two pages, and the few lines of JavaScript that use them |
 | `tools/` | scripts used by the build (`ide.py`, `lang.py`, `luawords.py`, ...), by you (`v32page.py`, `sdl3-web.sh`, `ffmpeg-web.sh`) and by checks (`checklinks.py`, `checki18n.py`) |
 | `tests/` | the test scripts ([chapter 4](04-headless-and-tests.md)) |
-| `docs/` | [WEB.md](../docs/WEB.md) (putting the emulator in web pages) and [IDE.md](../docs/IDE.md) |
+| `docs/` | [WEB.md](../docs/WEB.md) (putting the emulator in web pages), [IDE.md](../docs/IDE.md) and [BUILD.md](../docs/BUILD.md) (every component and library) |
 | `tutorial/` | this series |
 | `v32sim/` | if you add it: the v32sim sources, as a git submodule. Not part of the repository itself |
 | `build/` | made by `make`; `make clean` removes it. `build/native`, `build/web`, `build/ide` |
@@ -225,8 +226,9 @@ Chapters 5 and 6 explain these properly. The comparisons below are a first handl
 |---|---|
 | **use it**: play or debug cartridges on your own computer | 1, [2](02-building.md), [3](03-using-the-desktop-program.md); [15](15-the-debugger.md) for the debugger |
 | **test and grade**: run cartridges from scripts | 2, [4](04-headless-and-tests.md) |
-| **host it for a class**: web pages and the IDE on a server | 2, [5](05-the-browser-as-a-platform.md), [6](06-emscripten.md), [7](07-building-for-the-web.md), [8](08-deploying.md), [10](10-the-ide.md), [19](19-maintenance.md) |
-| **change it** | all of the above that applies, then [9](09-inside-the-page.md), [11](11-inside-the-ide.md), [12](12-editor-and-projects.md), [13](13-textures.md), [14](14-sound.md) |
+| **host it for a class**: web pages and the IDE on a server | 2, [5](05-the-browser-as-a-platform.md), [6](06-emscripten.md), [7](07-building-for-the-web.md), [8](08-deploying.md), [10](10-the-ide.md), [19](19-maintenance.md), [21](21-configuring-the-ide.md) |
+| **make maps** for a game | [10](10-the-ide.md), [20](20-tile-maps.md) |
+| **change it** | all of the above that applies, then [9](09-inside-the-page.md), [11](11-inside-the-ide.md), [12](12-editor-and-projects.md), [13](13-textures.md), [14](14-sound.md), [20](20-tile-maps.md), [21](21-configuring-the-ide.md) |
 | **add a language** to the IDE | 10, 11, then [16](16-adding-a-language.md) |
 | write machine code by hand | [17](17-machine-code.md) |
 | translate it | [18](18-translating.md) |

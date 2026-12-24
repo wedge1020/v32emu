@@ -3,7 +3,9 @@
 # 2. Compiler le programme de bureau
 
 Ce chapitre récupère les sources, fournit les deux choses que la compilation demande de l’extérieur (un arbre de v32sim et SDL3), et passe en revue
-ce que fait le Makefile, cible par cible et étape par étape. La compilation pour le web est au [chapitre 7](07-building-for-the-web.fr.md).
+ce que fait le Makefile, cible par cible et étape par étape, installation comprise. La compilation pour le web est au
+[chapitre 7](07-building-for-the-web.fr.md). Chaque composant et chaque bibliothèque, avec sa version et sa licence, est listé dans
+[docs/BUILD.fr.md](../docs/BUILD.fr.md).
 
 Les commandes et les sorties montrées ont été exécutées sous Linux x86-64 avec gcc 13 et GNU make 4.3, avec SDL 3.4.22 compilée en bibliothèque
 statique. macOS, Windows et les BSD n’ont pas été essayés pour ce chapitre.
@@ -24,6 +26,10 @@ statique. macOS, Windows et les BSD n’ont pas été essayés pour ce chapitre.
   - [Les objets de l’hôte et l’édition de liens](#les-objets-de-lhôte-et-lédition-de-liens)
   - [Options de compilation et déterminisme](#options-de-compilation-et-déterminisme)
   - [Ce qui est recompilé](#ce-qui-est-recompilé)
+- [Installer](#installer)
+  - [Ce qui va où](#ce-qui-va-où)
+  - [Un paquet](#un-paquet)
+  - [Désinstaller](#désinstaller)
 - [Version, archive, clean, langcheck](#version-archive-clean-langcheck)
 - [macOS, BSD, Windows](#macos-bsd-windows)
 - [Dépannage](#dépannage)
@@ -34,7 +40,7 @@ statique. macOS, Windows et les BSD n’ont pas été essayés pour ce chapitre.
 | | pour | obligatoire |
 |---|---|---|
 | un compilateur C (gcc ou clang) et GNU make | tout | oui |
-| un arbre de sources de v32sim, 20261223 ou ultérieur | la console, les périphériques, le débogueur | oui |
+| un arbre de sources de v32sim, 20261224 ou ultérieur | la console, les périphériques, le débogueur, les sauvegardes d’état | oui |
 | SDL3 (fichiers d’en-tête et bibliothèque), pkg-config | le programme à fenêtre | pas pour `make headless` |
 | flex et bison | régénérer les analyseurs de v32sim | non : v32sim fournit des copies générées dans `gen/` |
 | un fichier de BIOS | exécuter des cartouches | le `bios/StubBios.v32` de v32sim suffit |
@@ -161,6 +167,8 @@ chemin de recherche à l’exécution : définissez `LD_LIBRARY_PATH`, ou insta
 | `make ide` | `build/web/ide.js` et les pages qui l’entourent | Emscripten, les projets des outils |
 | `make test` | exécute les tests ([chapitre 4](04-headless-and-tests.fr.md)) | `ORACLE=` et plus |
 | `make version` | affiche ou fixe la version | |
+| `make install`, `make sysinstall` | copie ce qui a été compilé ([plus bas](#installer)) | un `make` terminé |
+| `make uninstall`, `make sysuninstall` | retire ces copies | |
 | `make langcheck` | vérifie les traductions et les liens | python3 |
 | `make archive` | un zip des sources | zip |
 | `make clean` | supprime `build/` et `tests/build/` | |
@@ -173,7 +181,74 @@ Variables que vous pouvez définir sur la ligne de commande :
 | `SDL3` | vide (pkg-config) | préfixe d’une SDL3 native |
 | `OPT` | `-O2` | options d’optimisation, transmises aussi à la compilation de v32sim |
 | `CC` | `cc` | le compilateur natif |
+| `PREFIX` | `/usr/local` | où `sysinstall` place les choses ; aussi compilé dans `v32emu` |
+| `DESTDIR` | vide | un répertoire placé devant les emplacements de `sysinstall` |
+| `VROOT`, `USRLIB` | `PREFIX/Vircon32/v32tools`, `~/.local/lib/v32emu` | où vont les données (voir plus bas) |
 | `SDL3_WEB`, `EMCC`, `EMAR`, `NODE` | vide, `emcc`, à côté d’`emcc`, `node` | compilation pour le web |
+
+## Installer
+
+```sh
+make                       # première compilation, sous votre propre compte
+sudo make sysinstall       # pour tous les utilisateurs de l'ordinateur
+make install               # ou : pour vous seul
+```
+
+`install` et `sysinstall` ne font que copier. Elles ne dépendent d’aucun fichier objet, elles ne compilent donc rien, et
+`sudo make sysinstall` ne laisse dans votre arbre aucun fichier appartenant à root. Sans compilation terminée, elles s’arrêtent sur
+`run make first (with the same options)` ; sans v32sim, d’où elles prennent `bios/StubBios.v32`, sur `no v32sim at V32SIM=...`.
+
+### Ce qui va où
+
+| | `make install` | `make sysinstall` |
+|---|---|---|
+| `v32emu`, `v32emu-headless` | `~/bin/bin.ARCH/` si ce répertoire existe (`ARCH` est `uname -m`), sinon `~/bin/` | `PREFIX/bin/` |
+| les données | `~/.local/lib/v32emu/` | `PREFIX/Vircon32/v32tools/v32emu/` |
+
+Les données sont `StubBios.v32`, les README et `CHANGES.md`, `docs/`, `tutorial/`, `tools/v32page.py`, et `web/` avec les pages de
+`make web` et `make ide`, si elles ont été produites. Vérifiez que `~/bin` est dans votre `PATH`.
+
+`PREFIX` doit être le même à la compilation, parce que `v32emu` porte le chemin `PREFIX/Vircon32` compilé en dur :
+
+```sh
+make clean && make PREFIX=/opt/v32
+sudo make sysinstall PREFIX=/opt/v32
+```
+
+(Changer `PREFIX` seul ne rend rien périmé.) Le programme installé cherche un StubBios dans `PREFIX/Vircon32/v32tools/v32emu/`, au
+même endroit relativement à lui-même, et dans `~/.local/lib/v32emu/` ([chapitre 3](03-using-the-desktop-program.fr.md#le-bios)). Un
+autre `VROOT` doit être donné à `make` aussi bien qu’à `sysinstall` : il est compilé dedans. Avec un autre `USRLIB`, les fichiers y
+sont copiés, mais le programme n’y cherche pas.
+
+### Un paquet
+
+`DESTDIR` est placé devant chaque emplacement de `sysinstall`, pour l’auteur d’un paquet qui rassemble les fichiers avant qu’ils ne
+partent sur leur machine :
+
+```sh
+make sysinstall DESTDIR=/tmp/pkg
+```
+
+```text
+install -d /tmp/pkg/usr/local/bin && install -m 755 build/native/v32emu build/native/v32emu-headless /tmp/pkg/usr/local/bin/
+Installed v32emu and v32emu-headless in /tmp/pkg/usr/local/bin, the data in /tmp/pkg/usr/local/Vircon32/v32tools/v32emu
+```
+
+```text
+/tmp/pkg/usr/local/bin/v32emu
+/tmp/pkg/usr/local/bin/v32emu-headless
+/tmp/pkg/usr/local/Vircon32/v32tools/v32emu/
+    CHANGES.md  README.md  README.es.md  README.fr.md  StubBios.v32
+    docs/  tools/  tutorial/  web/
+```
+
+`DESTDIR` n’est compilé dans rien.
+
+### Désinstaller
+
+`make uninstall` et `sudo make sysuninstall` retirent les deux programmes et le répertoire des données, avec les mêmes `PREFIX`,
+`DESTDIR`, `VROOT` et `USRLIB` qu’à l’installation. Les répertoires au-dessus d’eux restent. Les cartes mémoire, les sauvegardes
+d’état et les réglages de personne (`~/.local/v32emu/`) ne sont touchés.
 
 ## Ce que fait le Makefile
 
@@ -184,9 +259,9 @@ make SDL3=$HOME/sdl3
 ```
 
 ```text
-cc --std=gnu18 -O2 -funsigned-char -ffp-contract=off -fwrapv -fno-strict-aliasing -Wall -Wno-pointer-sign -I../v32sim/inc -I../v32sim/core -I.../include  -c host/main.c -o build/native/main.o
+cc --std=gnu18 -O2 -funsigned-char -ffp-contract=off -fwrapv -fno-strict-aliasing -DVIRCON32_ROOT='"/usr/local/Vircon32"' -DV32EMU_DATA='"/usr/local/Vircon32/v32tools/v32emu"' -Wall -Wno-pointer-sign -I../v32sim/inc -I../v32sim/core -I.../include  -c host/main.c -o build/native/main.o
 ...
-cc -o build/native/v32emu build/native/main.o build/native/devices.o build/native/panel.o build/native/console.o build/native/trace.o build/native/lang.o build/native/lib/libv32debug.a build/native/lib/libv32devices.a build/native/lib/libv32core.a -L.../lib -lSDL3 -pthread -lm  -lm
+cc -o build/native/v32emu build/native/main.o build/native/devices.o build/native/panel.o build/native/console.o build/native/trace.o build/native/lang.o build/native/files.o build/native/menu.o build/native/lib/libv32debug.a build/native/lib/libv32devices.a build/native/lib/libv32core.a -L.../lib -lSDL3 -pthread -lm  -lm
 ...
 ```
 
@@ -217,9 +292,11 @@ l’optimisation à l’édition de liens.
 
 ### Les objets de l’hôte et l’édition de liens
 
-`host/headless.c`, `devices.c` et `lang.c` sont compilés sans les options de SDL ; `main.c`, `panel.c`, `console.c` et `trace.c`
-avec. Puis deux éditions de liens : `v32emu` à partir des objets SDL, des trois bibliothèques et de SDL ; `v32emu-headless` à partir de `headless.o`,
-`devices.o`, `lang.o`, des bibliothèques et de `-lm`.
+`host/headless.c`, `devices.c` et `lang.c` sont compilés sans les options de SDL ; `main.c`, `panel.c`, `console.c`, `trace.c`,
+`files.c` (dossiers, cartes, réglages) et `menu.c` avec, et avec `-DVIRCON32_ROOT` et `-DV32EMU_DATA`, les emplacements où
+`files.c` cherche ce qui est installé. La compilation pour le web laisse de côté les deux derniers. Puis deux éditions de liens :
+`v32emu` à partir des objets SDL, des trois bibliothèques et de SDL ; `v32emu-headless` à partir de `headless.o`, `devices.o`,
+`lang.o`, des bibliothèques et de `-lm`.
 
 ### Options de compilation et déterminisme
 
@@ -248,7 +325,7 @@ garantie.
 
 Chaque objet de l’hôte dépend de tous les fichiers d’en-tête de l’hôte, de ceux des `inc/` et `core/` de v32sim, et du Makefile. Changer **les options ou le
 compilateur** sur la ligne de commande ne rend rien périmé. Lancez `make clean` entre, par exemple, une compilation avec gcc et une avec
-clang, ou avant de changer `OPT`.
+clang, ou avant de changer `OPT` ou `PREFIX`.
 
 ## Version, archive, clean, langcheck
 
@@ -257,10 +334,10 @@ make version
 ```
 
 ```text
-v32emu 20261223-dev
+v32emu 20261224-dev
 ```
 
-`make version VERSION=20261224-dev` réécrit `host/version.h`, une seule ligne : `#define VERSION "..."`. Le programme l’affiche dans son
+`make version VERSION=20261225-dev` réécrit `host/version.h`, une seule ligne : `#define VERSION "..."`. Le programme l’affiche dans son
 texte d’utilisation.
 
 `make archive` lance d’abord `make clean`, donc elle **supprime votre compilation**, puis écrit `../v32emu-project-YYYYMMDD.zip` avec la

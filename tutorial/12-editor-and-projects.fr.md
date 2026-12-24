@@ -2,7 +2,7 @@
 
 # 12. Dans l’IDE, l’éditeur et les projets
 
-Le chapitre [11](11-inside-the-ide.fr.md) était le worker : des fichiers en entrée, une cartouche en sortie. Celui-ci est l’autre moitié, la page. Il montre comment de nombreux fichiers source deviennent un seul script, comment l’éditeur CodeMirror est assemblé et reconstruit, où les projets sont stockés et quand ils sont enregistrés, comment sont traités les dossiers et les fichiers zip, comment se branchent les éditeurs de textures et de sons, et comment l’étendre et le tester.
+Le chapitre [11](11-inside-the-ide.fr.md) était le worker : des fichiers en entrée, une cartouche en sortie. Celui-ci est l’autre moitié, la page. Il montre comment de nombreux fichiers source deviennent un seul script, comment l’éditeur CodeMirror est assemblé et reconstruit, où les projets sont stockés et quand ils sont enregistrés, comment sont traités les dossiers et les fichiers zip, comment se branchent les éditeurs de textures, de cartes de tuiles et de sons, et comment l’étendre et le tester.
 
 ## Sommaire
 
@@ -40,16 +40,16 @@ Le chapitre [11](11-inside-the-ide.fr.md) était le worker : des fichiers en en
 
 ## Comment un seul fichier est fabriqué
 
-`ide.js` est une concaténation. Il n’y a pas de système de compilation web : `tools/ide.py`, environ 50 lignes de Python, lit les morceaux et les écrit l’un après l’autre avec une bannière de licence en tête.
+`ide.js` est une concaténation. Il n’y a pas de système de compilation web : `tools/ide.py`, environ 70 lignes de Python, lit les morceaux et les écrit l’un après l’autre avec une bannière de licence en tête.
 
 | partie | provenance | taille dans la compilation utilisée ici |
 |---|---|---|
 | l’éditeur | `ide/editor.js` (versionné dans le dépôt) | 551 Ko |
-| les feuilles de style, sous forme de chaîne `V32IDE_CSS` | `ide.css`, `pixels.css`, `tone.css`, `wave.css` | 24 Ko |
-| le programme entier du worker, sous forme de chaîne `V32IDE_WORKER` | les outils (compressés), leurs chargeurs, les tables de messages, `audio.js`, `build.js`, `worker.js` | 2,6 Mo |
-| les scripts de la page | les traductions, `build.js`, les trois studios, les décodeurs de sons, `templates.js`, `ide.js` | 424 Ko |
+| les feuilles de style, sous forme de chaîne `V32IDE_CSS` | `ide.css`, `pixels.css`, `tiles.css`, `tone.css`, `wave.css` | 25 Ko |
+| le programme entier du worker, sous forme de chaîne `V32IDE_WORKER` | les outils (compressés), leurs chargeurs, les tables de messages, `audio.js`, `tmx.js`, `build.js`, `worker.js` | 2,9 Mo |
+| les scripts de la page | les traductions, `tmx.js`, `build.js`, les quatre studios, les décodeurs de sons, `templates.js`, `ide.js` | 541 Ko |
 
-L’ordre compte comme dans un fichier C sans prototypes : chaque partie définit un nom global (`V32EDITOR`, `V32BUILD`, `V32PIXELS`, `V32TONE`, `V32WAVE`, `V32AUDIO`, `V32TEMPLATES`) qu’utilisent les parties suivantes. La plupart des parties sont enveloppées dans une fonction appelée aussitôt, qui renvoie ses membres publics : c’est la manière habituelle en JavaScript d’obtenir `static` :
+L’ordre compte comme dans un fichier C sans prototypes : chaque partie définit un nom global (`V32EDITOR`, `V32TMX`, `V32BUILD`, `V32PIXELS`, `V32TILES`, `V32TONE`, `V32WAVE`, `V32AUDIO`, `V32TEMPLATES`) qu’utilisent les parties suivantes. La plupart des parties sont enveloppées dans une fonction appelée aussitôt, qui renvoie ses membres publics : c’est la manière habituelle en JavaScript d’obtenir `static` :
 
 ```js
 const V32PIXELS = (() => {
@@ -118,7 +118,7 @@ L’objet renvoyé :
 | `messages(list)` | les soulignements |
 | `go(line, col)` | y place le curseur, au centre, et prend le clavier |
 | `here(line)` | marque la ligne du débogueur, 0 pour aucune |
-| `lock(yes)` | lecture seule activée ou non, au moyen d’un `Compartment` (une extension qu’on peut remplacer) ; la page ne s’en sert pas pour l’instant |
+| `lock(yes)` | lecture seule activée ou non, au moyen d’un `Compartment` (une extension qu’on peut remplacer) ; la page s’en sert pour les fichiers que nomme `data-readonly` ([chapitre 21](21-configuring-the-ide.fr.md#data-readonly)) |
 | `focus()`, `view` | le clavier ; la vue sous-jacente, utilisée par les tests |
 
 L’écouteur de mise à jour à la fin de la liste d’extensions appelle `on.changed()` quand l’utilisateur édite, et `on.breaksChanged(lines)` quand une modification a déplacé un point d’arrêt.
@@ -253,12 +253,13 @@ Tous les chemins venant de l’extérieur passent par `usable()`, qui supprime l
 
 ## Les studios
 
-L’éditeur de textures, l’éditeur de musique et l’éditeur de sons sont appelés des **studios** dans `ide.js`. La page ne sait pas ce qu’ils dessinent. Elle connaît cette table :
+L’éditeur de textures, l’éditeur de cartes de tuiles, l’éditeur de musique et l’éditeur de sons sont appelés des **studios** dans `ide.js`. La page ne sait pas ce qu’ils dessinent. Elle connaît cette table :
 
 ```js
 const studios = {
   pixels: { files: /\.png$/i, make: at => V32PIXELS.make(at, { ...also, regions: regionsChanged }), show: (s, f) => s.show(f, files[f], files[stem(f) + '.regions'] && text(files[stem(f) + '.regions'])) },
   tone: { files: /\.tone$/i, make: at => V32TONE.make(at, { ...also, wav: (data, name) => addFile(folderOf(opened.f) + name, data), edit: (name, line) => { showFile(name, true); editor.go(line || 1); } }), show: (s, f) => s.show(f, text(files[f])) },
+  tiles: { files: /\.tmx$/i, make: at => V32TILES.make(at, { ...also, files: () => files, stock: () => language() === 'c' && !!chosen().stock }), show: (s, f) => s.show(f, files[f]) },
   wave: { files: /\.(wav|ogg|mp3|flac|aiff?|opus|m4a|aac|wma|au|voc)$/i, make: at => V32WAVE.make(at, also), show: (s, f) => s.show(f, files[f]) }
 };
 ```
@@ -273,7 +274,7 @@ L’interface tient en cinq éléments, une classe abstraite par convention :
 | `flush()` | transmettre maintenant les changements en attente ; peut renvoyer une promesse |
 | `hooks.changed(data, name)` | la façon pour le studio d’écrire un fichier : octets ou texte |
 
-`hooks` offre aussi `audio()` (les décodeurs), `error(text)` et `language()`. L’affichage d’un fichier est sérialisé sur une chaîne de promesses (`art`), de sorte qu’un flush lent d’un fichier ne peut pas écrire dans le suivant. Un quatrième studio, pour les cartes `.tmx` par exemple, demande un objet avec ces membres, une ligne dans la table, son script et sa feuille de style dans `tools/ide.py`, et le fichier dans les dépendances du `Makefile`, ce que `$(wildcard ide/*)` couvre déjà. Les chapitres [13](13-textures.fr.md) et [14](14-sound.fr.md) décrivent les trois qui existent.
+`hooks` offre aussi `audio()` (les décodeurs), `error(text)` et `language()` ; l’éditeur de cartes reçoit `files()`, pour lire l’image des tuiles, et `stock()`. L’affichage d’un fichier est sérialisé sur une chaîne de promesses (`art`), de sorte qu’un flush lent d’un fichier ne peut pas écrire dans le suivant. Un cinquième studio, qui montrerait un fichier `.vtex` comme une image par exemple, demande un objet avec ces membres, une ligne dans la table, son nom dans la liste `EDITORS` pour qu’une page puisse le laisser de côté, son script et sa feuille de style dans `tools/ide.py`, et rien dans le `Makefile`, dont le `$(wildcard ide/*)` les couvre déjà. Les studios qu’a une page sont fixés par `data-editors` ([chapitre 21](21-configuring-the-ide.fr.md#data-editors)), et aucun studio ne s’ouvre pour un fichier verrouillé. Les chapitres [13](13-textures.fr.md), [20](20-tile-maps.fr.md) et [14](14-sound.fr.md) décrivent les quatre qui existent.
 
 ### Le code de régions généré
 
@@ -294,12 +295,12 @@ Le texte vient de `V32PIXELS.code()`, qui fonctionne aussi sans page. Pour une r
 
 ## Les modèles, et comment en ajouter un
 
-`ide/templates.js` est une table : une clé, une description et une fonction renvoyant les fichiers. La boîte de dialogue **Nouveau…** énumère tout ce qui s’y trouve. Les images et les sons ne sont pas stockés dans le fichier ; `picture()` en dessine une sur un canvas hors écran et `wav()` en calcule un.
+`ide/templates.js` est une table : une clé, une description, une fonction renvoyant les fichiers et, quand la clé n’est pas elle-même le nom d’un langage, `language`. `beginnings()` dans `ide.js` en tire la liste de la boîte de dialogue **Nouveau…** : les entrées dont la page a le langage, ou celles que nomme `data-templates` ([chapitre 21](21-configuring-the-ide.fr.md#data-templates)). Une entrée sans langage connu d’elle n’est pas listée. Les images et les sons ne sont pas stockés dans le fichier ; `picture()` en dessine une sur un canvas hors écran et `wav()` en calcule un.
 
 Pour ajouter un modèle, placez une entrée dans l’objet que renvoie `V32TEMPLATES`. Celle-ci va avant l’entrée `asm:` :
 
 ```js
-square: { get what() { return tr('C: a picture that moves'); }, files: async () => ({ 'main.c': `#include "video.h"
+square: { language: 'c', get what() { return tr('C: a picture that moves'); }, files: async () => ({ 'main.c': `#include "video.h"
 #include "input.h"
 #include "time.h"
 
@@ -354,7 +355,7 @@ Pour un cours, c’est une façon de distribuer un point de départ ; l’autre
 | `run()` | compiler et démarrer |
 | `files()` | les fichiers du projet ouvert, du chemin aux octets |
 | `result()` | le résultat de la dernière compilation |
-| `studio(k)` | le studio `pixels`, `tone` ou `wave` |
+| `studio(k)` | le studio `pixels`, `tiles`, `tone` ou `wave` |
 | `settled()` | une promesse : les changements en attente des studios sont dans `files()` |
 | `stoppedAt()` | `{ file, line }` là où se trouve le débogueur, ou `null` |
 | `editor` | l’objet de `make()` |
@@ -412,6 +413,8 @@ server.shutdown()
 Il affiche `True 245 words` et le journal. Chaque lancement démarre avec un profil de navigateur vide ; il ne reste donc aucun projet d’une exécution antérieure. La page doit être servie en HTTP, comme ici ; `file://` ne fonctionne que pour `v32ide.html`.
 
 L’émulateur a ses propres éléments avec des attributs `data-id` à l’intérieur de `.machine` ; le test existant les exclut avec `:not(.machine *)` quand il cherche un bouton de l’IDE.
+
+`tests/tiles_page.py` fait de même pour l’éditeur de cartes, l’optimiseur et les attributs qui restreignent une page.
 
 ## Essayez
 

@@ -2,7 +2,7 @@
 
 # 12. Dentro del IDE: el editor y los proyectos
 
-El capítulo [11](11-inside-the-ide.es.md) era el worker: entran archivos, sale un cartucho. Este es la otra mitad, la página. Muestra cómo muchos archivos fuente se convierten en un solo script, cómo está montado el editor CodeMirror y cómo se reconstruye, dónde se guardan los proyectos y cuándo se salvan, cómo se tratan las carpetas y los archivos zip, cómo se enchufan los editores de texturas y de sonido, y cómo ampliar todo esto y probarlo.
+El capítulo [11](11-inside-the-ide.es.md) era el worker: entran archivos, sale un cartucho. Este es la otra mitad, la página. Muestra cómo muchos archivos fuente se convierten en un solo script, cómo está montado el editor CodeMirror y cómo se reconstruye, dónde se guardan los proyectos y cuándo se salvan, cómo se tratan las carpetas y los archivos zip, cómo se enchufan los editores de texturas, de mapas de baldosas y de sonido, y cómo ampliar todo esto y probarlo.
 
 ## Contenido
 
@@ -40,16 +40,16 @@ El capítulo [11](11-inside-the-ide.es.md) era el worker: entran archivos, sale 
 
 ## Cómo se hace un solo archivo
 
-`ide.js` es una concatenación. No hay ningún sistema de construcción web: `tools/ide.py`, unas 50 líneas de Python, lee las piezas y las escribe una tras otra con un rótulo de licencia arriba.
+`ide.js` es una concatenación. No hay ningún sistema de construcción web: `tools/ide.py`, unas 70 líneas de Python, lee las piezas y las escribe una tras otra con un rótulo de licencia arriba.
 
 | parte | de | tamaño en la construcción usada aquí |
 |---|---|---|
 | el editor | `ide/editor.js` (incluido en el repositorio) | 551 KB |
-| las hojas de estilo, como la cadena `V32IDE_CSS` | `ide.css`, `pixels.css`, `tone.css`, `wave.css` | 24 KB |
+| las hojas de estilo, como la cadena `V32IDE_CSS` | `ide.css`, `pixels.css`, `tiles.css`, `tone.css`, `wave.css` | 25 KB |
 | el programa entero del worker, como la cadena `V32IDE_WORKER` | las herramientas (comprimidas), sus cargadores, las tablas de mensajes, `audio.js`, `build.js`, `worker.js` | 2.6 MB |
-| los scripts de la página | las traducciones, `build.js`, los tres estudios, los decodificadores de sonido, `templates.js`, `ide.js` | 424 KB |
+| los scripts de la página | las traducciones, `tmx.js`, `build.js`, los cuatro estudios, los decodificadores de sonido, `templates.js`, `ide.js` | 541 KB |
 
-El orden importa como en un archivo de C sin prototipos: cada parte define una global (`V32EDITOR`, `V32BUILD`, `V32PIXELS`, `V32TONE`, `V32WAVE`, `V32AUDIO`, `V32TEMPLATES`) que usan las partes posteriores. La mayoría de las partes van envueltas en una función que se llama de inmediato y devuelve sus miembros públicos, la forma habitual en JavaScript de conseguir `static`:
+El orden importa como en un archivo de C sin prototipos: cada parte define una global (`V32EDITOR`, `V32TMX`, `V32BUILD`, `V32PIXELS`, `V32TILES`, `V32TONE`, `V32WAVE`, `V32AUDIO`, `V32TEMPLATES`) que usan las partes posteriores. La mayoría de las partes van envueltas en una función que se llama de inmediato y devuelve sus miembros públicos, la forma habitual en JavaScript de conseguir `static`:
 
 ```js
 const V32PIXELS = (() => {
@@ -118,7 +118,7 @@ El objeto devuelto:
 | `messages(list)` | subrayados |
 | `go(line, col)` | mueve ahí el cursor, centrado, y toma el teclado |
 | `here(line)` | marca la línea del depurador; 0 para ninguna |
-| `lock(yes)` | activa o desactiva el modo de solo lectura mediante un `Compartment` (una extensión que se puede intercambiar); la página no lo usa por ahora |
+| `lock(yes)` | activa o desactiva el modo de solo lectura mediante un `Compartment` (una extensión que se puede intercambiar); la página lo usa para los archivos que nombra `data-readonly` ([capítulo 21](21-configuring-the-ide.es.md#data-readonly)) |
 | `focus()`, `view` | el teclado; la vista subyacente, que usan las pruebas |
 
 El escuchador de actualizaciones que está al final de la lista de extensiones llama a `on.changed()` cuando el usuario edita, y a `on.breaksChanged(lines)` cuando una edición ha movido un punto de interrupción.
@@ -253,11 +253,12 @@ Todas las rutas que vienen de fuera pasan por `usable()`, que descarta los compo
 
 ## Estudios
 
-El editor de texturas, el de música y el de sonido se llaman **estudios** (*studios*) en `ide.js`. La página no sabe qué dibujan. Conoce esta tabla:
+El editor de texturas, el de mapas de baldosas, el de música y el de sonido se llaman **estudios** (*studios*) en `ide.js`. La página no sabe qué dibujan. Conoce esta tabla:
 
 ```js
 const studios = {
   pixels: { files: /\.png$/i, make: at => V32PIXELS.make(at, { ...also, regions: regionsChanged }), show: (s, f) => s.show(f, files[f], files[stem(f) + '.regions'] && text(files[stem(f) + '.regions'])) },
+  tiles: { files: /\.tmx$/i, make: at => V32TILES.make(at, { ...also, files: () => files, stock: () => language() === 'c' && !!chosen().stock }), show: (s, f) => s.show(f, files[f]) },
   tone: { files: /\.tone$/i, make: at => V32TONE.make(at, { ...also, wav: (data, name) => addFile(folderOf(opened.f) + name, data), edit: (name, line) => { showFile(name, true); editor.go(line || 1); } }), show: (s, f) => s.show(f, text(files[f])) },
   wave: { files: /\.(wav|ogg|mp3|flac|aiff?|opus|m4a|aac|wma|au|voc)$/i, make: at => V32WAVE.make(at, also), show: (s, f) => s.show(f, files[f]) }
 };
@@ -273,7 +274,7 @@ La interfaz son cinco cosas, una clase abstracta por convención:
 | `flush()` | entregar ya los cambios pendientes; puede devolver una promesa |
 | `hooks.changed(data, name)` | la forma que tiene el estudio de escribir un archivo: bytes o texto |
 
-`hooks` ofrece además `audio()` (los decodificadores), `error(text)` y `language()`. Mostrar un archivo se serializa en una cadena de promesas (`art`), de modo que un vaciado lento de un archivo no pueda escribir en el siguiente. Un cuarto estudio, para mapas `.tmx` por ejemplo, necesita un objeto con estos miembros, una línea en la tabla, su script y su hoja de estilo en `tools/ide.py`, y el archivo en las dependencias del `Makefile`, cosa que `$(wildcard ide/*)` ya cubre. Los capítulos [13](13-textures.es.md) y [14](14-sound.es.md) describen los tres que existen.
+`hooks` ofrece además `audio()` (los decodificadores), `error(text)` y `language()`; el editor de mapas recibe `files()`, para leer la imagen de las baldosas, y `stock()`. Mostrar un archivo se serializa en una cadena de promesas (`art`), de modo que un vaciado lento de un archivo no pueda escribir en el siguiente. Un quinto estudio, uno que muestre un archivo `.vtex` como imagen, por ejemplo, necesita un objeto con estos miembros, una línea en la tabla, su nombre en la lista `EDITORS` para que una página pueda omitirlo, su script y su hoja de estilo en `tools/ide.py`, y nada en el `Makefile`, cuyo `$(wildcard ide/*)` ya los cubre. Qué estudios tiene una página lo decide `data-editors` ([capítulo 21](21-configuring-the-ide.es.md#data-editors)), y ningún estudio se abre para un archivo bloqueado. Los capítulos [13](13-textures.es.md), [20](20-tile-maps.es.md) y [14](14-sound.es.md) describen los cuatro que existen.
 
 ### El código de regiones generado
 
@@ -294,12 +295,12 @@ El texto sale de `V32PIXELS.code()`, que también funciona sin página. Para una
 
 ## Las plantillas, y cómo añadir una
 
-`ide/templates.js` es una tabla: una clave, una descripción y una función que devuelve los archivos. El cuadro de diálogo **Nuevo…** lista lo que haya en ella. Las imágenes y los sonidos no se guardan en el archivo; `picture()` dibuja una en un lienzo fuera de pantalla y `wav()` calcula uno.
+`ide/templates.js` es una tabla: una clave, una descripción, una función que devuelve los archivos y, cuando la clave no es ella misma el nombre de un lenguaje, `language`. `beginnings()`, en `ide.js`, hace a partir de ella la lista del cuadro de diálogo **Nuevo…**: las entradas cuyo lenguaje tiene la página, o las que nombra `data-templates` ([capítulo 21](21-configuring-the-ide.es.md#data-templates)). Una entrada sin un lenguaje que conozca no se lista. Las imágenes y los sonidos no se guardan en el archivo; `picture()` dibuja una en un lienzo fuera de pantalla y `wav()` calcula uno.
 
 Para añadir una plantilla, pon una entrada en el objeto que devuelve `V32TEMPLATES`. Esta va antes de la entrada `asm:`:
 
 ```js
-square: { get what() { return tr('C: a picture that moves'); }, files: async () => ({ 'main.c': `#include "video.h"
+square: { language: 'c', get what() { return tr('C: a picture that moves'); }, files: async () => ({ 'main.c': `#include "video.h"
 #include "input.h"
 #include "time.h"
 
@@ -354,7 +355,7 @@ En un curso, esta es una forma de repartir un punto de partida; la otra es una p
 | `run()` | compilar y arrancar |
 | `files()` | los archivos del proyecto abierto, de ruta a bytes |
 | `result()` | el resultado de la última compilación |
-| `studio(k)` | el estudio `pixels`, `tone` o `wave` |
+| `studio(k)` | el estudio `pixels`, `tiles`, `tone` o `wave` |
 | `settled()` | una promesa: los cambios pendientes de los estudios ya están en `files()` |
 | `stoppedAt()` | `{ file, line }` donde está el depurador, o `null` |
 | `editor` | el objeto de `make()` |
@@ -412,6 +413,8 @@ server.shutdown()
 Imprime `True 245 words` y el registro. Cada lanzamiento empieza con un perfil de navegador vacío, así que no quedan proyectos de una ejecución anterior. La página hay que servirla por HTTP, como aquí; `file://` solo sirve para `v32ide.html`.
 
 El emulador tiene sus propios elementos con atributos `data-id` dentro de `.machine`; la prueba existente los excluye con `:not(.machine *)` cuando busca un botón del IDE.
+
+`tests/tiles_page.py` hace lo mismo para el editor de mapas, el optimizador y los atributos que restringen una página.
 
 ## Pruébalo
 
