@@ -74,7 +74,7 @@ archivo y volver a cargarla). La página del navegador arranca con StubBios, y r
 | A, B | X, Z | X, Y | S, A |
 | L, R | Q, W | | |
 
-Los mandos físicos toman los mandos 1 a 4 en el orden en que se encuentran; el menú le da a cada uno el suyo, y v32emu lo recuerda. F2 reinicia, F6 a F8 se describen más abajo, F11 es pantalla completa, **Esc abre el menú** (no en un navegador, cuya página tiene sus botones).
+Los mandos físicos toman los mandos 1 a 4 en el orden en que se encuentran; el menú le da a cada uno el suyo, y v32emu lo recuerda. F2 reinicia, **F3 muestra la carga de CPU y GPU sobre la imagen** (no en un navegador), F6 a F8 se describen más abajo, F11 es pantalla completa, **Esc abre el menú** (no en un navegador, cuya página tiene sus botones).
 
 ## El menú
 
@@ -88,7 +88,7 @@ Ctrl+Alt+Esc). Se maneja con las flechas e Intro, con el ratón o con un mando. 
 | Guardar el estado, Cargar el estado | nueve ranuras para cada cartucho (izquierda y derecha eligen). Los archivos son los de v32sim: `restore FILE` los lee también allí. Un estado contiene la tarjeta de memoria, así que al cargarlo vuelve también la tarjeta |
 | Controles | qué mando es el teclado, qué control es cada mando, teclas y botones del control, el teclado y el ratón de v32io |
 | Imagen y sonido | pantalla completa, tamaño, suavizado, volumen |
-| Opciones | idioma, BIOS (otra reinicia la consola, con el mismo cartucho), panel de depuración y depurador, números aleatorios fijos, la coma flotante de este equipo, V32TRACE |
+| Opciones | CPU y GPU sobre la imagen, idioma, BIOS (otra reinicia la consola, con el mismo cartucho), panel de depuración y depurador, números aleatorios fijos, la coma flotante de este equipo, V32TRACE |
 | Guardar una imagen de la pantalla | 640 x 360, como la dibuja la consola |
 
 Los ajustes se conservan, salvo los que hacen distinta una ejecución (números aleatorios, coma flotante, traza, dispositivos v32io, otra tarjeta): esos duran hasta que v32emu termina. Lo que diga la línea de órdenes manda y no se conserva.

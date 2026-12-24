@@ -138,6 +138,7 @@ El depurador es el propio código de v32sim y responde en inglés, como la mayor
 | Q, W | botones L, R |
 | `` ` `` (a la izquierda del `1`) | mostrar y ocultar el panel de depuración |
 | F2 | reiniciar (apagar y encender) |
+| F3 | mostrar u ocultar [CPU y GPU sobre la imagen](#cpu-y-gpu-sobre-la-imagen) |
 | F6 | activar y desactivar los números aleatorios fijos |
 | F7, F8 | activar y desactivar la grabación; poner un marcador |
 | F9 | depurador: detener, o continuar |
@@ -198,7 +199,7 @@ eligió **Seguir jugando** no pulsa Start.
 | **Tarjeta de memoria** | **Ahora:** el archivo en uso; **Cada juego con su tarjeta, creada sola**; **Otra tarjeta**; **Una tarjeta nueva y vacía**; **Sin tarjeta** |
 | **Controles** | qué mando toca el teclado; qué mando físico está en cada mando ([se guarda](#mandos)); **Teclas** y **Botones del control** (elige una línea y pulsa lo nuevo); **Teclas y botones como al principio**; el teclado y el ratón v32io, y cuánto se mueve el ratón para un paso |
 | **Imagen y sonido** | pantalla completa, tamaño de la ventana, imagen suavizada, sonido, volumen |
-| **Opciones** | idioma, BIOS, panel de depuración, **Parar en el depurador**, números aleatorios fijos, la coma flotante propia de este equipo, grabar un V32TRACE; la carpeta de tus archivos y la versión |
+| **Opciones** | idioma, [BIOS](#la-bios), [CPU y GPU sobre la imagen](#cpu-y-gpu-sobre-la-imagen), panel de depuración, **Parar en el depurador**, números aleatorios fijos, la coma flotante propia de este equipo, grabar un V32TRACE; la carpeta de tus archivos y la versión |
 
 Una tecla o un botón que ya tiene otra función se intercambia con ella. Esc, F1 a F12 y la tecla a la izquierda del `1` siguen
 siendo de v32emu, y Back y Guide siguen siendo del menú. La lista de archivos muestra carpetas y los archivos del tipo buscado
@@ -423,11 +424,26 @@ al cargar un nivel. Un programa puede tener una media del 20 % y aun así dar ti
 
 Bajo la tabla: el número de fotogramas medidos; los **WAIT perdidos** (*missed WAIT*), fotogramas que se quedaron sin ciclos antes de que el programa ejecutara
 `WAIT`, es decir, su lógica tardó más de 1/60 de segundo; los **dibujos omitidos** (*dropped draws*), fotogramas en los que se agotó el presupuesto de la GPU y se descartaron órdenes
-de dibujo; los fotogramas en los que se dieron los picos de CPU y GPU; el número de fotograma y la frecuencia de fotogramas del anfitrión; y
-el número de borrados de pantalla y cambios de textura del último fotograma.
+de dibujo; los fotogramas en los que se dieron los picos de CPU y GPU; el número de fotograma y la frecuencia de fotogramas del anfitrión; cuánto
+sonido espera a oírse y cuántas veces se interrumpió (**cortes**); y el número de borrados de pantalla y cambios de textura del último fotograma.
 
 La medición empieza con el primer fotograma del cartucho, así que el logotipo de la BIOS no cuenta, y empieza de nuevo al reiniciar o cuando
 pulsas `R`.
+
+### CPU y GPU sobre la imagen
+
+La versión corta, sin el panel. **Opciones** en el menú la pone arriba a la izquierda, arriba a la derecha, abajo a la izquierda o abajo a la
+derecha, o en ninguna parte; F3 la muestra y la oculta en la última esquina elegida. Se conserva para la próxima vez.
+
+```text
+CPU  34%  máx  71%
+GPU  12%  máx  40%
+```
+
+El primer número es el fotograma más cargado del último medio segundo; el segundo, el más cargado desde que empezó el cartucho (o desde `R` en la página Carga).
+La línea se vuelve ámbar en cuanto un fotograma se quedó sin ciclos o se omitieron dibujos. Otras dos líneas aparecen solo cuando algo va mal del lado
+de **tu ordenador**: `48 de 60 fps`, no da abasto, y `cortes de sonido: 2`, el sonido se interrumpió desde que empezó el cartucho.
+Si algo parece raro, la página 4 del panel tiene los detalles. Las imágenes guardadas desde el menú no lo muestran. La página web solo tiene el panel.
 
 ## Restringir funciones
 

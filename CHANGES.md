@@ -1,5 +1,11 @@
 # Changes
 
+## 20261224-dev, fourth build
+- **The sound no longer breaks up now and then.** The clocks of the screen and the sound card differ a little; the difference was made up with 33 ms of silence or by leaving out a frame. Now the sound is played a trifle faster or slower
+  instead, more of it is kept waiting, and a short stall of the computer is made up for. On the desktop and in the page.
+- **CPU and GPU load over the picture**, in the corner you choose in the menu's Options; F3 switches it on and off (desktop only), with the highest since the cartridge started. The frame rate and interruptions of the sound show there when there is something to show.
+- The Load page of the debug panel shows how much sound waits and counts its gaps.
+
 ## 20261224-dev, third build
 - **A controller keeps its gamepad.** The menu, Controls, gives each connected controller a gamepad (or none); it is remembered by the controller's serial number, or its kind. One that is unplugged or goes to sleep has the same gamepad when
   it comes back. The keyboard can play no gamepad at all.

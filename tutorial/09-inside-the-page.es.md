@@ -286,8 +286,8 @@ página muda y ninguna nota «Haz clic para oír».
 está despierto para el primer fotograma.
 
 `sound()` en `main.c` entrega a SDL las 735 muestras estéreo de cada fotograma (44100 / 60). El reloj de la pantalla y el de la tarjeta de
-sonido difieren ligeramente, así que una cola que se vacía recibe dos fotogramas de silencio por delante y una que ha crecido más allá de seis fotogramas
-descarta uno.
+sonido difieren ligeramente, así que el sonido se reproduce un poquito más rápido o más lento (`SDL_SetAudioStreamFrequencyRatio`, como mucho un 1 %) para que
+haya siempre unos cuatro fotogramas en espera. Si aun así se agotan, eso es un corte: la página Carga del panel lo cuenta, y desde entonces espera un fotograma más.
 
 ## El mando táctil
 

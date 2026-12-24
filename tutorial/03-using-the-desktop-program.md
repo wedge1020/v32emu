@@ -136,6 +136,7 @@ The debugger is v32sim's own code and answers in English, as do most messages ab
 | Q, W | buttons L, R |
 | `` ` `` (left of `1`) | debug panel on and off |
 | F2 | restart (power off and on) |
+| F3 | [CPU and GPU over the picture](#cpu-and-gpu-over-the-picture) on and off |
 | F6 | fixed random numbers on and off |
 | F7, F8 | recording on and off; set a marker |
 | F9 | debugger: stop, or continue |
@@ -196,7 +197,7 @@ chose **Go on playing** does not press Start.
 | **Memory card** | **Now:** the file in use; **Each game its own card, made by itself**; **Another card**; **A new, empty card**; **No card** |
 | **Controls** | which gamepad the keyboard plays; which controller is on which gamepad ([kept](#gamepads)); **Keys** and **Controller buttons** (choose a line, then press the new one); **Keys and buttons as they were at first**; the v32io keyboard and mouse, and how far the mouse moves for one step |
 | **Picture and sound** | full screen, size of the window, smooth picture, sound, volume |
-| **Options** | language, [BIOS](#the-bios), debug panel, **Stop in the debugger**, fixed random numbers, this computer's float arithmetic, record a V32TRACE; the folder of your files and the version |
+| **Options** | language, [BIOS](#the-bios), [CPU and GPU over the picture](#cpu-and-gpu-over-the-picture), debug panel, **Stop in the debugger**, fixed random numbers, this computer's float arithmetic, record a V32TRACE; the folder of your files and the version |
 
 A key or button that another function already has changes places with it. Esc, F1 to F12 and the key left of `1` stay
 v32emu's own, and Back and Guide stay the menu's. The list of files shows folders and the files of the wanted kind (`.v32`,
@@ -419,11 +420,26 @@ loading a level. A program can average 20 % and still stutter because its peak i
 
 Under the table: the number of frames measured; **missed WAIT**, frames that ran out of cycles before the program executed
 `WAIT`, so its logic took more than 1/60 second; **dropped draws**, frames in which the GPU's budget ran out and draw
-commands were discarded; the frames in which the CPU and GPU peaks happened; the frame number and the host's frame rate; and
-the number of screen clears and texture changes in the last frame.
+commands were discarded; the frames in which the CPU and GPU peaks happened; the frame number and the host's frame rate; how much
+sound waits to be heard and how often it was interrupted (**gaps**); and the number of screen clears and texture changes in the last frame.
 
 Measuring starts with the first frame of the cartridge, so the BIOS logo does not count, and starts anew at a restart or when
 you press `R`.
+
+### CPU and GPU over the picture
+
+The short version, without the panel. **Options** in the menu puts it at the top left, top right, bottom left or bottom right, or nowhere; F3
+switches it on and off in the corner chosen last. It is kept for the next time.
+
+```text
+CPU  34%  max  71%
+GPU  12%  max  40%
+```
+
+The first number is the busiest frame of the last half second, the second the busiest since the cartridge started (or `R` on the Load page).
+The line turns amber once a frame ran out of cycles, or draws were left out. Two more lines come only when something is wrong on
+**your computer's** side: `48 of 60 fps`, it cannot keep up, and `sound gaps: 2`, the sound was interrupted since the cartridge started.
+If something looks off, page 4 of the panel has the details. Pictures saved from the menu do not show it. The web page has only the panel.
 
 ## Restricting features
 

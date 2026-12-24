@@ -38,6 +38,7 @@ static char  notice[256], bios_name[256], bios_in[1024];      // bios_in: the fi
 static bool  host_math;
 static Uint64 notice_until;
 static host_load host;
+static int  corner, last_corner = 1;               // where CPU and GPU are shown: 0 nowhere, 1 top left, 2 top right, 3 bottom left, 4 bottom right
 
 // What the user may do; a page or --features=LIST can leave things out. The names are the page's too.
 static const char *const feature_name[] = { "open", "restart", "panel", "random", "trace", "fullscreen", "devices", "debugger", "menu" };
@@ -296,16 +297,37 @@ static void mouse_event(const SDL_Event *e)
 
 // ---- sound ----
 
-// The screen and the sound card do not run at exactly the same rate: a queue that runs dry gets
-// two frames of silence ahead, and one that has grown long drops a frame.
+// The screen and the sound card do not run at exactly the same rate, so what waits to be heard slowly runs out or piles up. The sound is therefore played
+// a trifle faster or slower, at most 1 % (a sixth of a semitone), as a rule far less, so that about the same amount is always waiting. If it runs out all the same (the
+// computer was busy), that is a gap, and more is kept waiting from then on.
+static bool  idle = true;                          // nothing is being emulated: paused, in the menu, stopped in the debugger
+static bool  sounding;                             // something is playing: an empty queue is a gap, not the beginning
+static float wanted = 4, waiting;                  // frames before the new one is put in: what it should be, and what it is, smoothed
+
+static void sound_stop(void)
+{
+    sounding = false;
+    if (audio) SDL_ClearAudioStream(audio);
+}
 static void sound(void)
 {
-    static const int16_t silence[V32_SAMPLES * 2 * 2];
+    static const int16_t silence[V32_SAMPLES * 2];
     const int frame = V32_SAMPLES * 4;
     if (!audio || muted) return;
-    int queued = SDL_GetAudioStreamQueued(audio);
-    if (queued > 6 * frame) return;
-    if (queued == 0) SDL_PutAudioStreamData(audio, silence, sizeof silence);
+    float now = (float)SDL_GetAudioStreamQueued(audio) / frame;
+    if (sounding && now < 0.1f) {                              // not 0: SDL keeps the last few samples until it knows what follows them
+        if (panel_gap() && wanted < 6) wanted++;
+        sounding = false;
+    }
+    if (!sounding) {
+        for (int n = 0; n < (int)wanted; n++) SDL_PutAudioStreamData(audio, silence, sizeof silence);
+        waiting = now = wanted;
+        sounding = true;
+    }
+    if (now > wanted + 6) { panel_gap(); return; }             // far too much, after the computer slept or the like
+    host.sound = waiting * 1000 / 60;
+    waiting += (now - waiting) / 32;                           // the sound card takes it in pieces: half a second evens them out
+    SDL_SetAudioStreamFrequencyRatio(audio, 1 + SDL_clamp((waiting - wanted) * 0.0025f, -0.01f, 0.01f));
     SDL_PutAudioStreamData(audio, v32_sound(), frame);
 }
 
@@ -401,7 +423,7 @@ static bool restart(void)
     if (told) say(told);
     if (running) connect_pads();
     panel_restart();
-    if (audio) SDL_ClearAudioStream(audio);
+    sound_stop();
     return ok;
 }
 
@@ -473,7 +495,7 @@ EMSCRIPTEN_KEEPALIVE void v32web_expect(const char *name)
 EMSCRIPTEN_KEEPALIVE int  v32web_held(void) { return on_hold; }
 EMSCRIPTEN_KEEPALIVE void v32web_button(int b, int down) { if (b >= 0 && b < V32_BUTTONS) touched[b] = down; }
 EMSCRIPTEN_KEEPALIVE const char *v32web_error(void) { return notice; }
-EMSCRIPTEN_KEEPALIVE void v32web_mute(int on) { muted = on; if (audio) SDL_ClearAudioStream(audio); }
+EMSCRIPTEN_KEEPALIVE void v32web_mute(int on) { muted = on; sound_stop(); }
 EMSCRIPTEN_KEEPALIVE double v32web_ms(void) { return host.ms; }
 EMSCRIPTEN_KEEPALIVE double v32web_fps(void) { return host.fps; }
 EMSCRIPTEN_KEEPALIVE int  v32web_recording(void) { return trace_recording(); }
@@ -667,6 +689,8 @@ static void use_settings(void)                     // at the start, before there
     muted = setting_int("muted", 0);
     smooth = setting_int("smooth", 0);
     if (setting_int("panel", 0)) panel = true;
+    corner = SDL_clamp(setting_int("load", 0), 0, 4);
+    last_corner = corner ? corner : SDL_clamp(setting_int("load.last", 1), 1, 4);
     key_pad = SDL_clamp(setting_int("keyboard", 1), 0, PADS) - 1;
     for (int b = 0; b < V32_BUTTONS; b++) {
         char name[32];
@@ -703,7 +727,7 @@ static void with_state(uint8_t (*what)(const char *), const char *done, const ch
     if (!on) { v32dbg_leave(); v32dbg_output(&n); }    // what it says is not for the console below
     SDL_snprintf(t, sizeof t, T(ok ? done : not_done), slot);
     say(t);
-    if (audio) SDL_ClearAudioStream(audio);
+    sound_stop();
 }
 
 static void screenshot(void)
@@ -782,7 +806,7 @@ enum { OWN_CARD, OPEN_CARD, NEW_CARD, NO_CARD };
 enum { KEYBOARD, PAD_0, KEYS = PAD_0 + PADS, BUTTONS, STANDARD, V32KBD, V32MOUSE, COUNTS };
 enum { FULLSCREEN, SIZE, SMOOTH, VOLUME, SOUND };
 enum { OTHER_BIOS = 100 };                          // before it: the BIOSes that were found
-enum { LANGUAGE, BIOS, PANEL, DEBUGGER, RANDOM, HOST_MATH, TRACE, FOLDER };
+enum { LANGUAGE, BIOS, CORNER, PANEL, DEBUGGER, RANDOM, HOST_MATH, TRACE, FOLDER };
 
 static void cart_build(void)
 {
@@ -1009,10 +1033,20 @@ static void bios_act(int id, int turn)
 }
 static const menu_page bios_page = { "BIOS", bios_build, bios_act };
 
+static void show_corner(int where)
+{
+    corner = where;
+    if (where) last_corner = where;
+    set_setting_int("load", where);
+    set_setting_int("load.last", last_corner);
+}
+
 static void options_build(void)
 {
+    static const char *const corners[] = { T_("no"), T_("top left"), T_("top right"), T_("bottom left"), T_("bottom right") };
     menu_add(LANGUAGE, MENU_TURN, T("Language"), T("English"));
     menu_add(BIOS, features & F_OPEN ? MENU_MORE : MENU_OFF, "BIOS", bios_name);
+    if (features & F_PANEL) menu_add(CORNER, MENU_TURN, T("CPU and GPU over the picture (F3)"), T(corners[corner]));
     if (features & F_PANEL) menu_add(PANEL, MENU_TURN, T("Debug panel (`)"), on_off(panel));
     if (features & F_DEBUGGER) menu_add(DEBUGGER, running ? 0 : MENU_OFF, T("Stop in the debugger (F9)"), "");
     if (features & F_RANDOM) menu_add(RANDOM, MENU_TURN, T("The same random numbers in every run (F6)"), on_off(fixed_random));
@@ -1033,6 +1067,7 @@ static void options_act(int id, int turn)
         set_setting("language", code[now]);
         break; }
     case BIOS: menu_open(&bios_page); break;
+    case CORNER: show_corner((corner + (turn ? turn : 1) + 5) % 5); break;
     case PANEL: v32web_command('d'); set_setting_int("panel", panel); break;
     case DEBUGGER: menu_close(); if (!v32dbg_stopped()) v32web_command('b'); break;
     case RANDOM: v32web_command('e'); break;
@@ -1087,7 +1122,7 @@ static const menu_page main_page = { "v32emu", main_build, main_act };
 static void open_menu(void)
 {
     let_go();
-    if (audio) SDL_ClearAudioStream(audio);
+    sound_stop();
     notice_until = 0;
     menu_open(&main_page);
 }
@@ -1271,6 +1306,7 @@ SDL_AppResult SDL_AppEvent(void *state, SDL_Event *e)
                 k == SDLK_F7 ? 't' : k == SDLK_F8 ? 'm' : k == SDLK_F11 ? 'f' : 0;
             if (c) { v32web_command(c); break; }
 #ifndef __EMSCRIPTEN__
+            if (k == SDLK_F3 && features & F_PANEL) { show_corner(corner ? 0 : last_corner); break; }     // in a browser F3 searches
             if (k == SDLK_ESCAPE) { if (!(features & F_MENU)) return SDL_APP_SUCCESS; open_menu(); break; }
 #endif
         }
@@ -1284,11 +1320,12 @@ SDL_AppResult SDL_AppEvent(void *state, SDL_Event *e)
 // now and then two or none: a frame may run up to 1 ms before its time.
 static bool emulate(void)
 {
+    if (idle) { idle = false; sound_stop(); }                  // after a pause the sound begins anew: no gap
     static Uint64 due, second;
     static int frames;
     Uint64 now = SDL_GetTicksNS();
     bool ran = false;
-    if (!due || now > due + 4 * FRAME_NS) due = now;           // the start, or after a pause
+    if (!due || now > due + 8 * FRAME_NS) due = now;           // the start, or after a pause; less than that is made up for, or the sound would lack it
     for (int n = 0; n < 3 && now + SDL_NS_PER_MS >= due; n++) {
         due += FRAME_NS;
         input();
@@ -1296,8 +1333,8 @@ static bool emulate(void)
         if (v32dbg_active()) {
             int how = v32dbg_run_frame();
             debug_changed();
-            if (how == V32DBG_STOPPED) { due = 0; break; }
-        } else if ((on_hold = v32_run_frame() == V32_NEEDS_CART)) { due = 0; break; }
+            if (how == V32DBG_STOPPED) { due = 0; idle = true; break; }
+        } else if ((on_hold = v32_run_frame() == V32_NEEDS_CART)) { due = 0; idle = true; break; }
         if (n == 0) v32_framebuffer();                         // the painting is part of the cost
         double ms = (double)(SDL_GetTicksNS() - t) / SDL_NS_PER_MS;
         host.ms += (ms - host.ms) / 16;
@@ -1320,9 +1357,9 @@ SDL_AppResult SDL_AppIterate(void *state)
     (void)state;
     static bool was_soft = true;
 #ifndef __EMSCRIPTEN__
-    if (running && !paused && !menu_is_open()) emulate();
+    if (running && !paused && !menu_is_open()) emulate(); else idle = true;
 #else
-    if (running && !paused) emulate();
+    if (running && !paused) emulate(); else idle = true;
 #endif
     int width = 0, height = 0;                                 // smaller than the console's screen, whole pixels would leave lines out
     SDL_GetRenderOutputSize(renderer, &width, &height);
@@ -1341,6 +1378,7 @@ SDL_AppResult SDL_AppIterate(void *state)
     SDL_FRect game = { 0, 0, V32_WIDTH, V32_HEIGHT };
     SDL_RenderTexture(renderer, screen, NULL, &game);
     if (panel) panel_draw(renderer, paused || v32dbg_stopped(), host);
+    if (corner && running) panel_corner(renderer, host, corner, trace_recording() ? 12 : 0, SDL_GetTicks() < notice_until ? 14 : 0);      // clear of REC and of the notice
 #ifndef __EMSCRIPTEN__
     if (v32dbg_active()) console_draw(renderer, VIEW_W);
 #endif

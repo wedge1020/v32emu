@@ -74,7 +74,7 @@ fichier et la recharger). La page du navigateur démarre avec StubBios, et se so
 | A, B | X, Z | X, Y | S, A |
 | L, R | Q, W | | |
 
-Les contrôleurs prennent les manettes 1 à 4 dans l’ordre où ils sont trouvés ; le menu donne à chacun la sienne, et v32emu s’en souvient. F2 redémarre, F6 à F8 sont décrites plus bas, F11 passe en plein écran, **Échap ouvre le menu** (pas dans un navigateur, dont la page a ses boutons).
+Les contrôleurs prennent les manettes 1 à 4 dans l’ordre où ils sont trouvés ; le menu donne à chacun la sienne, et v32emu s’en souvient. F2 redémarre, **F3 affiche la charge du CPU et du GPU sur l’image** (pas dans un navigateur), F6 à F8 sont décrites plus bas, F11 passe en plein écran, **Échap ouvre le menu** (pas dans un navigateur, dont la page a ses boutons).
 
 ## Le menu
 
@@ -88,7 +88,7 @@ c’est Ctrl+Alt+Échap). Il se manie avec les flèches et Entrée, à la souris
 | Enregistrer l’état, Charger l’état | neuf emplacements par cartouche (gauche et droite pour choisir). Les fichiers sont ceux de v32sim : `restore FILE` les lit là aussi. Un état contient la carte mémoire : en charger un remet donc aussi la carte en place |
 | Commandes | quelle manette joue le clavier, quel contrôleur est quelle manette, les touches et les boutons du contrôleur, le clavier et la souris v32io |
 | Image et son | plein écran, taille, lissage, volume |
-| Options | langue, BIOS (un autre redémarre la console, avec la même cartouche), panneau de débogage et débogueur, nombres aléatoires fixes, calcul flottant de cet ordinateur, V32TRACE |
+| Options | CPU et GPU sur l’image, langue, BIOS (un autre redémarre la console, avec la même cartouche), panneau de débogage et débogueur, nombres aléatoires fixes, calcul flottant de cet ordinateur, V32TRACE |
 | Enregistrer une image de l’écran | 640 x 360, telle que la console la dessine |
 
 Les réglages sont conservés, sauf ceux qui rendent une exécution différente (nombres aléatoires, calcul flottant, trace, périphériques v32io, autre carte) : ceux-là durent jusqu’à la fin de v32emu. Ce que dit la ligne de commande passe avant et n’est pas conservé.

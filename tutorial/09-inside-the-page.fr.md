@@ -286,8 +286,8 @@ page muette et aucune note « Cliquez pour le son ».
 est donc éveillé dès la première trame.
 
 `sound()` dans `main.c` remet à SDL les 735 échantillons stéréo de chaque trame (44100 / 60). L’horloge de l’écran et celle de la carte
-son diffèrent légèrement ; une file qui se vide reçoit donc deux trames de silence d’avance, et une file qui a dépassé six trames
-en abandonne une.
+son diffèrent légèrement ; le son est donc joué un tout petit peu plus vite ou plus lentement (`SDL_SetAudioStreamFrequencyRatio`, 1 % au plus) pour garder environ
+quatre trames en attente. Si elles s’épuisent malgré tout, c’est une coupure : la page Charge du panneau la compte, et une trame de plus attend désormais.
 
 ## La manette tactile
 

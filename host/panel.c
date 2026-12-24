@@ -23,6 +23,7 @@ enum { CYCLES, PIXELS, DRAWS, SOUNDS, COST, FIGURES };
 typedef struct { double sum, peak, full; uint32_t peak_frame, bin[BINS + 1]; } figure;     // full: what the last bin stands for
 static figure   fig[FIGURES];
 static uint32_t measured, late, dropping;
+static int      gaps;
 
 void panel_restart(void)
 {
@@ -30,7 +31,10 @@ void panel_restart(void)
     SDL_memset(fig, 0, sizeof fig);
     for (int i = 0; i < FIGURES; i++) fig[i].full = full[i];
     measured = late = dropping = 0;
+    gaps = 0;
 }
+
+bool panel_gap(void) { gaps += measured > 0; return measured > 0; }
 
 void panel_frame(double ms)
 {
@@ -183,6 +187,7 @@ static void load(host_load host)
     SAY(TEXT, T("CPU peak in frame %8u"), (unsigned)fig[CYCLES].peak_frame);
     SAY(TEXT, T("GPU peak in frame %8u"), (unsigned)fig[PIXELS].peak_frame);
     SAY(TEXT, T("frame %u at %.1f fps"), (unsigned)s.frame, host.fps);
+    SAY(gaps ? HOT : TEXT, T("sound: %.0f ms wait, %d gaps"), host.sound, gaps);
     SAY(DIM, T("clears %d  texture changes %d"), s.clears, s.textures);
 }
 
@@ -204,6 +209,34 @@ void panel_draw(SDL_Renderer *renderer, bool paused, host_load host)
     case PORTS:     ports(); break;
     case LOAD:      load(host); break;
     }
+}
+
+// "now" is the busiest of the last half second, which one can read, and sees a single bad frame in. Amber: a frame ran out of time, or draws were left out.
+// The sound and the frame rate are only there if something was wrong with them
+void panel_corner(SDL_Renderer *renderer, host_load host, int corner, int top, int bottom)
+{
+    struct { uint32_t rgb; char t[48]; } out[4];
+    int n = 0, wide = 0, cpu = 0, gpu = 0;
+    for (int i = 1; i <= 30; i++) {
+        int k = (past - i + HISTORY) % HISTORY;
+        cpu = SDL_max(cpu, cpu_past[k]);
+        gpu = SDL_max(gpu, gpu_past[k]);
+    }
+    out[n].rgb = late ? HOT : TEXT;
+    SDL_snprintf(out[n++].t, sizeof out[0].t, T("CPU %3d%%  max %3d%%"), cpu, (int)(100 * fig[CYCLES].peak / V32_MAXCYC));
+    out[n].rgb = dropping ? HOT : TEXT;
+    SDL_snprintf(out[n++].t, sizeof out[0].t, T("GPU %3d%%  max %3d%%"), gpu, (int)(100 * fig[PIXELS].peak / V32_MAXPIX));
+    if (host.fps > 1 && host.fps < 58) { out[n].rgb = HOT; SDL_snprintf(out[n++].t, sizeof out[0].t, T("%.0f of 60 fps"), host.fps); }
+    if (gaps) { out[n].rgb = HOT; SDL_snprintf(out[n++].t, sizeof out[0].t, T("sound gaps: %d"), gaps); }
+    for (int i = 0; i < n; i++) wide = SDL_max(wide, (int)SDL_utf8strlen(out[i].t));
+    ren = renderer;
+    float w = (float)(wide * 8 + 6), h = (float)(n * ROW + 4);
+    SDL_FRect box = { corner & 1 ? 2 : V32_WIDTH - 2 - w, corner <= 2 ? 2 + top : V32_HEIGHT - 2 - bottom - h, w, h };
+    SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(ren, 0, 0, 0, 170);
+    SDL_RenderFillRect(ren, &box);
+    SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
+    for (int i = 0; i < n; i++) { color(out[i].rgb); SDL_RenderDebugText(ren, box.x + 3, box.y + 3 + i * ROW, out[i].t); }
 }
 
 bool panel_key(SDL_Keycode k)

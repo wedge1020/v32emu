@@ -286,8 +286,8 @@ silent page and no "Click for sound" note.
 is awake for the first frame.
 
 `sound()` in `main.c` hands SDL the 735 stereo samples of each frame (44100 / 60). The screen's clock and the sound
-card's differ slightly, so a queue that runs dry gets two frames of silence ahead and one that has grown past six frames
-drops one.
+card's differ slightly, so the sound is played a trifle faster or slower (`SDL_SetAudioStreamFrequencyRatio`, at most 1 %) to keep about four
+frames waiting. If they run out all the same, that is a gap: the Load page of the panel counts it, and one frame more is kept waiting from then on.
 
 ## The touch pad
 
