@@ -441,6 +441,8 @@ Ils ne font pas partie de `make test`. Les fichiers `.js` s’exécutent sous No
 | `pixels_page.py`, `tone_page.py`, `wave_page.py` | les éditeurs de textures, de musique et de sons dans Chromium |
 | `ide_page.py WEB` | l’IDE dans Chromium |
 | `ide_firefox.py WEB FIREFOX GECKODRIVER` | l’IDE dans Firefox (demande Selenium) |
+| `tiles_page.py WEB` | l’éditeur de cartes de tuiles, l’optimiseur et ce qu’une page peut décider, dans Chromium |
+| `menu/menu.py V32EMU BIOS TC` | le programme à fenêtre : le menu, les sauvegardes d’état, les réglages, les dossiers et les cartes mémoire |
 
 `TOOLS` est `build/ide` et `WEB` est `build/web`. Certains tests en Python cherchent les projets des outils dans le répertoire désigné
 par `V32_TOOLS_SRC` ; sans elle, à côté du dossier de v32emu. Par exemple, après `make ide` :
@@ -456,7 +458,25 @@ ok    Make.sh, with variables
 ...
 ```
 
-De ce second groupe, seul `ide_paths.js` a été lancé pour ce chapitre.
+`menu.py` pilote la vraie fenêtre sur un serveur X à lui, qu’il démarre : il lui faut Xvfb, `import` d’ImageMagick et les paquets
+Python python-xlib et Pillow. `TC` est un répertoire avec `compile`, `assemble`, `packrom` et `include/`, avec lequel il construit
+sa cartouche de test (`tests/menu/save.c`, un programme qui compte ses exécutions sur la carte mémoire). Il appuie sur des touches,
+clique, et lit l’écran et les fichiers :
+
+```sh
+python3 tests/menu/menu.py build/native/v32emu StandardBios.v32 $HOME/tc
+```
+
+```text
+ok    Esc, Quit
+ok    a card of its own is made in ~/.local/v32emu/cards
+ok    what the program saved is there the next time
+...
+ok    the BIOS in Vircon32/Emulator/Bios
+all is well
+```
+
+Cela a pris environ deux minutes et demie. De ce second groupe, `ide_paths.js` et `menu.py` ont été lancés pour ce chapitre.
 
 ## À vous d’essayer
 

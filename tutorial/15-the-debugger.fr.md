@@ -343,7 +343,7 @@ if (v32dbg_active()) {
 `debug_changed()` déplace le texte dans la console, redimensionne la fenêtre quand la console apparaît ou disparaît, relâche les boutons et
 les touches que tenait le jeu, et donne le clavier au bon côté. [`host/console.c`](../host/console.c) est la console : un anneau
 de 1000 lignes dessinées avec la police 8 x 8 intégrée à SDL, une ligne de saisie avec 64 lignes d’historique (haut et bas), PgUp et PgDn pour
-faire défiler, Échap pour effacer. Avec le panneau de débogage ouvert, ses touches gardent leur sens : `P` arrête, `N` exécute une trame, `I` une
+faire défiler, Échap pour effacer (Ctrl+Échap ouvre le [menu](03-using-the-desktop-program.fr.md#le-menu)). Avec le panneau de débogage ouvert, ses touches gardent leur sens : `P` arrête, `N` exécute une trame, `I` une
 instruction.
 
 Tant que le programme est arrêté, ce que vous tapez va au débogueur ; pendant qu’il s’exécute, au programme, même s’il lit le clavier
@@ -433,7 +433,9 @@ Le panneau du débogueur sous l’image est celui de la page elle-même ; `prin
   `x` et `watch`.
 - Pas de points d’arrêt conditionnels. Un point de surveillance est une condition sur une seule valeur.
 - Pas de source pour le code sans fichiers de débogage : le BIOS (à moins que vous ne donniez celui de v32sim), les bibliothèques, les variables locales des outils d’origine.
-- Le code réarrangé par un optimiseur correspond moins exactement aux lignes. L’IDE n’a pas de v32opt ; cela se produit donc avec les compilations en ligne de commande.
+- Le code réarrangé par un optimiseur correspond moins exactement aux lignes. Cela vaut pour les compilations en ligne de commande avec v32opt et pour l’IDE
+  avec **Optimiser avec v32opt** dans les Options ([chapitre 10](10-the-ide.fr.md#options)) : les points d’arrêt, l’exécution pas à pas et les variables fonctionnent dans la mesure où
+  les lignes existent encore.
 - C’est le débogueur de v32sim sans la ligne de commande de v32sim : les options d’exécution telles que `--frame-stats` ou `--input` ne sont pas là, et
   dans la fenêtre le débogueur ne peut pas prendre le clavier d’un terminal pour v32kbd.
 - Dans un navigateur, les commandes qui écrivent des fichiers (`screenshot`, `save`) écrivent dans la mémoire de la page, et la page n’offre aucun moyen de
@@ -447,7 +449,7 @@ Pour les exécutions qui ont besoin des options du simulateur, utilisez v32sim l
 Un débogueur montre un instant. Pour les cartouches traduites (SYStoV32), v32emu peut aussi enregistrer une exécution entière avec l’enregistreur
 **V32TRACE** de v32sim : F7 démarre et arrête, F8 place un marqueur, `--v32trace[=PREFIX]` enregistre dès le début. Il lui faut les fichiers
 `NAME.v32trace.meta` et `NAME.labels.txt` du traducteur à côté de la cartouche, et il écrit `.trace.txt`, `.traps.txt` et `.blocks.txt` dans un
-dossier `Traces/` de vos données utilisateur (dans un navigateur, sous forme de téléchargements). La commande `mark` du débogueur place aussi un marqueur.
+dossier `traces/` de vos fichiers (`~/.local/v32emu/traces/`) (dans un navigateur, sous forme de téléchargements). La commande `mark` du débogueur place aussi un marqueur.
 [`host/trace.c`](../host/trace.c) n’est que le nommage des fichiers ; l’enregistreur est celui de v32sim, branché sur la console.
 
 ## Déboguer l’émulateur lui-même

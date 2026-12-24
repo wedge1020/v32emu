@@ -170,7 +170,7 @@ It finds the calls by pattern in the files listed in `SOURCES` at its top, and e
 
 | message | meaning |
 |---|---|
-| `ide.es.json: 1 of 467 texts have no translation` | add the row; `-v` prints the missing keys as JSON to fill in |
+| `ide.es.json: 1 of 538 texts have no translation` | add the row; `-v` prints the missing keys as JSON to fill in |
 | `ide.es.json: not in the program any more: ...` | the English text was changed or removed; rename or delete the row |
 | `ide.fr.json: other {0} in: ...` | the translation's placeholders differ from the English ones |
 | `...: other HTML in: ...` | a tag was lost or added |
@@ -179,7 +179,7 @@ It finds the calls by pattern in the files listed in `SOURCES` at its top, and e
 | `ide/build.js: tr() with ${} in it can have no translation: use {0}: ...` | a JavaScript template string was passed to `tr()`; its value is not known until it runs |
 
 > [!IMPORTANT]
-> Only literal texts are found. `tr(message)` with a variable is invisible to the checker, which is why `kindShown` in `build.js` lists its texts one by one. A new source file with texts, a fourth studio for instance, must be added to `SOURCES`, or its texts are never checked.
+> Only literal texts are found. `tr(message)` with a variable is invisible to the checker, which is why `kindShown` in `build.js` lists its texts one by one. A new source file with texts, a fifth studio for instance, must be added to `SOURCES`, or its texts are never checked.
 
 `make langcheck` runs this and the two checks of the documents. The exit status is 1 when anything is reported, so it can go into a commit hook.
 
@@ -189,11 +189,11 @@ It finds the calls by pattern in the files listed in `SOURCES` at its top, and e
 2. Run `python3 -I tools/lang.py check -v`:
 
    ```text
-   ide.es.json: 1 of 467 texts have no translation
+   ide.es.json: 1 of 538 texts have no translation
    {
     "({0} has {1} files)": ""
    }
-   ide.fr.json: 1 of 467 texts have no translation
+   ide.fr.json: 1 of 538 texts have no translation
    ...
    ```
 
@@ -232,7 +232,7 @@ Nothing else: the languages are the `.json` files that exist, and `choose()` acc
 
 ```text
 page.de.json: 66 of 70 texts have no translation
-ide.de.json: 457 of 466 texts have no translation
+ide.de.json: 530 of 538 texts have no translation
 ```
 
 ### The desktop program

@@ -1,7 +1,7 @@
-// What a new project starts as: name -> { what, files() }
+// What a new project starts as: name -> { what, files() }, and the language where the name is another word. Pages choose among them: data-templates
 if (typeof V32LANG === 'undefined') globalThis.V32LANG = require('../lang/lang.js');
 const V32TEMPLATES = (() => {
-const { tr, many } = V32LANG;
+const { tr, many } = V32LANG, bytes = s => new TextEncoder().encode(s);
 const picture = (w, h, draw) => new Promise(done => {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'));
   c.toBlob(async b => done(new Uint8Array(await b.arrayBuffer())), 'image/png');
@@ -15,6 +15,13 @@ const wav = (seconds, wave) => {
 };
 const ball = () => picture(32, 32, g => { g.imageSmoothingEnabled = false; for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const r = Math.hypot(x - 15.5, y - 15.5), l = Math.hypot(x - 11, y - 10);
     if (r < 15.6) { g.fillStyle = l < 3.5 ? '#fff3c4' : l < 11 ? '#ffd060' : l < 18 ? '#f0923c' : '#b8502c'; g.fillRect(x, y, 1, 1); } } });
+// 40 x 23 tiles, more than the screen's height of 360: brick around and inside, grass here and there
+async function level() {
+  const m = await V32TMX.read(bytes(V32TMX.blank(40, 23, 16, 16))), t = m.layers[0].tiles;
+  m.sets.push({ first: 1, name: 'tiles', tw: 16, th: 16, columns: 4, count: 4, image: 'tiles.png', width: 64, height: 16 });
+  for (let y = 0; y < 23; y++) for (let x = 0; x < 40; x++) t[y * 40 + x] = !x || !y || x === 39 || y >= 21 || x === 10 && y > 6 || y === 6 && x > 22 && x < 34 || y === 15 && x > 15 && x < 30 ? 3 : (x * 7 + y * 13) % 5 === 0 ? 2 : 0;
+  return V32TMX.write(m);
+}
 const bounce = () => wav(0.12, t => 0.5 * Math.sign(Math.sin(2 * Math.PI * (520 - 1800 * t) * t)) * (1 - t / 0.12));
 return {
 c: { get what() { return tr('C: text and a gamepad'); }, files: async () => ({ 'main.c': `#include "video.h"
@@ -44,7 +51,7 @@ void main( void )
     }
 }
 ` }) },
-sprite: { get what() { return tr('C: a sprite and a sound'); }, files: async () => ({ 'main.c': `#include "video.h"
+sprite: { language: 'c', get what() { return tr('C: a sprite and a sound'); }, files: async () => ({ 'main.c': `#include "video.h"
 #include "audio.h"
 #include "input.h"
 #include "time.h"
@@ -105,6 +112,68 @@ void main( void )
     }
 }
 `, 'ball.png': await ball(), 'bounce.wav': bounce(), 'ball.regions': 'WHOLE 0 0 31 31 0 0\n', 'ball_regions.h': V32PIXELS.code(V32PIXELS.parse('WHOLE 0 0 31 31 0 0\n'), 'ball', 'c') }) },
+map: { language: 'c', get what() { return tr('C: a tile map to walk on'); }, files: async () => ({ 'main.c': `#include "video.h"
+#include "input.h"
+#include "time.h"
+
+#title "Tile map"
+#texture TILES "tiles.png"
+#tilemap LEVEL "level.tmx"      // ${tr('LEVEL[ y ][ x ], LEVEL_WIDTH, LEVEL_HEIGHT, LEVEL_TILE_WIDTH and LEVEL_TILE_HEIGHT')}
+
+#define HERO 3                  // ${tr('the tiles, by their numbers in the picture: 0 is empty, 1 grass, 2 brick')}
+
+// ${tr('is there brick at this pixel?')}
+bool solid( int x, int y )
+{
+    return LEVEL[ y / LEVEL_TILE_HEIGHT ][ x / LEVEL_TILE_WIDTH ] == 2;
+}
+
+void main( void )
+{
+    int x = 320;
+    int y = 176;
+
+    select_gamepad( 0 );
+    select_texture( TILES );
+
+    for( int n = 0; n < 4; n++ )
+    {
+        select_region( n );
+        define_region_topleft( 16 * n, 0, 16 * n + 15, 15 );
+    }
+
+    while( true )
+    {
+        int dx, dy;
+        gamepad_direction( &dx, &dy );
+
+        // ${tr('a step only where all four corners stay out of the brick')}
+        if( !solid( x + 2 * dx, y ) && !solid( x + 15 + 2 * dx, y ) && !solid( x + 2 * dx, y + 15 ) && !solid( x + 15 + 2 * dx, y + 15 ) )
+          x += 2 * dx;
+        if( !solid( x, y + 2 * dy ) && !solid( x + 15, y + 2 * dy ) && !solid( x, y + 15 + 2 * dy ) && !solid( x + 15, y + 15 + 2 * dy ) )
+          y += 2 * dy;
+
+        clear_screen( make_color_rgb( 24, 28, 40 ) );
+
+        for( int row = 0; row < LEVEL_HEIGHT; row++ )
+          for( int column = 0; column < LEVEL_WIDTH; column++ )
+            if( LEVEL[ row ][ column ] != 0 )
+            {
+                select_region( LEVEL[ row ][ column ] );
+                draw_region_at( column * LEVEL_TILE_WIDTH, row * LEVEL_TILE_HEIGHT );
+            }
+
+        select_region( HERO );
+        draw_region_at( x, y );
+        end_frame();
+    }
+}
+`, 'tiles.png': await picture(64, 16, g => {
+  const dot = (c, x, y, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  dot('#2f6b3a', 16, 0, 16, 16); for (let i = 0; i < 26; i++) dot(i % 3 ? '#3d8248' : '#5aa35c', 16 + i * 7 % 16, i * 11 % 15, 1, 2);
+  dot('#5b2f2a', 32, 0, 16, 16); for (let r = 0; r < 4; r++) for (let c = -1; c < 2; c++) { const x = 32 + c * 8 + (r % 2) * 4 + 1, a = Math.max(32, x), b = Math.min(48, x + 7); if (b > a) { dot('#b05a44', a, r * 4, b - a, 3); dot('#cf7c5e', a, r * 4, b - a, 1); } }
+  dot('#ffd060', 50, 2, 12, 12); dot('#ffd060', 51, 1, 10, 14); dot('#1a1400', 53, 5, 2, 3); dot('#1a1400', 57, 5, 2, 3); dot('#b8502c', 53, 10, 6, 1);
+}), 'level.tmx': bytes(await level()) }) },
 lua: { get what() { return tr('Lua: text and a gamepad'); }, files: async () => ({ 'main.lua': `--#title "Hello, Lua"
 
 x = 280
@@ -127,7 +196,7 @@ function main()
     end
 end
 ` }) },
-luasprite: { get what() { return tr('Lua: a sprite and a sound'); }, files: async () => ({ 'main.lua': `--#title "Bounce"
+luasprite: { language: 'lua', get what() { return tr('Lua: a sprite and a sound'); }, files: async () => ({ 'main.lua': `--#title "Bounce"
 --#texture ball_texture "ball.png"
 --#sound   bounce_sound "bounce.wav"
 --#include "ball_regions.lua"      -- ${tr('from the texture editor: click ball.png, then Regions')}
@@ -168,7 +237,7 @@ function main()
     end
 end
 `, 'ball.png': await ball(), 'bounce.wav': bounce(), 'ball.regions': 'WHOLE 0 0 31 31 0 0\n', 'ball_regions.lua': V32PIXELS.code(V32PIXELS.parse('WHOLE 0 0 31 31 0 0\n'), 'ball', 'lua') }) },
-cxx: { get what() { return tr('C++: a sprite and a sound'); }, files: async () => ({ 'main.cpp': `#include <v32/video.hpp>
+cxx: { language: 'cpp', get what() { return tr('C++: a sprite and a sound'); }, files: async () => ({ 'main.cpp': `#include <v32/video.hpp>
 #include <v32/audio.hpp>
 #include <v32/input.hpp>
 #include <v32/time.hpp>

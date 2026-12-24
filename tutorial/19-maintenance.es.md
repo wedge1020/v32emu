@@ -11,7 +11,7 @@ es larga, así que este capítulo da por definida una función del intérprete d
 ```sh
 build() {
   make web ide SDL3_WEB=$HOME/sdl3-web V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs \
-       V32CXX=../v32cxx V32BASIC=../V32BASIC MEDIACONV=../MEDIAtoVIRCON FFMPEG_WEB=$HOME/ffmpeg-web "$@"
+       V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt MEDIACONV=../MEDIAtoVIRCON FFMPEG_WEB=$HOME/ffmpeg-web "$@"
 }
 ```
 
@@ -50,11 +50,14 @@ Los nombres de las pruebas se explican en [Las pruebas](#las-pruebas). "Pruebas 
 | Has cambiado | Recompila | Prueba |
 |---|---|---|
 | `host/devices.c`, `host/headless.c` | `make` y `build` | `make test`, `make test WEB=1` |
-| `host/main.c`, `console.c`, `panel.c`, `trace.c` | `make` y `build` | a mano en una ventana y en una página; `tests/page.py` |
+| `host/main.c`, `console.c`, `panel.c`, `trace.c` | `make` y `build` | a mano en una ventana y en una página; `tests/page.py`, `tests/menu/menu.py` |
+| `host/menu.c`, `host/files.c` | `make` | `tests/menu/menu.py` |
 | un texto de `host/*.c` | `make` y `build` | `make langcheck`; añádelo a `host/lang.c` |
 | `web/page.js`, `web/page.css` | `build` (no se compila nada) | `tests/page.py`, `tests/cards_page.py` |
 | `tools/v32page.py` | `build` | genera una página y ábrela |
-| `ide/build.js` | `build` | todas las pruebas del IDE, `tests/ide_page.py` |
+| `ide/build.js` | `build` | todas las pruebas del IDE, `tests/ide_page.py`, `tests/tiles_page.py` |
+| `ide/tmx.js`, `ide/tiles.js`, `ide/tiles.css` | `build` | `tests/ide_paths.js`, `tests/tiles_page.py` |
+| los atributos `data-` del IDE, `LANGS` | `build` | `tests/tiles_page.py`; [capítulo 21](21-configuring-the-ide.es.md) |
 | `ide/ide.js`, `ide/ide.css`, `ide/templates.js`, `ide/worker.js` | `build` | `tests/ide_page.py`, `tests/ide_firefox.py` |
 | `ide/pixels.js`, `ide/tone.js`, `ide/wave.js` | `build` | `pixels_page.py`, `tone_page.py`, `wave_page.py` |
 | `ide/editor.mjs` | `sh tools/editor.sh`, después `build` | `tests/ide_page.py` |
@@ -87,7 +90,7 @@ El último es la sorpresa habitual, porque al descomprimir un archivo se conserv
 
 ### Una herramienta del IDE
 
-v32cc, v32as, v32lua, v32cs, v32c++ y V32BASIC se compilan desde sus propios árboles; v32emu no guarda copia de su código fuente. Para
+v32cc, v32as, v32lua, v32cs, v32c++, V32BASIC y v32opt se compilan desde sus propios árboles; v32emu no guarda copia de su código fuente. Para
 tomar una versión nueva:
 
 1. Conserva la construcción anterior, para comparar: `cp -a build/ide /tmp/ide.old`.
@@ -212,11 +215,11 @@ Con estas se midieron las cifras de este capítulo, en Linux x86-64. Otras versi
 | Parte | Versión |
 |---|---|
 | v32emu | 20261224-dev |
-| v32sim | 20261223-dev |
-| v32cc, v32as | 20261220-dev |
-| v32lua, v32cs, v32c++ | 20261223-dev |
-| V32BASIC | 20261222-dev |
-| MEDIAtoVIRCON | 20261221-dev |
+| v32sim | 20261224-dev |
+| v32cc, v32as | 20261224-dev |
+| v32lua, v32cs, v32c++, V32BASIC | 20261224-dev |
+| v32opt | 20261219-dev |
+| MEDIAtoVIRCON | 20261224-dev |
 | Emscripten | 4.0.9 (3.1.6 es demasiado antiguo) |
 | SDL3 | 3.4.22 |
 | FFmpeg (para `media.js`) | 7.1.1 |
@@ -225,8 +228,9 @@ Con estas se midieron las cifras de este capítulo, en Linux x86-64. Otras versi
 | Node, Python | 22.24, 3.13 |
 | Playwright, Chromium | 1.63, 159 |
 
-El [README](../README.es.md) anota qué más se probó (ARM64, Firefox, una ventana bajo Xvfb) y qué no (macOS, Windows,
-construcciones en OpenBSD, Safari, teléfonos, mandos físicos).
+El [README](../README.es.md) anota qué más se probó (ARM64, Firefox, una ventana bajo Xvfb; hay usuarios que informan de que el IDE funciona en Windows,
+y en macOS en Safari y Chrome) y qué no (las construcciones del programa de escritorio en macOS, Windows y OpenBSD, teléfonos, mandos
+físicos).
 
 ## Las pruebas
 
@@ -282,7 +286,7 @@ Cada una compila proyectos con el constructor del IDE bajo Node y con las herram
 | `node tests/ide_cs.js build/ide ../v32cs ../v32cc ../v32as` | | 18 s | 36 the same, 4 refused by both |
 | `node tests/ide_cxx.js build/ide ../v32cxx ../V32BASIC ../v32cc ../v32as` | | 75 s | 217 the same, 49 refused by both |
 | `node tests/ide.js build/ide ../v32cc ../v32as ../ConsoleSoftware PACKROM` | Pillow; `PACKROM` es la ruta de `packrom` | 24 s | 46 the same, 6 built only by the IDE, 10 by neither |
-| `node tests/ide_paths.js build/ide` | | 1 s | all ok |
+| `node tests/ide_paths.js build/ide` | | 2 s | all ok |
 | `sh tests/sounds.sh /tmp/sounds` | ffmpeg | 2 s | genera los archivos para la siguiente |
 | `node tests/audio.js build/ide /tmp/sounds ../v32lua` | el `v32tone` de v32lua | 1 s | all ok |
 
@@ -292,8 +296,7 @@ Las pruebas en Python manejan un navegador de verdad mediante **Playwright**, un
 desde un script, como hace `expect` con un programa de terminal. Instálala con `pip install playwright` y
 `playwright install chromium`. Algunos scripts sirven ellos mismos `build/web` en un puerto local libre.
 
-Las tres pruebas de los editores buscan las herramientas en un directorio por omisión que solo existe en la máquina en la que se escribieron.
-Define las variables:
+Las tres pruebas de los editores buscan las herramientas junto a la carpeta de v32emu. Si están en otro sitio, define las variables:
 
 ```sh
 export V32_TOOLS_SRC=$(cd .. && pwd)          # contiene v32cc/, v32as/, v32lua/
@@ -307,6 +310,7 @@ export V32CS=$V32_TOOLS_SRC/v32cs V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/s
 | `python3 tests/wave_page.py` | numpy, los sonidos, v32cs | 49 s |
 | `python3 tests/ide_page.py build/web` | | 48 s |
 | `python3 tests/page.py build/web ROMS ../v32io BENCH` | cartuchos hechos como describen las primeras líneas del script | 94 s |
+| `python3 tests/tiles_page.py build/web` | Pillow | 15 s |
 | `python3 tests/cards_page.py build/web` | | 16 s |
 | `python3 tests/ide_firefox.py build/web FIREFOX GECKODRIVER` | selenium, un Firefox | no ejecutada para este capítulo |
 
@@ -328,8 +332,7 @@ export V32CS=$V32_TOOLS_SRC/v32cs V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/s
 
 El archivo es `../v32emu-project-YYYYMMDD.zip`, nombrado con la parte de fecha de la versión. Contiene el código fuente, con el
 `ide/editor.js` que está en el repositorio y este tutorial, y deja fuera `v32sim/`, los zips, los parches y los archivos que acaban en `~`. Dos cosas que conviene
-saber: los nombres que empiezan por punto no se empaquetan salvo `.gitignore` (así que un `.gitmodules` no), y un `tools/__pycache__` dejado por
-una ejecución de Python **sí** se empaqueta. Bórralo antes: `rm -rf tools/__pycache__`.
+saber: los nombres que empiezan por punto no se empaquetan salvo `.gitignore` (así que un `.gitmodules` no).
 
 Para un servidor, copia de `build/web/` solo `embed.js`, `ide.js`, `media.js`, `index.html` e `ide.html`, más
 `tools/v32page.py`. El resto de ese directorio son archivos objeto, bibliotecas y el programa para Node.
@@ -350,11 +353,11 @@ done
 
 | Archivo | Bytes | gzip -9 | brotli |
 |---|---|---|---|
-| `embed.js` | 3,562,737 | 1,165,909 | 1,009,496 |
-| `ide.js` | 3,856,259 | 2,261,098 | 1,956,456 |
-| `media.js` | 1,406,254 | 1,029,029 | 1,016,663 |
-| `v32emu.html` | 3,563,227 | 1,165,922 | 1,009,110 |
-| `v32ide.html` | 8,829,594 | 4,455,380 | 3,952,485 |
+| `embed.js` | 3,570,337 | 1,168,784 | 1,011,638 |
+| `ide.js` | 4,211,585 | 2,462,770 | 2,121,972 |
+| `media.js` | 1,412,950 | 1,034,152 | 1,021,478 |
+| `v32emu.html` | 3,570,827 | 1,168,967 | 1,011,858 |
+| `v32ide.html` | 9,199,218 | 4,665,569 | 4,120,190 |
 
 `ide.js` se comprime mal para ser un script porque casi todo son las herramientas, ya comprimidas y escritas como texto. Compara la
 tabla con la de la versión anterior: un salto suele querer decir que se ha enlazado una biblioteca entera, o que se ha quedado puesta una opción de depuración.
@@ -395,6 +398,7 @@ Los mensajes de la construcción nativa están en la [tabla del capítulo 2](02-
 | `invalid preprocessing directive` en `#embed`, u otros errores de las cabeceras del propio Emscripten | un `emcc` antiguo, a menudo el de la distribución en `/usr/bin` | carga el entorno de emsdk; [capítulo 6](06-emscripten.es.md) |
 | `'SDL3/SDL.h' file not found` al compilar hacia `build/web/` | `SDL3_WEB` sin definir o mal | constrúyela con `tools/sdl3-web.sh` y pasa el prefijo |
 | `make ide: no v32cc at V32CC=...` (y lo mismo con otras herramientas) | ahí no hay árbol | pasa el directorio correcto |
+| `make ide: no v32opt at V32OPT=...` | ahí no hay v32opt | pasa el directorio, o `V32OPT=` para construir el IDE sin el optimizador |
 | `make ide: no v32as, built, at V32AS=...` | v32as no se ha compilado en nativo | `make -C ../v32as` |
 | `No rule to make target '.../bin/lib/libc.v32a', needed by 'build/ide/sdk.made'` | v32cc sin compilar, o `V32CC` mal | `make -C ../v32cc` |
 | `No rule to make target '../v32lua/src/v32synth.c'` | ahí no hay v32lua | pasa `V32LUA=DIR` |
@@ -427,12 +431,17 @@ Los mensajes de la construcción nativa están en la [tabla del capítulo 2](02-
 | "No hay memoria suficiente para este cartucho." | el navegador se negó a ampliar la memoria del emulador | cierra otras pestañas; prueba un navegador de escritorio |
 | "El emulador se ha detenido: ... Recarga la página para seguir." | una caída del emulador | recarga; guarda el cartucho y el mensaje de la consola para un informe |
 | "Este navegador no deja que la página guarde archivos" | ventana privada, o datos del sitio bloqueados | una ventana normal |
+| Esc abre el menú cuando querías salir | es la tecla del menú | **Salir** en él, o cierra la ventana |
 | F2 o Esc no hacen nada | hay un v32kbd conectado: las teclas van al programa | Ctrl+Alt con las teclas izquierdas |
 | una demo de teclado no hace caso de lo que tecleas | un v32io anterior a 20261223 mira el mando 4 | `--v32kbd=3`, o actualiza v32io |
 | Ctrl+W cierra la pestaña | el navegador se reserva algunas teclas | pantalla completa, o el programa de escritorio |
-| "Sin BIOS: usa -B, o suelta StandardBios.v32 sobre la ventana" | no se dio ninguna ni se encontró junto al programa | `-B` o `$V32BIOS` |
+| "Sin BIOS: usa -B, o suelta StandardBios.v32 sobre la ventana" | no se dio ninguna ni se encontró en [los sitios en los que se busca](03-using-the-desktop-program.es.md#la-bios) | `-B` o `$V32BIOS` |
+| "Este archivo no es una tarjeta de memoria: se juega sin ella" | el archivo de la tarjeta tiene otro tamaño o comienzo; no se ha tocado | nombra otra, o apártalo |
+| las partidas guardadas desaparecen tras cargar un estado guardado | un estado contiene la tarjeta, y al cargarlo se vuelve a escribir | copia el archivo de la tarjeta antes de experimentar |
+| `make install` dice "run make first" | aún no se ha construido nada; instalar no construye nada | `make`, y después instala |
 | "video: No available video device" | no hay pantalla | `v32emu-headless` |
 | "No se pudo crear una tarjeta de memoria: no se guardará el progreso" | no se puede escribir en el directorio de la tarjeta | revísalo, o nombra otra con `-M` |
+| IDE: "este IDE se hizo sin ...", o "esta página solo compila ..." | `LANGS` al construir, o `data-languages` en la página | [capítulo 21](21-configuring-the-ide.es.md) |
 | IDE: "no hay nada que compilar" | no hay ningún archivo fuente de una clase conocida | revisa las extensiones |
 | IDE: "... no está en el proyecto, ni tampoco un archivo del que se pueda obtener" | la definición de ROM nombra un archivo convertido, y no se encuentra su fuente | añade la imagen o el sonido, o la línea de conversión en `Make.sh` |
 | IDE: "(aquí el programa es un archivo .c...)" | `main.c` lo convierte en un proyecto en C | cámbiale el nombre, o haz `#include` de lo que haga falta |
@@ -467,4 +476,4 @@ podía escribir el código generado en un lenguaje distinto del que compilaba.
 6. `make headless V32SIM=../v32sim` y después `bash tests/cpu.sh ../v32sim ORACLE -- ./build/native/v32emu-headless`. La última
    línea dice `28 of 28 cases agree`.
 
-Anterior: [Traducir las páginas y el programa](18-translating.es.md) · Arriba: [Contenido](README.es.md)
+Anterior: [Traducir las páginas y el programa](18-translating.es.md) · Arriba: [Contenido](README.es.md) · Siguiente: [Mapas de baldosas y Tiled](20-tile-maps.es.md)

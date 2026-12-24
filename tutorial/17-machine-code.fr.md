@@ -201,7 +201,7 @@ Cela s’assemble en le même `.vbin` que `blue.hex`. Il y a deux inconvénients
 
 ## Méthode 3 : un IDE pour les fichiers .hex
 
-[examples/hex/hex.diff](examples/hex/hex.diff) apprend à l’IDE l’extension `.hex`. C’est un petit cas du chapitre [16](16-adding-a-language.fr.md) sans nouvel outil, puisque v32as est déjà là.
+[examples/hex/hex.diff](examples/hex/hex.diff) apprend à l’IDE l’extension `.hex`. C’est un petit cas du chapitre [16](16-adding-a-language.fr.md) sans nouvel outil, puisque v32as est déjà là. L’IDE de l’arborescence ne l’a pas : par décision de son auteur, cela reste un correctif que vous appliquez à votre propre copie.
 
 ```sh
 patch -p1 < tutorial/examples/hex/hex.diff
@@ -216,7 +216,7 @@ ok    its errors are at their lines
 ok    a breakpoint stops it
 ```
 
-Appliquez-le à une arborescence sans le correctif du chapitre 16 : les deux modifient les mêmes lignes.
+Appliquez-le à une arborescence sans le correctif du chapitre 16 : les deux modifient les mêmes lignes. Pour les pages du chapitre [21](21-configuring-the-ide.fr.md), les fichiers `.hex` sont de l’assembleur : une page dont le `data-languages` omet `asm` ne les crée pas et ne les compile pas.
 
 ### Le correctif, pièce par pièce
 
@@ -226,9 +226,10 @@ Appliquez-le à une arborescence sans le correctif du chapitre 16 : les deux mo
 | `ide/build.js` | d’autres arguments pour v32as dans ce cas | `--hex` refuse `-g`, `-b`, `--rom-xml` |
 | `ide/build.js` | `hexLines()` | fabrique le fichier de débogage que v32as ne peut pas faire |
 | `ide/build.js` | `.hex` dans le texte « rien à compiler » | |
+| `ide/ide.js`, `ide/build.js` | `.hex` compte comme de l’assembleur dans `kindOf` et `sources()` | `data-languages` s’y applique |
 | `ide/ide.js` | `hex` dans `textual` et `first()` | le fichier est du texte, et s’ouvre en premier |
 | `ide/editor.mjs` | `.hex` compte comme de l’assembleur | coloration, touche de commentaire et gouttière des points d’arrêt |
-| `ide/templates.js` | l’entrée `hex`, un écran bleu | |
+| `ide/templates.js` | l’entrée `hex`, un écran bleu | son `language: 'asm'` la fait figurer sur les pages qui offrent l’assembleur |
 | `lang/ide.es.json`, `lang/ide.fr.json` | les nouveaux textes | |
 
 La branche se place après tous les autres langages, juste avant l’assembleur :
@@ -336,7 +337,7 @@ v32as --hex main.hex -o obj/main.vbin
 main.v32: 29 words of program, 1 texture, 0 sounds, 2 KB, in 0.1 s
 ```
 
-et le carré est au milieu de l’écran. L’éditeur de textures écrit un `square_regions.h` ou `.inc` selon le langage du projet, et un projet `.hex` n’en a pas : la région est donc définie à la main, comme ci-dessus.
+et le carré est au milieu de l’écran. L’éditeur de textures écrit le fichier des régions dans le langage du projet. Un projet `.hex` n’en a pas : il reçoit donc la forme C, `square_regions.h`, que l’hexadécimal ne peut pas inclure ; la région est définie à la main, comme ci-dessus.
 
 ## En classe
 

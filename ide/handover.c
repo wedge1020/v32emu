@@ -1,5 +1,5 @@
-// v32cs and V32BASIC start v32cc when they have written the C. A browser has no processes, so this stands in for fork() and execvp() (see the
-// Makefile): the command line goes into obj/next, an argument a line, and the tool ends. ide/build.js runs v32cc with it.
+// v32cs and V32BASIC start v32cc when they have written the C, and v32opt sometimes starts itself again with one more option. A browser has no processes, so this stands in for fork() and execvp() (see the
+// Makefile): the command line goes into obj/next, an argument a line, and the tool ends. ide/build.js runs the next one with it.
 #include <stdio.h>
 #include <stdlib.h>
 int ide_fork(void) { return 0; }                       // "the child", which goes on to execvp()

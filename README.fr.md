@@ -6,14 +6,14 @@ Un émulateur Vircon32 pour l’ordinateur de bureau (Linux, macOS, Windows, Ope
 La console elle-même est `v32core`, la bibliothèque qui se trouve dans le `core/` de v32sim ; elle se comporte donc comme v32sim.
 
 **État : les phases 1 à 4 et 6 du plan.** Il joue des cartouches en natif et dans un navigateur, avec le clavier et la souris de v32io,
-les périphériques de stockage et série de v32dev, et le débogueur de v32sim. Un **IDE** s’exécute dans le navigateur, pour le C, le C++, le C#, le BASIC, le Lua et l’assembleur, avec des éditeurs de textures, de musique et de sons :
+les périphériques de stockage et série de v32dev, et le débogueur de v32sim. Un **IDE** s’exécute dans le navigateur, pour le C, le C++, le C#, le BASIC, le Lua et l’assembleur, avec v32opt et des éditeurs de textures, de cartes de tuiles, de musique et de sons :
 [docs/IDE.fr.md](docs/IDE.fr.md). Le programme et les pages parlent anglais, espagnol et français. Manquent encore : l’IDE dans le programme de bureau, une compilation pour Windows. Voyez « Ce qui a été testé » pour savoir ce qui a été exécuté et où.
 
 **[Le tutoriel](tutorial/README.fr.md)** explique tout depuis le début : la compilation, l’hébergement pour une classe, le fonctionnement interne de la partie web et de l’IDE, et la façon d’y ajouter un langage.
 
 ## Compilation
 
-Il faut un arbre de sources de v32sim, version 20261223 ou ultérieure : dans `v32sim/` (un sous-module git convient bien), à côté, ou avec `V32SIM=DIR`.
+Il faut un arbre de sources de v32sim, version 20261224 ou ultérieure : dans `v32sim/` (un sous-module git convient bien), à côté, ou avec `V32SIM=DIR`.
 
 ```
 git submodule add https://github.com/wedge1020/v32sim      # une fois, dans le dépôt
@@ -23,6 +23,8 @@ git clone --recurse-submodules ...                         # pour tout le monde 
 ```
 make                        # build/native/v32emu, v32emu-headless      (SDL3 par pkg-config, ou SDL3=PREFIX)
 make headless               # seulement le programme de test : pas besoin de SDL
+sudo make sysinstall        # pour tout le monde : /usr/local/bin et /usr/local/Vircon32/v32tools/v32emu/
+make install                # ou pour vous seulement : ~/bin et ~/.local/lib/v32emu/
 
 tools/sdl3-web.sh SDL_SOURCE PREFIX                  # une fois : SDL3 pour le web, avec Emscripten
 make web EMCC=emcc SDL3_WEB=PREFIX                   # build/web/
@@ -33,10 +35,15 @@ serveur web. **Des pages pour une seule cartouche, des pages avec moins de comma
 [docs/WEB.fr.md](docs/WEB.fr.md)**, et `tools/v32page.py` les fabrique.
 
 ```
-make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC     # avec les mêmes options : ide.html, ide.js, v32ide.html (tout dans un fichier)
+make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt     # avec les mêmes options : ide.html, ide.js, v32ide.html (tout dans un fichier)
 ```
 
+**[docs/BUILD.fr.md](docs/BUILD.fr.md)** énumère tous les composants et bibliothèques, avec leur version, leur licence et la commande qui en a besoin (SDL3, CodeMirror, FFmpeg, les outils v32...).
+
 Utilisez Emscripten 4.0 ou ultérieur (essayé : 4.0.9). La version 3.1.6 d’Ubuntu est trop ancienne pour SDL3 et pour `make ide`.
+
+`install` et `sysinstall` copient ce qui est compilé et ne compilent rien. À côté des programmes, ils placent StubBios (utilisé quand aucune StandardBios n’est trouvée), les documents et le tutoriel, `v32page.py`, et
+les pages de `make web` et de `make ide` si elles sont là. `PREFIX=`, `DESTDIR=` et `V32SIM=` fonctionnent comme dans v32sim ; `uninstall` et `sysuninstall` retirent le tout. Aucune de ces commandes ne touche aux cartes mémoire ni aux réglages de qui que ce soit.
 
 ## Utilisation
 
@@ -45,7 +52,7 @@ v32emu [-B BIOS.v32] [-M CARD.memc] [options] [GAME.v32]
 
   --panel               démarrer avec le panneau de débogage ouvert
   --lang=en|es|fr       la langue du programme (par défaut : $V32EMU_LANG, sinon celle du système)
-  --features=LIST       seulement celles-ci parmi open,restart,panel,random,trace,fullscreen,devices,debugger ; ou -panel,-trace : toutes sauf celles-là
+  --features=LIST       seulement celles-ci parmi open,restart,panel,random,trace,fullscreen,devices,debugger,menu ; ou -panel,-trace : toutes sauf celles-là
   --fixed-rng[=N]       les mêmes nombres aléatoires (graine N, 1 par défaut) et la même horloge à chaque exécution (F6)
   --host-math           instructions flottantes comme les calcule cet ordinateur, pas identiques partout
   --v32kbd[=PORT]       un clavier v32io sur le port de manette PORT (0-3, 2 par défaut : manette 3)
@@ -56,8 +63,9 @@ v32emu [-B BIOS.v32] [-M CARD.memc] [options] [GAME.v32]
   --v32trace-meta=FILE  --v32trace-labels=FILE  --v32trace-norestart  --v32trace-continue
 ```
 
-Le BIOS est celui de `-B`, sinon de `$V32BIOS`, sinon `StandardBios.v32` à côté du programme. On peut aussi déposer des ROM sur la fenêtre.
-Chaque cartouche reçoit sa propre carte mémoire parmi vos fichiers (dans un navigateur : conservée dans son IndexedDB, avec des boutons pour l’enregistrer dans un
+Le BIOS est celui de `-B`, sinon de `$V32BIOS`, sinon celui qui a été choisi dans le menu, sinon `StandardBios.v32` à côté du programme, dans `~/.local/v32emu/`, ou là où l’émulateur d’origine le range
+(`/usr/local/Vircon32/Emulator/Bios/`), sinon le StubBios installé avec v32emu. On peut aussi déposer des ROM sur la fenêtre.
+Chaque cartouche reçoit sa propre carte mémoire, créée toute seule (voyez « Vos fichiers » ; dans un navigateur, elle est conservée dans son IndexedDB, avec des boutons pour l’enregistrer dans un
 fichier et la recharger). La page du navigateur démarre avec StubBios, et se souvient d’un autre BIOS une fois que vous en avez ouvert un.
 
 | Manette 1 | touche | | |
@@ -66,7 +74,40 @@ fichier et la recharger). La page du navigateur démarre avec StubBios, et se so
 | A, B | X, Z | X, Y | S, A |
 | L, R | Q, W | | |
 
-Les contrôleurs prennent les manettes 1 à 4 dans l’ordre où ils sont trouvés. F2 redémarre, F6 à F8 sont décrites plus bas, F11 passe en plein écran, Échap quitte (pas dans un navigateur).
+Les contrôleurs prennent les manettes 1 à 4 dans l’ordre où ils sont trouvés. F2 redémarre, F6 à F8 sont décrites plus bas, F11 passe en plein écran, **Échap ouvre le menu** (pas dans un navigateur, dont la page a ses boutons).
+
+## Le menu
+
+Échap, ou le bouton Back d’un contrôleur, arrête le jeu et ouvre le menu ; Échap à nouveau, et le jeu continue. **Ctrl+Échap** l’ouvre même quand le programme ou le débogueur a le clavier (Windows garde Ctrl+Échap pour lui : là,
+c’est Ctrl+Alt+Échap). Il se manie avec les flèches et Entrée, à la souris, ou avec un contrôleur. Sans cartouche, v32emu démarre sur ce menu.
+
+| | |
+|---|---|
+| Redémarrer, Cartouche | en charger une, les dernières jouées, la retirer |
+| Carte mémoire | à chaque jeu sa carte, un autre fichier, une nouvelle carte vide, ou aucune. La carte change aussitôt et le jeu continue, comme sur la console : le programme le voit dans `MEM_Connected` |
+| Enregistrer l’état, Charger l’état | neuf emplacements par cartouche (gauche et droite pour choisir). Les fichiers sont ceux de v32sim : `restore FILE` les lit là aussi. Un état contient la carte mémoire : en charger un remet donc aussi la carte en place |
+| Commandes | quelle manette joue le clavier, quel contrôleur est quelle manette, les touches et les boutons du contrôleur, le clavier et la souris v32io |
+| Image et son | plein écran, taille, lissage, volume |
+| Options | langue, BIOS, panneau de débogage et débogueur, nombres aléatoires fixes, calcul flottant de cet ordinateur, V32TRACE |
+| Enregistrer une image de l’écran | 640 x 360, telle que la console la dessine |
+
+Les réglages sont conservés, sauf ceux qui rendent une exécution différente (nombres aléatoires, calcul flottant, trace, périphériques v32io, autre carte) : ceux-là durent jusqu’à la fin de v32emu. Ce que dit la ligne de commande passe avant et n’est pas conservé.
+`--features=-menu` retire le menu, et Échap quitte.
+
+## Vos fichiers
+
+Ils sont dans `~/.local/v32emu/` (sous Windows `%APPDATA%\v32tools\v32emu\`), ou dans `$V32EMU_HOME` :
+
+| | |
+|---|---|
+| `cards/GAME.memc` | la carte mémoire de `GAME.v32`, créée vide la première fois, et écrite pendant qu’on joue, à la fin de chaque trame au cours de laquelle le jeu y a sauvegardé |
+| `states/GAME-N.state` | l’emplacement N |
+| `screenshots/`, `traces/` | les images, et les enregistrements V32TRACE |
+| `settings` | des lignes `name=value` ; sans ce fichier, tout est comme au début |
+
+Si deux cartouches de titres différents ont le même nom de fichier, la seconde reçoit une carte `GAME (TITLE).memc`, pour qu’elles ne lisent pas celle de l’autre. (Le titre est celui de la définition de ROM. Un programme dont vous changez le titre
+repart donc avec une carte vide ; l’ancienne peut être choisie dans le menu.) Les cartes des versions de v32emu antérieures au 20261224, dans `~/.local/share/v32tools/v32emu/`, sont copiées la prochaine fois qu’on joue leur cartouche. Un `.memc` qui n’est pas une carte est laissé
+tel quel, et le jeu se déroule sans carte.
 
 ## v32io : clavier, souris, stockage, série
 Pour les programmes écrits avec les bibliothèques du projet v32io. Les périphériques sont ceux de v32sim (`devices/`), les options portent les
@@ -144,7 +185,7 @@ ConsoleLogic d’origine : pour comparer avec une ConsoleLogic compilée sur la
 ## V32TRACE
 Pour les cartouches produites par un traducteur (SYStoV32) : avec `NAME.v32trace.meta` et `NAME.labels.txt` à côté de `NAME.v32`, F7 démarre et
 arrête un enregistrement et F8 place un marqueur, comme dans le correctif d’enregistrement de DesktopEmulator. L’enregistreur est celui de v32sim (spécification 2.5), et il écrit les
-mêmes `.trace.txt`, `.traps.txt` et `.blocks.txt`. Ils vont dans `Traces/` parmi vos fichiers, avec une copie nommée `NAME_latest` ; `--v32trace=PREFIX`
+mêmes `.trace.txt`, `.traps.txt` et `.blocks.txt`. Ils vont dans `traces/` parmi vos fichiers, avec une copie nommée `NAME_latest` ; `--v32trace=PREFIX`
 permet de les nommer vous-même. Dans un navigateur, ouvrez les trois fichiers ensemble (ou appuyez sur Enregistrer la trace et choisissez-en deux) ; l’arrêt télécharge les résultats.
 
 F7 enregistre à partir de ce moment. Pour un enregistrement dont la ligne `V32_INPUT=` puisse être rejouée, démarrez avec `--v32trace`, ou appuyez sur F2 après F7.
@@ -164,19 +205,21 @@ par `tests/baseline.sh V32SIM_BINARY DIR` à partir de deux jeux.
 - `tests/ide_lua.js` : les tests et démos de v32lua, compilés par l’IDE et en natif : le même assembleur et le même `.vbin`
 - `tests/ide_cs.js` : la même chose pour v32cs
 - `tests/ide_cxx.js` : les démos et tests de v32c++, les exemples et tests de V32BASIC, de même
-- `tests/ide_paths.js` : quelle image ou quel son un fichier de compilation convertit en quel `.vtex` ou `.vsnd`
-- `tests/cards_page.py` : deux onglets d’un même dossier conservent chacun les cartes mémoire de l’autre
-- `tests/ide_firefox.py` : l’IDE dans Firefox (nécessite geckodriver)
+- `tests/ide_paths.js` : quelle image ou quel son un fichier de compilation convertit en quel `.vtex` ou `.vsnd`, les noms identiques dans plusieurs dossiers, les cartes de tuiles, v32opt
+- `tests/tiles_page.py` : l’éditeur de cartes de tuiles, v32opt avec un point d’arrêt, et ce qu’une page peut décider, dans Chromium
+- `tests/menu/menu.py` : le menu du programme de bureau, les dossiers, les cartes et les états, avec de vraies touches et de vrais clics sous Xvfb
+- `tests/cards_page.py` : deux onglets d’un même dossier conservent chacun les cartes mémoire de l’autre
+- `tests/ide_firefox.py` : l’IDE dans Firefox (nécessite geckodriver)
 - `make langcheck` : chaque texte a sa version espagnole et française, et chaque document aussi
 - `tests/audio.js`, `tests/sounds.sh` : chaque type de fichier son que l’IDE lit, et les morceaux `.tone` comparés à `v32tone`
 - `tests/pixels_page.py`, `tests/tone_page.py`, `tests/wave_page.py` : les éditeurs de textures, de musique et de sons dans Chromium
 - `tests/ide_page.py` : l’IDE dans Chromium : écriture, erreurs, points d’arrêt, projets, dossiers
 - `tests/compare.sh` : deux jeux avec des entrées scriptées : captures d’écran, son, toute la RAM, carte mémoire, charge par trame
 
-### Ce qui a été testé (2026-12-23)
+### Ce qui a été testé (2026-12-24)
 Tout ce qui précède concorde exactement sous Linux x86-64 (gcc) et en WebAssembly sous Node. La version précédente (même code de console, autre
 disposition) concordait aussi sur ARM64 (gcc, sous qemu). Le clavier, la souris et le débogueur de la fenêtre ont été essayés sous Xvfb. Les pages ont été exécutées dans Chromium à 60 images/s. L’utilisateur a joué à `v32emu.html` avec le son.
-L’IDE a été exécuté dans Chromium et dans Firefox 162. Pas encore exécutés : les compilations pour macOS, Windows et OpenBSD, Safari, les téléphones, les vrais contrôleurs.
+L’IDE a été exécuté dans Chromium et dans Firefox 162 ; des utilisateurs signalent qu’il fonctionne sous Windows, et sous macOS dans Safari et Chrome. Pas encore exécutés : les compilations du programme de bureau pour macOS, Windows et OpenBSD, les téléphones, les vrais contrôleurs.
 
 ## Limites connues
 - Les messages des compilateurs et du débogueur (celui de v32sim) sont en anglais dans toutes les langues ; de même que `CHANGES.md` et l’aide de `v32page.py`.

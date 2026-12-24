@@ -36,6 +36,9 @@ The console itself, its CPU, GPU and sound, is described in [v32ref](https://git
 | 17 | [Machine code in hexadecimal](17-machine-code.md) | `v32as --hex` in class: three configurations and exercises |
 | 18 | [Translating the pages and the program](18-translating.md) | Texts, languages, documents |
 | 19 | [Keeping it running](19-maintenance.md) | What to rebuild and test after a change, updates, troubleshooting |
+| | **Maps and offering the IDE** | |
+| 20 | [Tile maps and Tiled](20-tile-maps.md) | The `.tmx` format, the map editor, `#tilemap` in each language |
+| 21 | [Deciding what a page offers](21-configuring-the-ide.md) | Languages, buttons, options, locked files: at build time and in the page |
 
 ```mermaid
 flowchart LR
@@ -46,9 +49,11 @@ flowchart LR
     c12 --> c13[13 Textures] & c14[14 Sound] & c15[15 Debugger]
     c11 --> c16[16 A new language] --> c17[17 Machine code]
     c12 --> c18[18 Translating]
+    c12 --> c20[20 Tile maps]
+    c10 --> c21[21 What a page offers]
 ```
 
-**In a hurry:** chapters 7, 8 and 10 put the emulator and the IDE on a server; chapters 11 and 16 add a language.
+**In a hurry:** chapters 7, 8 and 10 put the emulator and the IDE on a server, and chapter 21 decides what its pages offer; chapters 11 and 16 add a language.
 
 ## The examples
 

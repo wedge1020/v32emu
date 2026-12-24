@@ -36,6 +36,9 @@ La consola en sí, su CPU, su GPU y su sonido, se describe en [v32ref](https://g
 | 17 | [Código máquina en hexadecimal](17-machine-code.es.md) | `v32as --hex` en clase: tres configuraciones y ejercicios |
 | 18 | [Traducir las páginas y el programa](18-translating.es.md) | Textos, idiomas, documentos |
 | 19 | [Mantenerlo en marcha](19-maintenance.es.md) | Qué recompilar y probar tras un cambio, actualizaciones, resolución de problemas |
+| | **Mapas y lo que ofrece el IDE** | |
+| 20 | [Mapas de baldosas y Tiled](20-tile-maps.es.md) | El formato `.tmx`, el editor de mapas, `#tilemap` en cada lenguaje |
+| 21 | [Decidir qué ofrece una página](21-configuring-the-ide.es.md) | Lenguajes, botones, opciones, archivos bloqueados: al compilar y en la página |
 
 ```mermaid
 flowchart LR
@@ -46,9 +49,11 @@ flowchart LR
     c12 --> c13[13 Texturas] & c14[14 Sonido] & c15[15 Depurador]
     c11 --> c16[16 Un lenguaje nuevo] --> c17[17 Código máquina]
     c12 --> c18[18 Traducción]
+    c12 --> c20[20 Mapas de baldosas]
+    c10 --> c21[21 Qué ofrece una página]
 ```
 
-**Si tienes prisa:** los capítulos 7, 8 y 10 ponen el emulador y el IDE en un servidor; los capítulos 11 y 16 añaden un lenguaje.
+**Si tienes prisa:** los capítulos 7, 8 y 10 ponen el emulador y el IDE en un servidor, y el capítulo 21 decide qué ofrecen sus páginas; los capítulos 11 y 16 añaden un lenguaje.
 
 ## Los ejemplos
 

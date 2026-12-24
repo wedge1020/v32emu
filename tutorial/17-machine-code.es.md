@@ -201,7 +201,7 @@ Esto ensambla al mismo `.vbin` que `blue.hex`. Tiene dos pegas: nada comprueba q
 
 ## Forma 3: un IDE para archivos .hex
 
-[examples/hex/hex.diff](examples/hex/hex.diff) enseña al IDE la extensión `.hex`. Es un caso pequeño del capítulo [16](16-adding-a-language.es.md) sin herramienta nueva, puesto que v32as ya está.
+[examples/hex/hex.diff](examples/hex/hex.diff) enseña al IDE la extensión `.hex`. Es un caso pequeño del capítulo [16](16-adding-a-language.es.md) sin herramienta nueva, puesto que v32as ya está. El IDE del árbol no tiene esto: por decisión de su autor, sigue siendo un parche que aplicas a tu propia copia.
 
 ```sh
 patch -p1 < tutorial/examples/hex/hex.diff
@@ -216,7 +216,7 @@ ok    its errors are at their lines
 ok    a breakpoint stops it
 ```
 
-Aplícalo a un árbol sin el parche del capítulo 16: los dos cambian las mismas líneas.
+Aplícalo a un árbol sin el parche del capítulo 16: los dos cambian las mismas líneas. Para las páginas del capítulo [21](21-configuring-the-ide.es.md), los archivos `.hex` son ensamblador: una página cuyo `data-languages` omite `asm` ni los crea ni los compila.
 
 ### El parche, pieza a pieza
 
@@ -227,8 +227,9 @@ Aplícalo a un árbol sin el parche del capítulo 16: los dos cambian las mismas
 | `ide/build.js` | `hexLines()` | genera el archivo de depuración que v32as no puede generar |
 | `ide/build.js` | `.hex` en el texto de "no hay nada que compilar" | |
 | `ide/ide.js` | `hex` en `textual` y en `first()` | el archivo es de texto y se abre primero |
+| `ide/ide.js`, `ide/build.js` | `.hex` cuenta como ensamblador en `kindOf` y en `sources()` | `data-languages` se le aplica |
 | `ide/editor.mjs` | `.hex` cuenta como ensamblador | coloreado, tecla de comentar y el margen de puntos de interrupción |
-| `ide/templates.js` | la entrada `hex`, una pantalla azul | |
+| `ide/templates.js` | la entrada `hex`, una pantalla azul | su `language: 'asm'` la enumera en las páginas que ofrecen ensamblador |
 | `lang/ide.es.json`, `lang/ide.fr.json` | los textos nuevos | |
 
 La rama va después de todos los demás lenguajes, justo antes del ensamblador:
@@ -336,7 +337,7 @@ v32as --hex main.hex -o obj/main.vbin
 main.v32: 29 words of program, 1 texture, 0 sounds, 2 KB, in 0.1 s
 ```
 
-y el cuadrado está en el centro de la pantalla. El editor de texturas escribe un `square_regions.h` o `.inc` según el lenguaje del proyecto, y un proyecto `.hex` no tiene ninguno, así que la región se define a mano, como arriba.
+y el cuadrado está en el centro de la pantalla. El editor de texturas escribe el archivo de las regiones en el lenguaje del proyecto. Un proyecto `.hex` no tiene ninguno, así que recibe la forma de C, `square_regions.h`, que el hexadecimal no puede incluir: la región se define a mano, como arriba.
 
 ## En clase
 

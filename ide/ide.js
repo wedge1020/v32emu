@@ -11,6 +11,21 @@ const drawer = 'storage' in set ? set.storage : location.pathname.replace(/[^/]*
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const { tr, many } = V32LANG; V32LANG.choose(set.lang);
+
+// ---- what this page allows: attributes of the <div>, see docs/IDE.md, "What a page can decide". They make a page simpler, not secure ----
+// "a,b": only these; "-a,-b": all but these
+const some = (list, all) => { if (list === undefined) return all; const l = list.split(',').map(s => s.trim()).filter(Boolean); return l.length && l.every(s => s[0] === '-') ? all.filter(x => !l.includes('-' + x)) : all.filter(x => l.includes(x)); };
+const wrongs = [], settings = key => { try { const o = JSON.parse(set[key] || '{}'); for (const k in o) if (o[k] === 'true' || o[k] === 'false') o[k] = o[k] === 'true'; return o; } catch (e) { wrongs.push(`data-${key}: ${e.message}`); return {}; } };
+const LANGUAGES = some(set.languages, ['c', 'cpp', 'cs', 'bas', 'lua', 'asm']).filter(l => V32IDE_HAS.includes(l)), HAS_OPT = V32IDE_HAS.includes('opt');
+if (set.languages && set.languages[0] !== '-') { const order = set.languages.split(',').map(s => s.trim()); LANGUAGES.sort((a, b) => order.indexOf(a) - order.indexOf(b)); }
+const ACTIONS = ['projects', 'new', 'import', 'folder', 'export', 'options', 'get', 'build', 'add', 'rename', 'delete', 'wide', 'log'], may = Object.fromEntries(some(set.actions, ACTIONS).map(a => [a, true]));
+const OPTIONS = ['name', 'delete', 'stock', 'hosted', 'v32c', 'optimize', 'cc', 'cxx', 'bas', 'lua', 'cs', 'as', 'opt'], shown = some(set.options, OPTIONS), FIXED = settings('fixed'), DEFAULTS = settings('defaults');
+const EDITORS = some(set.editors, ['pixels', 'tiles', 'tone', 'wave']);
+const LOCKED = (set.readonly || '').split(',').map(s => s.trim()).filter(Boolean).map(p => new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i')), locked = f => LOCKED.some(r => r.test(f));
+const kindOf = f => ({ c: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', cs: 'cs', bas: 'bas', bi: 'bas', lua: 'lua', p8: 'lua', tic: 'lua', asm: 'asm' })[extension(f)];
+const barred = f => { const k = kindOf(f); return !!k && !LANGUAGES.includes(k); };
+const titles = () => LANGUAGES.map(V32BUILD.title).join(', ');
+
 const { extension, nameOf, stem } = V32BUILD, bytes = s => new TextEncoder().encode(s), text = b => new TextDecoder().decode(b);
 const textual = /^(c|h|cs|cpp|cc|cxx|hpp|hh|hxx|bas|bi|asm|inc|p8|regions|xml|txt|md|tone|csv|tmx|tsx|json|lua|py|sh|bat|mk|meta)$/, opaque = /^(png|jpe?g|gif|bmp|webp|tga|tiff?|pcx|p[pgb]m|xpm|ico|wav|ogg|mp3|flac|aiff?|opus|m4a|aac|wma|au|voc|vtex|vsnd|vmap|tic|zip)$/;
 const isText = f => textual.test(extension(f)) || /^(makefile|readme|license)$/i.test(nameOf(f)) || !opaque.test(extension(f)) && !!files[f] && looksText(files[f]);
@@ -54,6 +69,8 @@ box.innerHTML = `
 <input type="file" data-id="pick" multiple hidden>
 <input type="file" data-id="pickfolder" webkitdirectory hidden>
 <dialog data-id="ask"><form method="dialog"></form></dialog>`;
+if (!may.projects) box.querySelector('[data-id=projects]').hidden = true;
+for (const [a, id] of [['new', 'new'], ['import', 'import'], ['export', 'zip'], ['options', 'options'], ['get', 'rom'], ['build', 'build'], ['add', 'add'], ['wide', 'wide'], ['log', 'log']]) if (!may[a]) box.querySelector(`[data-id=${id}]`).hidden = true;
 const parts = Object.fromEntries([...box.querySelectorAll('[data-id]')].map(e => [e.dataset.id, e]));      // the emulator, added later, has ids of its own
 const $ = id => parts[id], on = (id, f) => { $(id).onclick = f; };
 
@@ -154,9 +171,10 @@ const also = { audio: sounds, error: t => tell(tr('Not possible'), t), language:
 const studios = {
   pixels: { files: /\.png$/i, make: at => V32PIXELS.make(at, { ...also, regions: regionsChanged }), show: (s, f) => s.show(f, files[f], files[stem(f) + '.regions'] && text(files[stem(f) + '.regions'])) },
   tone: { files: /\.tone$/i, make: at => V32TONE.make(at, { ...also, wav: (data, name) => addFile(folderOf(opened.f) + name, data), edit: (name, line) => { showFile(name, true); editor.go(line || 1); } }), show: (s, f) => s.show(f, text(files[f])) },
+  tiles: { files: /\.tmx$/i, make: at => V32TILES.make(at, { ...also, files: () => files, stock: () => language() === 'c' && !!chosen().stock }), show: (s, f) => s.show(f, files[f]) },
   wave: { files: /\.(wav|ogg|mp3|flac|aiff?|opus|m4a|aac|wma|au|voc)$/i, make: at => V32WAVE.make(at, also), show: (s, f) => s.show(f, files[f]) }
 };
-const folderOf = f => f.replace(/[^/]*$/, ''), studioOf = f => Object.keys(studios).find(k => studios[k].files.test(f));
+const folderOf = f => f.replace(/[^/]*$/, ''), studioOf = f => locked(f) ? undefined : EDITORS.find(k => studios[k].files.test(f));
 const studio = k => { const s = studios[k]; if (!s.at) { s.at = $('art').appendChild(el(`<div class="studio" data-studio="${k}"></div>`)); s.it = s.make(s.at); } return s.it; };
 const flushed = async () => { if (opened) await studio(opened.k).flush(); };
 const show = f => art = art.then(async () => {
@@ -227,14 +245,14 @@ function mark() {
 $('files').onclick = e => { const b = e.target.closest('[data-file]'); if (b) showFile(b.dataset.file); };
 function showFile(f, plain = false) {
   if (file && isText(file) && dirty.has(file)) save();
-  file = f; $('file').textContent = f || ''; $('rename').hidden = $('remove').hidden = !f;
+  file = f; $('file').textContent = f || ''; $('rename').hidden = !f || !may.rename || locked(f); $('remove').hidden = !f || !may.delete || locked(f); $('file').title = f && locked(f) ? tr('This file cannot be changed on this page') : ''; $('file').classList.toggle('locked', !!f && locked(f));
   const special = f && studioOf(f) && !(plain && isText(f)), readable = f && isText(f) && !special;
   asText = readable ? f : null;
   $('editor').hidden = !readable; $('art').hidden = !special; $('view').hidden = !!(readable || special);
   if (special) show(f); else if (opened) show(null);
   $('view').innerHTML = '';
-  if (readable) { editor.show(f, text(files[f]), breaks()[f]); paint(); }
-  else if (f && /\.(jpe?g|gif|bmp|webp)$/i.test(f)) { const i = new Image(), u = URL.createObjectURL(new Blob([files[f]])); i.alt = f; i.style.maxWidth = '100%'; i.onload = () => URL.revokeObjectURL(u); i.src = u; $('view').append(i, el(`<p class="dim">${tr('The texture editor opens .png files. This one is built as it is.')}</p>`)); }
+  if (readable) { editor.show(f, text(files[f]), breaks()[f]); editor.lock(locked(f)); paint(); }
+  else if (f && /\.(png|jpe?g|gif|bmp|webp)$/i.test(f)) { const i = new Image(), u = URL.createObjectURL(new Blob([files[f]])); i.alt = f; i.style.maxWidth = '100%'; i.onload = () => URL.revokeObjectURL(u); i.src = u; $('view').append(i, ...(/\.png$/i.test(f) ? [] : [el(`<p class="dim">${tr('The texture editor opens .png files. This one is built as it is.')}</p>`)])); }
   else if (f && !special) $('view').append(el(`<p class="dim">${tr('{0} KB. There is nothing to show for this kind of file.', (files[f].length / 1024).toFixed(1))}</p>`));
   else if (!f) $('view').append(el(`<p class="dim">${tr('This project has no files yet. + makes one, and files can be dropped here.')}</p>`));
   if (f && about.file !== f) { about.file = f; remember(); }
@@ -251,29 +269,38 @@ const go = (f, line, col) => { const real = files[f] ? f : Object.keys(files).fi
 async function create(n, what, more = {}) {
   n = usable(n).replace(/\//g, '-') || 'project';
   const taken = await kept.projects(); let free = n; for (let i = 2; taken.includes(free); i++) free = `${n}-${i}`;
-  await kept.keep(free, { options: {}, breaks: {}, ...more });
+  await kept.keep(free, { breaks: {}, ...more, options: { ...DEFAULTS, ...more.options } });
   for (const f in what) await kept.put(free, f, typeof what[f] === 'string' ? bytes(what[f]) : what[f]);
   await openProject(free);
 }
+// The beginnings a page offers: those of the languages it has, or data-templates="c,lab3.zip": some of them, and projects of its own beside the page
+const beginnings = () => {
+  const own = Object.keys(V32TEMPLATES).filter(k => LANGUAGES.includes(V32TEMPLATES[k].language || k)).sort((a, b) => LANGUAGES.indexOf(V32TEMPLATES[a].language || a) - LANGUAGES.indexOf(V32TEMPLATES[b].language || b));
+  if (set.templates === undefined) return own;
+  return set.templates.split(',').map(s => s.trim()).filter(s => /\.zip$/i.test(s) || own.includes(s));
+};
+const template = k => /\.zip$/i.test(k) ? { what: stem(nameOf(k)).replace(/_/g, ' '), files: async () => { const r = await fetch(k, { cache: 'no-cache' }); if (!r.ok) throw new Error(tr('{0} did not load', k)); return unzip(new Uint8Array(await r.arrayBuffer())); } } : V32TEMPLATES[k];
 on('new', async () => {
-  const v = await ask(tr('New project'), `<label>${tr('Name')} <input name="name" value="game" required></label><fieldset><legend>${tr('Begin with')}</legend>${Object.entries(V32TEMPLATES).map(([k, t], i) => `<label class="row"><input type="radio" name="kind" value="${k}" ${i ? '' : 'checked'}> ${esc(t.what)}</label>`).join('')}<label class="row"><input type="radio" name="kind" value=""> ${tr('Nothing')}</label></fieldset>`, tr('Create'));
-  if (v) create(v.name, v.kind ? await V32TEMPLATES[v.kind].files() : {});
+  const v = await ask(tr('New project'), `<label>${tr('Name')} <input name="name" value="game" required></label><fieldset><legend>${tr('Begin with')}</legend>${beginnings().map((k, i) => `<label class="row"><input type="radio" name="kind" value="${esc(k)}" ${i ? '' : 'checked'}> ${esc(template(k).what)}</label>`).join('')}<label class="row"><input type="radio" name="kind" value="" ${beginnings().length ? '' : 'checked'}> ${tr('Nothing')}</label></fieldset>`, tr('Create'));
+  if (v) try { await create(v.name, v.kind ? await template(v.kind).files() : {}); } catch (e) { tell(tr('Not created'), e.message); }
 });
 $('projects').onchange = e => openProject(e.target.value);
-on('add', async () => { const v = await ask(tr('New file'), `<label>${tr('Name')} <input name="name" value="" placeholder="enemy.c, ship.png, tunes.tone…" required></label><p class="dim">${tr('.png makes a picture, .tone music and effects as notes, .wav a recording.')}</p>`, tr('Create')); const p = v && usable(v.name); if (!p) return; if (/\.png$/i.test(p) && !files[p]) addFile(p, await V32PIXELS.encode({ width: 64, height: 64, data: new Uint8Array(64 * 64 * 4) })); else if (/\.tone$/i.test(p) && !files[p]) addFile(p, bytes(V32TONE.blank())); else if (/\.wav$/i.test(p) && !files[p]) addFile(p, V32AUDIO.wav(new Int16Array(8820))); else addFile(p, new Uint8Array(0)); });
+const begin = async () => { const [k] = beginnings(); try { await create(k && /\.zip$/i.test(k) ? stem(nameOf(k)) : 'hello', k ? await template(k).files() : {}); } catch (e) { tell(tr('Not created'), e.message); await create('hello', {}); } };
+on('add', async () => { const v = await ask(tr('New file'), `<label>${tr('Name')} <input name="name" value="" placeholder="${esc(['enemy.' + (LANGUAGES[0] || 'c'), 'gfx/ship.png', 'tunes.tone'].join(', '))}…" required></label><p class="dim">${tr('.png makes a picture, .tmx a tile map, .tone music and effects as notes, .wav a recording. gfx/ship.png puts it into a folder gfx, which is made if it is not there.')}</p>`, tr('Create')); const p = v && usable(v.name); if (!p) return; if (barred(p)) return tell(tr('Not created'), tr('Programs on this page are written in {0}.', titles())); if (/\.tmx$/i.test(p) && !files[p]) addFile(p, bytes(V32TMX.blank(40, 23, 16, 16))); else if (/\.png$/i.test(p) && !files[p]) addFile(p, await V32PIXELS.encode({ width: 64, height: 64, data: new Uint8Array(64 * 64 * 4) })); else if (/\.tone$/i.test(p) && !files[p]) addFile(p, bytes(V32TONE.blank())); else if (/\.wav$/i.test(p) && !files[p]) addFile(p, V32AUDIO.wav(new Int16Array(8820))); else addFile(p, new Uint8Array(0)); });
 async function addFile(p, data) {
-  if (files[p] && !data.length) return showFile(p);
+  if (files[p] && (!data.length || locked(p))) return showFile(p);
   files[p] = data; dirty.add(p); editor.forget(p); await save(); listFiles(); showFile(p);
 }
 async function dropFile(p) { if (folder) { const [d, n] = await place(p, false); await d.removeEntry(n); } else await kept.drop(name, p); delete files[p]; dirty.delete(p); }
 on('rename', async () => {
   const was = file, v = await ask(tr('Rename'), `<label>${tr('Name')} <input name="name" value="${esc(was)}" required></label>`, tr('Rename')), to = v && usable(v.name);
   if (!to || to === was) return;
+  if (barred(to) && !barred(was)) return tell(tr('Not renamed'), tr('Programs on this page are written in {0}.', titles()));
   if (files[to]) return tell(tr('Not renamed'), tr('{0} is there already.', to));
   await settled(); if (opened) studio(opened.k).hide(); opened = null; await save(); const data = files[was]; if (breaks()[was]) { breaks()[to] = breaks()[was]; delete breaks()[was]; remember(); }
   file = null; await dropFile(was); editor.forget(was); await addFile(to, data);
 });
-on('remove', async () => { const f = file; if (await ask(tr('Delete {0}?', f), `<p>${folder ? tr('It is deleted from the folder on your disk.') : tr('There is no way back, except from an export.')}</p>`, tr('Delete'), true)) { await settled(); if (opened) studio(opened.k).hide(); opened = null; await dropFile(f); editor.forget(f); file = null; listFiles(); showFile(first()); } });
+on('remove', async () => { const f = file; if (locked(f)) return; if (await ask(tr('Delete {0}?', f), `<p>${folder ? tr('It is deleted from the folder on your disk.') : tr('There is no way back, except from an export.')}</p>`, tr('Delete'), true)) { await settled(); if (opened) studio(opened.k).hide(); opened = null; await dropFile(f); editor.forget(f); file = null; listFiles(); showFile(first()); } });
 on('import', () => $('pick').click());
 $('pick').onchange = e => { take([...e.target.files]); e.target.value = ''; };
 // A folder that is dropped becomes a project, as a zip does
@@ -297,8 +324,8 @@ async function take(list) {                            // zips become projects, 
   }
 }
 box.addEventListener('dragover', e => { if (!e.target.closest('.machine')) e.preventDefault(); });
-box.addEventListener('drop', e => { if (e.target.closest('.machine') || !e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); dropped(e.dataTransfer).catch(x => tell(tr('Not imported'), x.message)); }, true);
-$('folder').hidden = false;
+box.addEventListener('drop', e => { if (e.target.closest('.machine') || !e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); if (may.import) dropped(e.dataTransfer).catch(x => tell(tr('Not imported'), x.message)); }, true);
+$('folder').hidden = !may.folder;
 if (window.showDirectoryPicker) {
   on('folder', async () => {
     let h; try { h = await showDirectoryPicker({ mode: 'readwrite' }); } catch (e) { return; }
@@ -321,24 +348,31 @@ else {                                                 // Firefox and Safari do 
 const download = (n, data) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 on('zip', async () => { await settled(); await save(); download(name + '.zip', zip(files)); });
 on('rom', () => last && last.rom && download(last.base + '.v32', last.rom));
+// How the project is built: what it says, and what this page has fixed
+const chosen = () => ({ ...about.options, ...FIXED, typed: !('optimize' in FIXED) });      // typed: a -O2 among a compiler's options counts
 on('options', async () => {
-  const o = about.options || {}, l = language(), has = (...k) => k.includes(l), more = (n, what, hint = '') => `<label>${tr('More options for {0}', what)} <input name="${n}" value="${esc(o[n] || '')}" spellcheck="false" placeholder="${hint}"></label>`;
-  const v = await ask(tr('Options'), `<label>${tr('Project name')} <input name="name" value="${esc(name)}" required></label>
-    ${has('c') ? `<label class="row"><input type="checkbox" name="stock" ${o.stock ?? V32BUILD.forStock(files) ? 'checked' : ''}> ${tr('Compile C as the stock compiler does: its dialect, one source file and what it includes')}</label>
-    <label class="row"><input type="checkbox" name="hosted" ${o.hosted ? 'checked' : ''}> ${tr('Use the C library (stdio.h, stdlib.h and the rest)')}</label>
-    <label class="row"><input type="checkbox" name="v32c" ${o.v32c ?? V32BUILD.forV32c(files) ? 'checked' : ''}> ${tr('Compile C through v32c: old Unix C, with its own C library')}</label>` : ''}
-    ${has('cpp', 'c') ? more('cxx', has('c') ? 'v32c' : 'v32c++', '--alloc=gc') : ''}${has('bas') ? more('bas', 'V32BASIC', '--no-bounds-check') : ''}${has('lua') ? more('lua', 'v32lua') : ''}${has('cs') ? more('cs', 'v32cs', '--exceptions --alloc=gc') : ''}
-    ${has('c', 'cpp', 'bas') ? more('cc', 'v32cc') : ''}${more('as', 'v32as')}
-    <label class="row"><input type="checkbox" name="gone"> ${folder ? tr('Delete this project from the list (the folder on your disk stays)') : tr('Delete this project and its files')}</label>`, tr('Save'));
+  const o = chosen(), l = language(), has = (...k) => k.includes(l), is = n => shown.includes(n), fixed = n => n in FIXED ? 'disabled' : '';
+  const more = (n, what, hint = '') => is(n) ? `<label>${tr('More options for {0}', what)} <input name="${n}" value="${esc(String(o[n] || ''))}" spellcheck="false" placeholder="${hint}" ${fixed(n)}></label>` : '';
+  const tick = (n, yes, what) => is(n) ? `<label class="row"><input type="checkbox" name="${n}" ${yes ? 'checked' : ''} ${fixed(n)}> ${what}</label>` : '';
+  const v = await ask(tr('Options'), `${is('name') ? `<label>${tr('Project name')} <input name="name" value="${esc(name)}" required></label>` : ''}
+    ${has('c') ? tick('stock', o.stock ?? V32BUILD.forStock(files), tr('Compile C as the stock compiler does: its dialect, one source file and what it includes')) + tick('hosted', o.hosted, tr('Use the C library (stdio.h, stdlib.h and the rest)')) + (V32IDE_HAS.includes('cpp') ? tick('v32c', o.v32c ?? V32BUILD.forV32c(files), tr('Compile C through v32c: old Unix C, with its own C library')) : '') : ''}
+    ${HAS_OPT && !has('asm') && is('optimize') ? `<label>${tr('Optimize with v32opt')} <select name="optimize" ${fixed('optimize')}>${[['', tr('no: the program as the compiler wrote it')], ['-O1', tr('-O1: small changes in place')], ['-O2', tr('-O2: and variables in registers, unused code left out')], ['-O3', tr('-O3: and loops and functions unfolded, for speed')], ['-Os', tr('-Os: as -O3, but small')]].map(([v, t]) => `<option value="${v}" ${v === (o.optimize || '') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
+    ${has('cpp') || has('c') && V32IDE_HAS.includes('cpp') ? more('cxx', has('c') ? 'v32c' : 'v32c++', '--alloc=gc') : ''}${has('bas') ? more('bas', 'V32BASIC', '--no-bounds-check') : ''}${has('lua') ? more('lua', 'v32lua') : ''}${has('cs') ? more('cs', 'v32cs', '--exceptions --alloc=gc') : ''}
+    ${has('c', 'cpp', 'bas') ? more('cc', 'v32cc') : ''}${more('as', 'v32as')}${HAS_OPT && !has('asm') ? more('opt', 'v32opt', '-fno-inline') : ''}
+    ${is('delete') ? `<label class="row"><input type="checkbox" name="gone"> ${folder ? tr('Delete this project from the list (the folder on your disk stays)') : tr('Delete this project and its files')}</label>` : ''}`, tr('Save'));
   if (!v) return;
   if (v.gone) {
     if (!await ask(tr('Delete {0}?', name), `<p>${folder ? tr('Your folder is not touched.') : tr('There is no way back, except from an export.')}</p>`, tr('Delete'), true)) return;
     dirty.clear(); await kept.drop(name); await kept.forget(name);
-    const rest = await kept.projects(); name = ''; return rest.length ? openProject(rest[0]) : create('hello', await V32TEMPLATES.c.files());
+    const rest = await kept.projects(); name = ''; return rest.length ? openProject(rest[0]) : begin();
   }
-  about.options = { ...o, ...(has('c') ? { stock: !!v.stock, hosted: !!v.hosted, v32c: !!v.v32c } : {}) };      // what the form did not show stays
-  for (const n of ['cc', 'cxx', 'bas', 'lua', 'cs', 'as']) if (n in v) about.options[n] = v[n].trim();
-  const to = usable(v.name).replace(/\//g, '-');
+  about.options = { ...about.options };                // what the form did not show, or only showed, stays
+  if (has('c')) for (const n of ['stock', 'hosted', 'v32c']) if (is(n) && !(n in FIXED)) {
+    const itself = n === 'stock' ? V32BUILD.forStock(files) : n === 'v32c' ? V32BUILD.forV32c(files) : false;
+    if (!!v[n] === itself) delete about.options[n]; else about.options[n] = !!v[n];      // only what differs: the build file may change its mind
+  }
+  for (const n of ['cc', 'cxx', 'bas', 'lua', 'cs', 'as', 'opt', 'optimize']) if (n in v) about.options[n] = v[n].trim();
+  const to = usable(v.name || name).replace(/\//g, '-');
   if (to && to !== name) {
     if ((await kept.projects()).includes(to)) return tell(tr('Not renamed'), tr('There is a project {0} already.', to));
     await save(); const old = name, all = files; await kept.keep(to, about);
@@ -416,7 +450,7 @@ async function build() {
   busy = true; $('build').disabled = $('run').disabled = true; $('result').textContent = tr('Building…');
   try {
     await fromDisk(); await settled(); await save();
-    const r = await request({ build: { name: name.replace(/\s+/g, '_'), files, options: about.options || {} } });
+    const r = await request({ build: { name: name.replace(/\s+/g, '_'), files, options: chosen(), only: LANGUAGES } });
     last = r;
     const errors = r.messages.filter(m => m.kind === 'error').length, warnings = r.messages.filter(m => m.kind === 'warning').length, nw = many(warnings, '{0} warning', '{0} warnings'), failed = many(errors, '{0} error', '{0} errors');
     report(r, r.ok ? warnings ? tr('Built, {0}', nw) : tr('Built') : tr('Not built: {0}', warnings ? `${failed}, ${nw}` : failed));
@@ -523,7 +557,8 @@ function startEmulator() {
   }
   if (!name) {
     const l = await kept.projects(); let recent; try { recent = localStorage.getItem('v32ide:' + drawer); } catch (e) {}
-    if (l.length) await openProject(set.project && l.includes(set.project) ? set.project : l.includes(recent) ? recent : l[0]); else await create('hello', await V32TEMPLATES.c.files());
+    if (l.length) await openProject(set.project && l.includes(set.project) ? set.project : l.includes(recent) ? recent : l[0]); else await begin();
+if (wrongs.length) tell(tr('This page has a mistake'), wrongs.join('\n'));
   }
   starting = startEmulator().catch(e => { $('machine').append(el(`<p class="dim">${esc(e.message)}</p>`)); });
   window.v32ide = { build, run, files: () => files, result: () => last, studio, settled, stoppedAt: () => stoppedAt, editor, words };

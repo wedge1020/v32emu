@@ -441,6 +441,8 @@ These are not part of `make test`. The `.js` files run under Node against `build
 | `pixels_page.py`, `tone_page.py`, `wave_page.py` | the texture, music and sound editors in Chromium |
 | `ide_page.py WEB` | the IDE in Chromium |
 | `ide_firefox.py WEB FIREFOX GECKODRIVER` | the IDE in Firefox (needs Selenium) |
+| `tiles_page.py WEB` | the tile map editor, the optimizer and what a page can decide, in Chromium |
+| `menu/menu.py V32EMU BIOS TC` | the window program: the menu, save states, settings, the folders and memory cards |
 
 `TOOLS` is `build/ide` and `WEB` is `build/web`. Some of the Python tests look for the tool projects in the directory named
 by `V32_TOOLS_SRC`; without it, beside the folder of v32emu. For example, after `make ide`:
@@ -456,7 +458,25 @@ ok    Make.sh, with variables
 ...
 ```
 
-Of this second group only `ide_paths.js` was run for this chapter.
+`menu.py` drives the real window on an X server of its own, which it starts: it needs Xvfb, ImageMagick's `import` and the
+Python packages python-xlib and Pillow. `TC` is a directory with `compile`, `assemble`, `packrom` and `include/`, with which
+it builds its test cartridge (`tests/menu/save.c`, a program that counts its runs on the memory card). It presses keys, clicks,
+and reads the screen and the files:
+
+```sh
+python3 tests/menu/menu.py build/native/v32emu StandardBios.v32 $HOME/tc
+```
+
+```text
+ok    Esc, Quit
+ok    a card of its own is made in ~/.local/v32emu/cards
+ok    what the program saved is there the next time
+...
+ok    the BIOS in Vircon32/Emulator/Bios
+all is well
+```
+
+It took about two and a half minutes. Of this second group `ide_paths.js` and `menu.py` were run for this chapter.
 
 ## Try it
 

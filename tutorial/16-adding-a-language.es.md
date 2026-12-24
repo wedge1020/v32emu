@@ -251,7 +251,7 @@ La parte del parche que toca el `Makefile`:
 +	$(EMCC) -std=gnu99 $(TOOLF) -sEXPORT_NAME=V32PIC -o $@ $<
 ```
 
-y `$(I)/v32pic.js` añadido a los prerrequisitos de `$(W)/ide.js`. `TOOLF` es el conjunto de opciones que comparten todas las herramientas (capítulo [11](11-inside-the-ide.es.md#las-opciones-del-compilador)). `-sEXPORT_NAME` es el nombre de la función factoría; tiene que ser único, porque todos los cargadores acaban en un mismo script. Una herramienta que tenga su propio proyecto lleva `V32PIC ?= ../v32pic` y una línea `test -f` que nombre la variable cuando falten las fuentes.
+y `v32pic` añadido a `IDETOOLS`, de donde salen los prerrequisitos de `$(W)/ide.js` (más abajo). `TOOLF` es el conjunto de opciones que comparten todas las herramientas (capítulo [11](11-inside-the-ide.es.md#las-opciones-del-compilador)). `-sEXPORT_NAME` es el nombre de la función factoría; tiene que ser único, porque todos los cargadores acaban en un mismo script. Una herramienta que tenga su propio proyecto lleva `V32PIC ?= ../v32pic` y una línea `test -f` que nombre la variable cuando falten las fuentes.
 
 En `ide/node-tools.js`, una entrada para que Node pueda cargarla:
 
@@ -271,9 +271,17 @@ const tools = require('./ide/node-tools.js').load('build/ide'), fs = require('fs
 })();
 ```
 
-Imprime `status 0` y a continuación el mismo C, byte a byte, que escribió el programa nativo. Los errores salen por `printErr`. El resultado es pequeño: `v32pic.wasm` ocupa 25 KB, y unos 17 KB dentro de `ide.js` después de gzip y base64.
+Imprime `status 0` y a continuación el mismo C, byte a byte, que escribió el programa nativo. Los errores salen por `printErr`. El resultado es pequeño: `v32pic.wasm` ocupa 25 KB, y unos 16 KB dentro de `ide.js` después de gzip y base64.
 
-**Prerrequisito olvidado**: la regla existe pero `$(W)/ide.js` no depende de ella. En un árbol recién sacado nada la construye, y el último paso se detiene:
+**Prerrequisito olvidado**: la regla existe pero `$(W)/ide.js` no depende de ella. El parche añade la herramienta a la lista de la que salen los
+prerrequisitos:
+
+```make
+$(if $(filter c,$(LANGS)),v32pic)
+```
+
+Es un término más de `IDETOOLS`: v32pic entra cuando C está entre los `LANGS`, puesto que necesita v32cc. Sin el término, en un árbol recién sacado
+no se construye ningún módulo, y el último paso se detiene:
 
 ```text
 FileNotFoundError: [Errno 2] No such file or directory: 'build/ide/v32pic.wasm'
@@ -283,32 +291,22 @@ En un árbol donde ya se construyó una vez, el fallo es más silencioso: un tra
 
 ## Paso 3: dentro del worker
 
-Dos archivos llevan la herramienta al navegador. `tools/ide.py` mete el módulo comprimido en `V32IDE_TOOLS` y añade el texto del cargador al programa del worker:
+Una sola entrada lleva la herramienta al navegador. `tools/ide.py` tiene una tabla de todas las herramientas, `all_tools`, y el parche añade una fila al final:
 
-```diff
--worker = 'const V32IDE_TOOLS = %s;\n' % json.dumps({'cxx': packed(read(tools, 'v32cxx.wasm')), ...
-+worker = 'const V32IDE_TOOLS = %s;\n' % json.dumps({'pic': packed(read(tools, 'v32pic.wasm')), 'cxx': packed(read(tools, 'v32cxx.wasm')), ...
--worker += ... + text(tools, 'v32basic.js') + '\n' + text(tools, 'v32sound.js') + ...
-+worker += ... + text(tools, 'v32basic.js') + '\n' + text(tools, 'v32pic.js') + '\n' + text(tools, 'v32sound.js') + ...
+```python
+'pic': ('v32pic', 'V32PIC', 'c', ())
 ```
 
-`ide/worker.js` descomprime y compila el módulo junto con los demás, y añade su factoría a `tools`. En el parche esto es `module(V32IDE_TOOLS.pic)` en la lista de `Promise.all`, `pic` en la lista de nombres que reciben los resultados (el orden de las dos listas tiene que coincidir), y:
+Los campos son la clave con la que `build()` encuentra la herramienta, el nombre de sus archivos, el nombre de su factoría, los lenguajes que la
+necesitan y sus carpetas en el sdk (ninguna). A partir de las filas cuyos lenguajes están entre los de `LANGS`, `ide.py` empaqueta los módulos, añade los
+cargadores al programa del worker y escribe allí una lista de claves y factorías, `V32IDE_MAKE`. `ide/worker.js` compila los módulos y
+construye `tools` a partir de esa lista, así que no necesita ninguna línea para una herramienta nueva. El tercer campo de aquí y la condición de `IDETOOLS` tienen que decir lo
+mismo.
 
-```js
-pic: tool(V32PIC, pic)
-```
+**Comprueba**: `make ide`, abre la página con la consola de desarrollo (F12) y busca errores. La herramienta no se llama hasta el paso 4.
 
-**Comprueba**: `make ide`, abre la página con la consola de desarrollo (F12) y busca errores. La herramienta no se llama hasta el paso 4, pero un worker roto se nota enseguida: el autocompletado está vacío y no funciona la compilación en ningún lenguaje.
-
-Así se ven las tres omisiones, cada una probada con el resto del parche en su sitio:
-
-| lo que falta | lo que ve el visitante |
-|---|---|
-| la factoría en `worker.js` | solo fallan los proyectos v32pic: `No compilado: 1 error`, `tool is not a function` |
-| el texto del cargador en `ide.py` | el worker muere al arrancar: `El compilador de proyectos se detuvo: ReferenceError: V32PIC is not defined`, en todos los lenguajes |
-| el módulo empaquetado en `ide.py` | `El compilador de proyectos se detuvo: InvalidCharacterError: Failed to execute 'atob' on 'WorkerGlobalScope': ...`, en todos los lenguajes |
-
-El mismo `tool is not a function` aparece en Node cuando a `node-tools.js` le falta la entrada.
+Si se omite la fila y el resto del parche está en su sitio, solo fallan los proyectos v32pic: `No compilado: 1 error`, `tool is not a function`.
+El mismo mensaje aparece en Node cuando a `node-tools.js` le falta la entrada.
 
 ## Paso 4: build.js
 
@@ -330,8 +328,8 @@ La posición dice qué gana en una carpeta mezclada. v32pic va después de C: un
 `build()` también tiene que sacar `pic` de lo que devuelve `sources()`:
 
 ```diff
--    const { all, kind, own, main, plusplus, cs, cxx, bas, c, lua } = sources(files, name);
-+    const { all, kind, own, main, plusplus, cs, cxx, bas, c, pic, lua } = sources(files, name);
+-    const { all, kind, own, main, plusplus, cs, cxx, bas, c, lua, language } = sources(files, name);
++    const { all, kind, own, main, plusplus, cs, cxx, bas, c, pic, lua, language } = sources(files, name);
 ```
 
 ### La rama
@@ -347,7 +345,7 @@ Cada lenguaje es una rama de una cadena de `if` que termina con texto ensamblado
       let r = await run(tools.pic, args, input, tools.sdk);
       log.push(...r.said); messages.push(...understand(r.said));
       if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(`v32pic failed (${r.status})`); return result; }
-      const then = ['-g', ...words(options.cc), `obj/${base}.c`, '-o', `obj/${base}.asm`, '--rom-xml', `obj/${base}.xml`, '--rom-xml-ext', '--no-build-scripts'];
+      const then = ['-g', ...hints, ...free(options.cc), `obj/${base}.c`, '-o', `obj/${base}.asm`, '--rom-xml', `obj/${base}.xml`, '--rom-xml-ext', '--no-build-scripts'];
       log.push('v32cc ' + then.join(' '));
       r = await run(tools.cc, then, r.files, tools.sdk);
       log.push(...r.said); messages.push(...understand(r.said));
@@ -359,6 +357,7 @@ Las partes que tiene cada rama:
 
 - **Elegir el archivo.** Aquí `main()` no es el de C: clasifica un nombre (0 como el `<binary>` de la definición de ROM, 1 `main`, 2 como el proyecto, 3 otro). Ordena por categoría y después por nombre. Si el mejor es de categoría 3 y hay varios, pregunta en vez de adivinar. `throw new Wrong(...)` termina la compilación con un mensaje en la lista.
 - **Registrar la línea de órdenes** antes de ejecutarla. Es como un usuario reproduce la compilación en un terminal, y como la prueba del paso 10 obtiene sus órdenes.
+- **Pasar las opciones tecleadas.** `free()` separa en palabras un campo del diálogo Opciones y quita los niveles `-O`. `hints` es `--emit-hints` cuando se va a ejecutar el optimizador, y vacío en caso contrario. Después v32opt trabaja sobre el ensamblador de esta rama como sobre cualquier otro (capítulo [11](11-inside-the-ide.es.md#el-paso-del-optimizador)).
 - **Ejecutar**, sobre `input`: los archivos del proyecto más los mapas de Tiled convertidos.
 - **Recoger** las líneas de salida y los diagnósticos.
 - **Parar si falla**, y decir algo si la herramienta no dijo nada que `understand()` reconociera.
@@ -402,7 +401,9 @@ La rama de C pasa además `-b` a v32cc cuando la definición es de tipo `bios` (
 
 ## Paso 5: la página
 
-Tres fragmentos pequeños en `ide/ide.js`, y uno en `ide/worker.js`.
+Cuatro fragmentos pequeños en `ide/ide.js`, y uno en `ide/worker.js`.
+
+**En qué lenguaje está un archivo.** Una página puede ofrecer solo algunos lenguajes (capítulo [21](21-configuring-the-ide.es.md)). `kindOf` dice a cuál pertenece un archivo, y el parche añade `pic: 'c'`: una página sin C rechaza los archivos `.pic`. Sin la entrada, esa página acepta el archivo, y solo la compilación lo rechaza.
 
 **Qué archivos son de texto.** `pic` se une al patrón `textual`:
 
@@ -464,10 +465,12 @@ Después, `sh tools/editor.sh` y `make ide`.
 `ide/templates.js` recibe una entrada `pic`, cuya clave es lo que enumera el diálogo Nuevo:
 
 ```js
-pic: { get what() { return tr('v32pic: a moving picture'); }, files: async () => ({ 'main.pic': `# ${tr('the sun rises, and sets')}
+pic: { language: 'c', get what() { return tr('v32pic: a moving picture'); }, files: async () => ({ 'main.pic': `# ${tr('the sun rises, and sets')}
 let height = 300
 ...
 ```
+
+`language: 'c'` es lo que se compara con la lista de lenguajes de la página. Una entrada sin él cuenta como un lenguaje con su propia clave, `pic`, que ninguna página ofrece, así que el diálogo Nuevo no la enumera.
 
 Que la plantilla sea corta y se vea viva: es lo primero que ejecuta un usuario, y la prueba del paso 10 la compila. `get what()` hace que la descripción se traduzca al abrir el diálogo, no al cargar el script (capítulo [18](18-translating.es.md)).
 
@@ -480,7 +483,7 @@ python3 -I tools/lang.py check -v
 Si se omite la descripción en francés:
 
 ```text
-ide.fr.json: 1 of 469 texts have no translation
+ide.fr.json: 1 of 540 texts have no translation
 {
  "v32pic: a moving picture": ""
 }
@@ -526,7 +529,7 @@ En `ide.js`, dos líneas en el manejador del botón Opciones: un campo, antes de
     ${V32BUILD.sources(files, name).pic.length ? more('pic', 'v32pic', '--slow') : ''}
 ```
 
-y `'pic'` en la lista de nombres que se guardan al guardar el diálogo:
+`'pic'` en la lista `OPTIONS` casi al principio del archivo, sin lo cual `more()` no dibuja nada, y en la lista de nombres que se guardan al guardar el diálogo:
 
 ```js
   for (const n of ['pic', 'cc', 'cxx', 'bas', 'lua', 'cs', 'as']) if (n in v) about.options[n] = v[n].trim();
@@ -545,6 +548,7 @@ Un lenguaje que quiera su propio código necesita:
 | sitio | cambio |
 |---|---|
 | `sources()` en `build.js` | devolver su propio valor de `language` |
+| `TITLES` y `offered()` en `build.js`; `LANGUAGES` en `ide.js`; las dos listas de lenguajes en `tools/ide.py`; `LANGS` en el `Makefile`; `kindOf`; el `language` de la plantilla | el valor nuevo, o el IDE dice que se hizo sin él |
 | `regionsChanged()` en `ide.js` | la extensión de archivo para ese valor, en la tabla `{ c: 'h', cpp: 'hpp', bas: 'bi', cs: 'cs', lua: 'lua', asm: 'inc' }` |
 | `code()` en `pixels.js` | una rama que escriba los nombres y las llamadas que definen las regiones |
 | `snippet()` en `wave.js` | el código del bucle; sin una rama ofrece C |
@@ -600,23 +604,23 @@ Compila las herramientas nativas con las fuentes con las que se construyó el ID
 - [docs/IDE.md](../docs/IDE.es.md): un punto en el apartado sobre lo que se compila: extensiones, cómo se elige el programa, qué no está soportado.
 - `README.md`: la línea de make y la lista de pruebas.
 - `CHANGES.md`.
-- El rótulo que `tools/ide.py` escribe al principio de `ide.js`, que enumera las herramientas incluidas y sus licencias. Una herramienta con otra licencia cambia lo que puedes distribuir.
+- El rótulo que `tools/ide.py` escribe al principio de `ide.js`, Los nombres de las herramientas que aparecen en él salen de `all_tools`; el texto de las licencias está escrito a mano, y una herramienta con otra licencia cambia lo que puedes distribuir.
 - El comentario encima de la regla `ide:` del `Makefile`.
 
 ## Todos los sitios
 
 | archivo | qué | si se olvida |
 |---|---|---|
-| `Makefile` | variable, regla de compilación, prerrequisito de `ide.js`, regla del sdk y rutas `-D` si tiene datos | `ide.py` no encuentra el `.wasm`, o conserva uno antiguo |
+| `Makefile` | variable, regla de compilación, término de `IDETOOLS`, regla del sdk y rutas `-D` si tiene datos | `ide.py` no encuentra el `.wasm`, o conserva uno antiguo |
 | `ide/handover.c` (opciones de compilación) | solo si ejecuta v32cc ella misma | la ejecución falla: no hay procesos |
-| `tools/ide.py` | módulo empaquetado, texto del cargador, rótulo de licencias | el worker no arranca |
-| `ide/worker.js` | factoría en `tools`; palabras de autocompletado | `tool is not a function` |
+| `tools/ide.py` | fila en `all_tools`, rótulo de licencias | `tool is not a function` |
+| `ide/worker.js` | palabras de autocompletado | no hay autocompletado |
 | `ide/node-tools.js` | factoría | las pruebas no pueden ejecutarla |
 | `ide/build.js` | `sources()`, la rama, el texto de "no hay nada que compilar" | "no hay nada que compilar", o se compila como otra cosa |
-| `ide/ide.js` | `textual`, `first()`, palabras, nombres propios, Opciones, regiones | se abre el archivo que no es; no hay autocompletado; no hay campo |
+| `ide/ide.js` | `kindOf`, `textual`, `first()`, palabras, nombres propios, Opciones, regiones | una página sin el lenguaje acepta sus archivos; se abre el archivo que no es; no hay campo |
 | `ide/editor.mjs`, y luego `tools/editor.sh` | modo, margen, condición del autocompletado | sin colores, **sin puntos de interrupción** |
 | `ide/pixels.js`, `ide/wave.js` | código generado, si tiene su propio `language` | `no such language` |
-| `ide/templates.js` | un programa de partida | los usuarios no tienen de dónde empezar |
+| `ide/templates.js` | un programa de partida, con su `language` | los usuarios no tienen de dónde empezar |
 | `lang/ide.es.json`, `lang/ide.fr.json` | cada texto nuevo de `tr()` | falla `make langcheck`; se muestra el inglés |
 | `tests/` | comparar con las herramientas nativas; `ide_page.py` | nadie se da cuenta cuando se separan |
 | `docs/IDE.md`, `README.md`, `CHANGES.md` | lo que los usuarios necesitan saber | |
@@ -631,7 +635,8 @@ Un lenguaje que ya está en el árbol muestra el conjunto completo, `grep -rn -i
 | `tools/basicwords.py` | palabras de autocompletado sacadas del `docs/USAGE.md` de V32BASIC |
 | `ide/build.js` | `bas` en `sources()`, una rama que sigue `obj/next` e inserta `--rom-xml-ext`, `'$INCLUDE` |
 | `ide/ide.js` | `.bas` y `.bi`, nombres propios (`SUB`, `FUNCTION`, `DIM`...), su campo en Opciones, regiones como `.bi` con los números contados sobre todas las imágenes |
-| `ide/worker.js` | factoría y palabras |
+| `tools/ide.py` | una fila en `all_tools` |
+| `ide/worker.js` | palabras |
 | `ide/editor.mjs` | `basicCode`, metaórdenes `'$` y etiquetas |
 | `ide/pixels.js`, `ide/wave.js` | subrutina `SPRITEDEF`; puntos de bucle con `ASM` |
 | `ide/templates.js`, `lang/` | el programa del sprite y el sonido |
@@ -641,12 +646,12 @@ Un lenguaje que ya está en el árbol muestra el conjunto completo, `grep -rn -i
 
 ```text
 [ ] nativo: traduce, estado de salida, errores ARCHIVO:LÍNEA:COL, #line o ;@src, parar en el depurador
-[ ] Makefile: variable, regla, prerrequisito de ide.js, (archivos del sdk, rutas -D, relevo)
+[ ] Makefile: variable, regla, IDETOOLS, (archivos del sdk, rutas -D, relevo)
 [ ] node-tools.js; ejecutar el módulo a mano en Node
-[ ] tools/ide.py: módulo, cargador, rótulo
-[ ] ide/worker.js: factoría, palabras
+[ ] tools/ide.py: all_tools, rótulo
+[ ] ide/worker.js: palabras
 [ ] ide/build.js: sources(), language, rama, textos de error
-[ ] ide/ide.js: textual, first(), palabras, nombres propios, Opciones
+[ ] ide/ide.js: kindOf, textual, first(), palabras, nombres propios, Opciones
 [ ] ide/editor.mjs: modo, margen, autocompletado; sh tools/editor.sh
 [ ] (pixels.js, wave.js)
 [ ] templates.js; lang/*.json; python3 -I tools/lang.py check

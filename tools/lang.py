@@ -9,7 +9,7 @@
 import glob, json, os, re, sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 NAMES = {'es': 'Español', 'fr': 'Français'}
-SOURCES = {'page': ['web/page.js'], 'ide': ['ide/ide.js', 'ide/build.js', 'ide/worker.js', 'ide/pixels.js', 'ide/tone.js', 'ide/wave.js', 'ide/audio.js', 'ide/templates.js']}
+SOURCES = {'page': ['web/page.js'], 'ide': ['ide/ide.js', 'ide/build.js', 'ide/worker.js', 'ide/tmx.js', 'ide/pixels.js', 'ide/tiles.js', 'ide/tone.js', 'ide/wave.js', 'ide/audio.js', 'ide/templates.js']}
 STRING = r"'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"|`((?:[^`\\]|\\.)*)`"
 CALL = re.compile(r'\btr\(\s*(?:' + STRING + ')')
 MANY = re.compile(r'\bmany\(([^\'"`]*?),\s*(?:' + STRING + r')\s*,\s*(?:' + STRING + ')')
@@ -42,7 +42,7 @@ def host():                                             # host/lang.c: { "Englis
     for m in re.finditer(r'\{\s*' + lit + r',\s*' + lit + r',\s*' + lit + r'\}', text(p)): rows[join(m[1])] = [join(m[2]), join(m[3])]
     used = {}
     for f in glob.glob(path('host', '*.c')):
-        for m in re.finditer(r'\bT\(\s*' + lit + r'\)', text(f)): used.setdefault(join(m[1]), os.path.basename(f))
+        for m in re.finditer(r'\bT_?\(\s*' + lit + r'\)', text(f)): used.setdefault(join(m[1]), os.path.basename(f))
     return used, rows
 def check(verbose):
     bad = 0

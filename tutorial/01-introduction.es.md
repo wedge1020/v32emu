@@ -86,7 +86,8 @@ Del mismo sitio salen otras dos bibliotecas:
 
 `build/native/v32emu` es el programa de escritorio. Usa [SDL3](https://www.libsdl.org/), una biblioteca en C que da una sola interfaz a
 ventanas, sonido, teclado y mandos en Linux, macOS, Windows y los BSD. Su código fuente es `host/main.c`, más
-`host/panel.c` (el panel de depuración), `host/console.c` (la zona de texto del depurador), `host/devices.c` y `host/trace.c`.
+`host/panel.c` (el panel de depuración), `host/console.c` (la zona de texto del depurador), `host/devices.c`, `host/trace.c`, `host/menu.c`
+(el menú que abre Esc) y `host/files.c` (tu carpeta, las tarjetas de memoria, los ajustes).
 El [capítulo 3](03-using-the-desktop-program.es.md) trata de cómo usarlo.
 
 ### La página web
@@ -94,8 +95,8 @@ El [capítulo 3](03-using-the-desktop-program.es.md) trata de cómo usarlo.
 Los mismos archivos `host/*.c`, compilados por Emscripten (un compilador de C cuyo destino es el navegador), se convierten en el emulador de una página
 web. SDL3 tiene un *back end* para navegador, así que la mayor parte del programa no sabe dónde está. Las partes que un navegador hace de otra manera
 (archivos, botones, menús) están escritas en JavaScript en `web/`. El **IDE** de `ide/` es otra página más: un editor, los
-compiladores y el ensamblador de las v32tools compilados para el navegador, editores de texturas y sonidos, y este emulador.
-Los capítulos 5 a 15 lo cubren todo.
+compiladores y el ensamblador de las v32tools compilados para el navegador, editores de texturas, mapas de baldosas y sonidos, y este emulador.
+Los capítulos 5 a 15, 20 y 21 lo cubren todo.
 
 ### El programa sin interfaz
 
@@ -113,13 +114,13 @@ flowchart TB
         dbg[src/<br>depurador, grabador, capturas]
     end
     subgraph v32emu [v32emu]
-        hostapp[host/main.c, panel.c, console.c,<br>devices.c, trace.c, lang.c]
+        hostapp[host/main.c, panel.c, console.c,<br>devices.c, trace.c, lang.c,<br>menu.c, files.c]
         headless[host/headless.c]
         web[web/<br>controles de la página]
         ide[ide/<br>editor y compilador de proyectos]
     end
     sdl[SDL3]
-    tools[v32cc, v32as, v32lua,<br>v32cs, v32c++, V32BASIC]
+    tools[v32cc, v32as, v32lua, v32cs,<br>v32c++, V32BASIC, v32opt]
 
     core --> hostapp
     dev --> hostapp
@@ -149,13 +150,13 @@ cuando lo cierras. La prueba `tests/debug.sh` ejecuta juegos que cambian de una 
 
 | directorio o archivo | qué contiene |
 |---|---|
-| `host/` | el código C de este proyecto: `main.c` (ventana, sonido, entrada), `headless.c`, `panel.c`, `console.c`, `devices.c`, `trace.c`, `lang.c` (los textos del programa en español y francés), `version.h` |
+| `host/` | el código C de este proyecto: `main.c` (ventana, sonido, entrada), `headless.c`, `panel.c`, `console.c`, `devices.c`, `trace.c`, `menu.c`, `files.c`, `lang.c` (los textos del programa en español y francés), `version.h` |
 | `web/` | lo que añade una página web: `page.js` y `page.css` (controles, archivos, terminal, panel del depurador), `embed.sh` (lo mete todo en un solo `embed.js`), `index.html`, `node.js` (para la compilación sin interfaz bajo Node) |
-| `ide/` | el IDE: su página (`ide.js`), el compilador de proyectos (`build.js`), el worker que ejecuta los compiladores (`worker.js`), el paquete del editor (`editor.js`), los editores de texturas, música y sonido, las plantillas de proyecto y `audio/` (decodificadores de sonido en C) |
+| `ide/` | el IDE: su página (`ide.js`), el compilador de proyectos (`build.js`), el worker que ejecuta los compiladores (`worker.js`), el paquete del editor (`editor.js`), los editores de texturas, mapas de baldosas, música y sonido, el lector de mapas de Tiled (`tmx.js`), las plantillas de proyecto y `audio/` (decodificadores de sonido en C) |
 | `lang/` | las tablas de traducción de las dos páginas, y las pocas líneas de JavaScript que las usan |
 | `tools/` | scripts que usa la compilación (`ide.py`, `lang.py`, `luawords.py`, ...), que usas tú (`v32page.py`, `sdl3-web.sh`, `ffmpeg-web.sh`) y que hacen comprobaciones (`checklinks.py`, `checki18n.py`) |
 | `tests/` | los scripts de prueba ([capítulo 4](04-headless-and-tests.es.md)) |
-| `docs/` | [WEB.md](../docs/WEB.es.md) (poner el emulador en páginas web) e [IDE.md](../docs/IDE.es.md) |
+| `docs/` | [WEB.md](../docs/WEB.es.md) (poner el emulador en páginas web), [IDE.md](../docs/IDE.es.md) y [BUILD.md](../docs/BUILD.es.md) (todos los componentes y bibliotecas) |
 | `tutorial/` | esta serie |
 | `v32sim/` | si lo añades: el código fuente de v32sim, como submódulo de git. No forma parte del repositorio en sí |
 | `build/` | lo genera `make`; `make clean` lo elimina. `build/native`, `build/web`, `build/ide` |
@@ -225,8 +226,9 @@ Los capítulos 5 y 6 explican esto como es debido. Las comparaciones de abajo so
 |---|---|
 | **usarlo**: jugar o depurar cartuchos en tu propio ordenador | 1, [2](02-building.es.md), [3](03-using-the-desktop-program.es.md); [15](15-the-debugger.es.md) para el depurador |
 | **probar y calificar**: ejecutar cartuchos desde scripts | 2, [4](04-headless-and-tests.es.md) |
-| **alojarlo para una clase**: páginas web y el IDE en un servidor | 2, [5](05-the-browser-as-a-platform.es.md), [6](06-emscripten.es.md), [7](07-building-for-the-web.es.md), [8](08-deploying.es.md), [10](10-the-ide.es.md), [19](19-maintenance.es.md) |
-| **modificarlo** | todo lo anterior que proceda, y después [9](09-inside-the-page.es.md), [11](11-inside-the-ide.es.md), [12](12-editor-and-projects.es.md), [13](13-textures.es.md), [14](14-sound.es.md) |
+| **alojarlo para una clase**: páginas web y el IDE en un servidor | 2, [5](05-the-browser-as-a-platform.es.md), [6](06-emscripten.es.md), [7](07-building-for-the-web.es.md), [8](08-deploying.es.md), [10](10-the-ide.es.md), [19](19-maintenance.es.md), [21](21-configuring-the-ide.es.md) |
+| **hacer mapas** para un juego | [10](10-the-ide.es.md), [20](20-tile-maps.es.md) |
+| **modificarlo** | todo lo anterior que proceda, y después [9](09-inside-the-page.es.md), [11](11-inside-the-ide.es.md), [12](12-editor-and-projects.es.md), [13](13-textures.es.md), [14](14-sound.es.md), [20](20-tile-maps.es.md), [21](21-configuring-the-ide.es.md) |
 | **añadir un lenguaje** al IDE | 10, 11, y después [16](16-adding-a-language.es.md) |
 | escribir código máquina a mano | [17](17-machine-code.es.md) |
 | traducirlo | [18](18-translating.es.md) |

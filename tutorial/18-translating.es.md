@@ -170,7 +170,7 @@ Encuentra por patrones las llamadas en los archivos que enumera `SOURCES`, al pr
 
 | mensaje | significado |
 |---|---|
-| `ide.es.json: 1 of 467 texts have no translation` | añade la fila; `-v` imprime las claves que faltan como JSON para rellenar |
+| `ide.es.json: 1 of 538 texts have no translation` | añade la fila; `-v` imprime las claves que faltan como JSON para rellenar |
 | `ide.es.json: not in the program any more: ...` | el texto inglés se cambió o se quitó; renombra o borra la fila |
 | `ide.fr.json: other {0} in: ...` | los marcadores de la traducción difieren de los del inglés |
 | `...: other HTML in: ...` | se perdió o se añadió una etiqueta |
@@ -179,7 +179,7 @@ Encuentra por patrones las llamadas en los archivos que enumera `SOURCES`, al pr
 | `ide/build.js: tr() with ${} in it can have no translation: use {0}: ...` | se pasó a `tr()` una cadena de plantilla de JavaScript; su valor no se conoce hasta que se ejecuta |
 
 > [!IMPORTANT]
-> Solo se encuentran los textos literales. `tr(message)` con una variable es invisible para el comprobador, y por eso `kindShown` en `build.js` enumera sus textos uno a uno. Un archivo fuente nuevo con textos, un cuarto estudio por ejemplo, hay que añadirlo a `SOURCES`, o sus textos no se comprobarán nunca.
+> Solo se encuentran los textos literales. `tr(message)` con una variable es invisible para el comprobador, y por eso `kindShown` en `build.js` enumera sus textos uno a uno. Un archivo fuente nuevo con textos, un quinto estudio por ejemplo, hay que añadirlo a `SOURCES`, o sus textos no se comprobarán nunca.
 
 `make langcheck` ejecuta esto y las dos comprobaciones de los documentos. El estado de salida es 1 cuando se informa de algo, así que puede ir en un gancho de commit.
 
@@ -189,11 +189,11 @@ Encuentra por patrones las llamadas en los archivos que enumera `SOURCES`, al pr
 2. Ejecuta `python3 -I tools/lang.py check -v`:
 
    ```text
-   ide.es.json: 1 of 467 texts have no translation
+   ide.es.json: 1 of 538 texts have no translation
    {
     "({0} has {1} files)": ""
    }
-   ide.fr.json: 1 of 467 texts have no translation
+   ide.fr.json: 1 of 538 texts have no translation
    ...
    ```
 
@@ -232,7 +232,7 @@ Nada más: los idiomas son los archivos `.json` que existen, y `choose()` acepta
 
 ```text
 page.de.json: 66 of 70 texts have no translation
-ide.de.json: 457 of 466 texts have no translation
+ide.de.json: 530 of 538 texts have no translation
 ```
 
 ### El programa de escritorio

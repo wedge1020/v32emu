@@ -224,8 +224,13 @@ corregido, da al proyecto un nombre nuevo (`lab3b`), o di a los estudiantes que 
 | `data-project="NAME"`, `data-files="LIST"` | el proyecto con el que empezar |
 | `data-stock` | ese proyecto se compila en el dialecto del compilador oficial |
 | `data-storage="NAME"` | las páginas con el mismo nombre comparten sus proyectos, en lugar de las que están en la misma carpeta |
-| `data-features="LIST"` | los controles del emulador; por defecto `-open,-reload` |
+| `data-features="LIST"` | los controles del emulador; por defecto `-open,-reload`, y un valor lo sustituye |
 | `data-bios="FILE"`, `data-fixed-rng[="N"]`, `data-lang="LL"` | como en el emulador |
+
+Una página también puede omitir lenguajes, plantillas, botones, editores y opciones, fijar opciones del compilador y bloquear los archivos que se indiquen
+(`data-languages`, `data-templates`, `data-actions`, `data-editors`, `data-options`, `data-defaults`, `data-fixed`,
+`data-readonly`). El [capítulo 21](21-configuring-the-ide.es.md) los trata todos, con páginas completas para una clase. Un
+`ide.js` con menos lenguajes es más pequeño: `make ide LANGS="c asm"` dio 2,6 MB en lugar de 4,2 MB.
 
 Los proyectos viven en el navegador de un solo ordenador. Un estudiante que pasa de una máquina del laboratorio a un portátil empieza de nuevo a menos
 que haga **Exportar** del proyecto y lo importe allí con **Importar…**. Dilo en el enunciado. El [capítulo 10](10-the-ide.es.md) explica
@@ -237,7 +242,7 @@ cómo se trabaja en el IDE.
 $ python3 v32page.py game.v32 --server /v32emu
 wrote game.html (0 KB)
 $ python3 v32page.py game.v32 -o one.html
-wrote one.html (3472 KB)
+wrote one.html (3510 KB)
 ```
 
 El tamaño de tu `one.html` variará con la compilación y el cartucho.
@@ -496,9 +501,9 @@ vea los bytes. Medido sobre los archivos de una compilación (los tuyos variará
 
 | Archivo | Tal cual | gzip -6 | brotli -q 5 | brotli -q 11 |
 |---|---:|---:|---:|---:|
-| `embed.js` | 3,561,668 | 1,170,905 | 1,094,791 | 1,008,564 |
-| `ide.js` | 3,856,259 | 2,262,495 | 2,000,332 | 1,956,456 |
-| `media.js` | 1,406,254 | 1,029,099 | 1,021,230 | 1,016,663 |
+| `embed.js` | 3,570,337 | 1,174,595 | 1,103,276 | 1,011,638 |
+| `ide.js` | 4,211,585 | 2,464,214 | 2,168,424 | 2,121,972 |
+| `media.js` | 1,412,950 | 1,034,223 | 1,027,878 | 1,021,478 |
 
 `embed.js` se reduce a menos de un tercio. Los otros dos contienen datos que ya se comprimieron al compilar y ganan menos.
 Los cartuchos son los que más ganan: dos de 7 MB y 15 MB se quedaron en 0.74 MB y 0.53 MB con `gzip -6`, porque las texturas con zonas
@@ -529,7 +534,8 @@ desde una dirección IP por HTTP sin cifrar:
 | `getUserMedia` (editor de sonido: **Grabar**) | sí | no |
 
 Así que usa HTTPS. Configura la redirección antes de la primera visita de los estudiantes: `http://` y `https://` son orígenes distintos, y lo
-que hicieron en uno no se ve en el otro. Firefox y Safari no se probaron.
+que hicieron en uno no se ve en el otro. La tabla se hizo con Chromium. Hay usuarios que informan de que el IDE funciona en
+Windows, y en macOS en Safari y Chrome; su autor ha probado Chromium y Firefox en Linux.
 
 ## Content-Security-Policy
 

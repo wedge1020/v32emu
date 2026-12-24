@@ -2,7 +2,7 @@
 
 # 11. Inside the IDE: tools in a worker
 
-v32cc, v32as and the other tools are command-line C programs that read files, write files, print diagnostics and exit. This chapter shows how the IDE runs them unchanged in a browser: how they are compiled, how each run gets a fresh process of sorts and a file system, how `fork()` is replaced, how the page talks to the thread that does the work, and how a set of files becomes a cartridge.
+v32cc, v32as and the other tools are command-line C programs that read files, write files, print diagnostics and exit. This chapter shows how the IDE runs them unchanged in a browser: how they are compiled, how each run gets a fresh process of sorts and a file system, how `fork()` is replaced, how the optimizer is put into the pipeline, how the page talks to the thread that does the work, and how a set of files becomes a cartridge.
 
 All of the builder is in `ide/build.js`, which knows nothing about web pages. The same file runs in Node, and the chapter ends by using it from a command line.
 
@@ -12,6 +12,7 @@ All of the builder is in `ide/build.js`, which knows nothing about web pages. Th
   - [The compiler flags](#the-compiler-flags)
   - [One instance per run](#one-instance-per-run)
   - [The sdk blob](#the-sdk-blob)
+  - [Which tools go in](#which-tools-go-in)
   - [The project folder in memory](#the-project-folder-in-memory)
   - [run, step by step](#run-step-by-step)
 - [Where there were processes](#where-there-were-processes)
@@ -21,6 +22,7 @@ All of the builder is in `ide/build.js`, which knows nothing about web pages. Th
   - [The messages](#the-messages)
 - [build, the pipeline](#build-the-pipeline)
   - [Diagnostics](#diagnostics)
+  - [The optimizer step](#the-optimizer-step)
   - [Finding textures and sounds](#finding-textures-and-sounds)
   - [The packer and the cartridge layout](#the-packer-and-the-cartridge-layout)
   - [Maps and debug files](#maps-and-debug-files)
@@ -71,7 +73,7 @@ call 1 status 0 output file true
 call 2 status 1 output file false
 ```
 
-The second call fails and prints nothing. The alternative would be to make every tool re-entrant, in six projects, forever. A new instance costs much less: the module is compiled once (`WebAssembly.compile`), and instantiating it again only allocates and initialises memory. It is the difference between loading a program from disk and `fork` from an already loaded one.
+The second call fails and prints nothing. The alternative would be to make every tool re-entrant, in seven projects, forever. A new instance costs much less: the module is compiled once (`WebAssembly.compile`), and instantiating it again only allocates and initialises memory. It is the difference between loading a program from disk and `fork` from an already loaded one.
 
 ### The sdk blob
 
@@ -94,6 +96,12 @@ const unpack = async s => new Uint8Array(await new Response(new Blob([Uint8Array
 ```
 
 `atob` decodes base64; `DecompressionStream` is the browser's built-in zlib, used as a filter in a pipe.
+
+### Which tools go in
+
+`make ide LANGS="c asm"` builds a smaller IDE ([chapter 21](21-configuring-the-ide.md#what-make-ide-puts-in)). `tools/ide.py` is given the languages, and `opt` for the optimizer, and has one table, `all_tools`: for each tool its files, the
+function Emscripten made, the languages that need it and its directories of the sdk. Only the chosen tools, and their parts of the sdk, are written into `ide.js`. It also writes two lists into the script: `V32IDE_HAS`, the
+languages for the page, and `V32IDE_MAKE`, the tools' functions for the worker. `tools.cc` or `tools.opt` is therefore simply missing in an IDE built without it, and `build()` checks.
 
 ### The project folder in memory
 
@@ -136,7 +144,7 @@ Memory: an instance starts with 32 MB and may grow up to Emscripten's default li
 
 ## Where there were processes
 
-v32cs and V32BASIC are translators: they write C, then `fork()` and `execvp()` v32cc and wait for it. WebAssembly has no processes. The `Makefile` renames the three calls at compile time, for these two tools only:
+v32cs and V32BASIC are translators: they write C, then `fork()` and `execvp()` v32cc and wait for it. WebAssembly has no processes. The `Makefile` renames the three calls at compile time, for these two tools:
 
 ```makefile
 -Dfork=ide_fork -Dexecvp=ide_execvp -Dwaitpid=ide_waitpid
@@ -164,11 +172,14 @@ The argument list being the tool's own, the IDE does not have to know how v32cs 
 
 ```text
 v32cs -g --no-build-scripts --keep-c main.cs -o obj/game.asm --rom-xml=obj/game.xml
-v32cc --hosted -I /sdk/cs -g --rom-xml obj/game.xml --no-build-scripts obj/game.c -o obj/game.asm
+v32cc --hosted -I /sdk/cs -g --rom-xml obj/game.xml --rom-xml-ext --no-build-scripts obj/game.c -o obj/game.asm
 v32as -g obj/game.asm -o obj/game.vbin --no-build-scripts
 ```
 
-For BASIC the builder also inserts `--rom-xml-ext` into the list before running v32cc.
+The builder adds to the list before running v32cc: `--rom-xml-ext`, and `--emit-hints` when the program will be optimized.
+
+`ide/handover.c` is also linked into v32opt, which calls `execvp()` on **itself**: when one of the compiler's hints turns out not to hold, it starts again without it. The builder runs v32opt in a loop for as long as
+it leaves an `obj/next` behind.
 
 ## v32lua's runtime
 
@@ -193,7 +204,7 @@ JavaScript in a page runs on one thread, which also draws the page and handles i
 
 ### Starting up
 
-At creation the worker decompresses and compiles all the modules in parallel (`Promise.all`, which waits for a set of jobs), unpacks the sdk, and makes a table `tools`. Each entry is a factory that instantiates the already compiled module:
+At creation the worker decompresses and compiles all the modules in parallel (`Promise.all`, which waits for a set of jobs), those that `V32IDE_MAKE` names, unpacks the sdk, and makes a table `tools`. Each entry is a factory that instantiates the already compiled module:
 
 ```js
 const tool = (make, m) => o => make({ ...o, instantiateWasm: (imports, done) => { WebAssembly.instantiate(m, imports).then(x => done(x, m)); return {}; } });
@@ -207,7 +218,7 @@ Every request from the page carries a number `id`, and the reply carries the sam
 
 | direction | message | meaning |
 |---|---|---|
-| page to worker | `{ id, build: { name, files, options }, lang }` | build this project; `lang` is the language of messages |
+| page to worker | `{ id, build: { name, files, options, only }, lang }` | build this project; `lang` is the language of messages |
 | worker to page | `{ id, result }` | the outcome, with the cartridge's buffer transferred |
 | page to worker | `{ id, headers: true }` | send the completion words |
 | worker to page | `{ id, result: { c, lua, cxx, bas, cs } }` | read from the headers and libraries in the sdk |
@@ -221,13 +232,13 @@ So requests go both ways: while the page waits for a build, the worker may ask t
 
 ## build, the pipeline
 
-`build({ name, files, options }, tools, decodeAudio)` takes a project as an object from path to bytes and returns:
+`build({ name, files, options, only }, tools, decodeAudio)` takes a project as an object from path to bytes and returns:
 
 ```js
 //     -> { ok, log, messages: [{ file, line, col, kind, text }], rom, debug: { name: Uint8Array }, words, title }
 ```
 
-The choice of language is described in chapter [10](10-the-ide.md#how-the-ide-decides-what-a-project-is). What follows it:
+The choice of language is described in chapter [10](10-the-ide.md#how-the-ide-decides-what-a-project-is). A language for which there are no tools, or that is not in `only` (the page's `data-languages`), ends the build there. What follows:
 
 ```mermaid
 flowchart TD
@@ -239,11 +250,12 @@ flowchart TD
     lang -->|.c| cc4[v32cc]
     lang -->|.lua .p8 .tic| lua[v32lua]
     lang -->|.asm| as
-    cc1 --> as[v32as]
-    cc2 --> as
-    cc3 --> as
-    cc4 --> as
-    lua --> as
+    cc1 --> opt[v32opt, if asked for]
+    cc2 --> opt
+    cc3 --> opt
+    cc4 --> opt
+    lua --> opt
+    opt --> as[v32as]
     as -->|obj/NAME.vbin| pack[pack]
     xml[ROM definition] --> res[find and convert textures and sounds]
     res -->|.vtex .vsnd| pack
@@ -265,13 +277,27 @@ The page wants `{ file, line, col, kind, text }`. The tools print text. `underst
 
 Lines that match neither (summaries, context) stay in the log and make no entry. When a tool fails and no line was recognised as an error, the builder adds one saying which tool failed and with what status, so a failure is never silent.
 
+### The optimizer step
+
+The level is `options.optimize`, or else a `-O1`, `-O2`, `-O3` or `-Os` found among the option words for v32cs, v32cc, V32BASIC or v32lua. It is used if the language is not assembly and `tools.opt` exists. Then those words
+are taken out of the compilers' lines, v32cc gets `--emit-hints`, and between compiler and assembler the compiler's assembly is set aside as `obj/NAME.unopt.asm` and v32opt writes `obj/NAME.asm` from it:
+
+```text
+v32cc -g -Wall --emit-hints main.c -o obj/game.asm --rom-xml obj/game.xml --rom-xml-ext --no-build-scripts
+v32opt -O2 obj/game.unopt.asm -o obj/game.asm
+v32as -g obj/game.asm -o obj/game.vbin --no-build-scripts
+```
+
+v32cc's line tables describe the text before optimizing, so the builder deletes them; v32as makes new ones from the `;@src` comments that v32opt keeps. That is why breakpoints work in the optimized program, as far as a line
+still has code of its own.
+
 ### Finding textures and sounds
 
 The ROM definition is read by `definition()`, a small regular-expression reader of the XML, comments removed and entities decoded. Each texture and sound path then goes to `find()`, which tries in order:
 
 1. the path, relative to the definition's folder and then to the project's root: as written, then with each extension of its kind;
-2. the table that `conversions()` made from the build files: output name to input name;
-3. any file of the right kind with the same name, the one whose trailing folders agree best;
+2. the table that `conversions()` made from the build files: output name to input name. A `tiled2vircon` line with `-o FOLDER` goes into a second table, `.maps`: map to folder;
+3. any file of the right kind with the same name, the one whose trailing folders agree best. When several agree equally well, `find()` takes the first and calls its argument `unsure` with all of them, which `build()` turns into a warning;
 4. a single file whose path, with `/`, `_`, `.`, `-` and spaces folded together, ends in the wanted name.
 
 A found `.vtex` or `.vsnd` is used as it is. Anything else is converted:
@@ -310,7 +336,7 @@ Program at 128, 600 bytes (147 words and the header); video at 728, 1040 bytes (
 
 ### Maps and debug files
 
-`maps()` does what `tiled2vircon` does: each `<layer>` of a `.tmx` with CSV data becomes `obj/NAME.vmap`, one word per tile, the tile set's `firstgid` subtracted and empty cells as 0. These are added to the files before the compiler runs, so C's `embedded` declaration or `datafile` in assembly can name them. (`#embed` also finds them, but gives one element per byte, not per word.) A map file you put at that path yourself is not overwritten.
+`maps()` does what `tiled2vircon` does: each tile layer of a `.tmx`, read by `ide/tmx.js`, becomes `LAYER.vmap`, one word per tile, the tile set's `firstgid` subtracted and empty cells as 0. `layers()` does this for every map of the project and places each under `obj/`, under `obj/MAP/`, and in the folder that a build file gives `tiled2vircon` ([chapter 20](20-tile-maps.md#the-vmap-files)). These are added to the files before the compiler runs, so C's `embedded` declaration or `datafile` in assembly can name them. (`#embed` also finds them, but gives one element per byte, not per word.) A map file you put at that path yourself is not overwritten. `#tilemap` and its likes need none of this: the compiler reads the `.tmx`.
 
 After a successful assembly, every `obj/*.debug`, `*.vars` and `*.sym` is returned in `debug`. The page writes these and all text sources into the emulator's file system, under their base names, and v32sim's debugger reads them there (chapter [15](15-the-debugger.md)).
 
@@ -320,7 +346,7 @@ After a successful assembly, every `obj/*.debug`, `*.vars` and `*.sym` is return
 
 ## The builder in Node
 
-Node is a JavaScript engine for the command line, with files and processes. It also runs WebAssembly. Since `build.js` asks its caller for the tools, only the factories differ: `ide/node-tools.js` loads them from `build/ide/`. This script, [examples/v32build.js](examples/v32build.js), builds a project folder into a cartridge:
+Node is a JavaScript engine for the command line, with files and processes. It also runs WebAssembly. Since `build.js` asks its caller for the tools, only the factories differ: `ide/node-tools.js` loads them from `build/ide/`, those that are there. This script, [examples/v32build.js](examples/v32build.js), builds a project folder into a cartridge:
 
 ```js
 #!/usr/bin/env node

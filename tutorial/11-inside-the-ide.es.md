@@ -2,7 +2,7 @@
 
 # 11. Dentro del IDE: las herramientas en un worker
 
-v32cc, v32as y las demás herramientas son programas de línea de órdenes escritos en C que leen archivos, escriben archivos, imprimen diagnósticos y terminan. Este capítulo muestra cómo el IDE los ejecuta sin cambios en un navegador: cómo se compilan, cómo cada ejecución recibe algo parecido a un proceso nuevo y un sistema de archivos, cómo se sustituye `fork()`, cómo habla la página con el hilo que hace el trabajo y cómo un conjunto de archivos se convierte en un cartucho.
+v32cc, v32as y las demás herramientas son programas de línea de órdenes escritos en C que leen archivos, escriben archivos, imprimen diagnósticos y terminan. Este capítulo muestra cómo el IDE los ejecuta sin cambios en un navegador: cómo se compilan, cómo cada ejecución recibe algo parecido a un proceso nuevo y un sistema de archivos, cómo se sustituye `fork()`, cómo se mete el optimizador en la cadena de pasos, cómo habla la página con el hilo que hace el trabajo y cómo un conjunto de archivos se convierte en un cartucho.
 
 Todo el constructor está en `ide/build.js`, que no sabe nada de páginas web. El mismo archivo se ejecuta en Node, y el capítulo termina usándolo desde una línea de órdenes.
 
@@ -12,6 +12,7 @@ Todo el constructor está en `ide/build.js`, que no sabe nada de páginas web. E
   - [Las opciones del compilador](#las-opciones-del-compilador)
   - [Una instancia por ejecución](#una-instancia-por-ejecución)
   - [El bloque del sdk](#el-bloque-del-sdk)
+  - [Qué herramientas entran](#qué-herramientas-entran)
   - [La carpeta del proyecto en memoria](#la-carpeta-del-proyecto-en-memoria)
   - [run, paso a paso](#run-paso-a-paso)
 - [Donde había procesos](#donde-había-procesos)
@@ -21,6 +22,7 @@ Todo el constructor está en `ide/build.js`, que no sabe nada de páginas web. E
   - [Los mensajes](#los-mensajes)
 - [build, la cadena de pasos](#build-la-cadena-de-pasos)
   - [Diagnósticos](#diagnósticos)
+  - [El paso del optimizador](#el-paso-del-optimizador)
   - [Encontrar texturas y sonidos](#encontrar-texturas-y-sonidos)
   - [El empaquetador y la disposición del cartucho](#el-empaquetador-y-la-disposición-del-cartucho)
   - [Mapas y archivos de depuración](#mapas-y-archivos-de-depuración)
@@ -71,7 +73,7 @@ call 1 status 0 output file true
 call 2 status 1 output file false
 ```
 
-La segunda llamada falla y no imprime nada. La alternativa sería hacer reentrantes todas las herramientas, en seis proyectos, para siempre. Una instancia nueva cuesta mucho menos: el módulo se compila una vez (`WebAssembly.compile`), y volver a instanciarlo solo reserva e inicializa memoria. Es la diferencia entre cargar un programa desde el disco y hacer `fork` de uno ya cargado.
+La segunda llamada falla y no imprime nada. La alternativa sería hacer reentrantes todas las herramientas, en siete proyectos, para siempre. Una instancia nueva cuesta mucho menos: el módulo se compila una vez (`WebAssembly.compile`), y volver a instanciarlo solo reserva e inicializa memoria. Es la diferencia entre cargar un programa desde el disco y hacer `fork` de uno ya cargado.
 
 ### El bloque del sdk
 
@@ -94,6 +96,12 @@ const unpack = async s => new Uint8Array(await new Response(new Blob([Uint8Array
 ```
 
 `atob` decodifica base64; `DecompressionStream` es el zlib integrado en el navegador, usado como un filtro en una tubería.
+
+### Qué herramientas entran
+
+`make ide LANGS="c asm"` construye un IDE más pequeño ([capítulo 21](21-configuring-the-ide.es.md#qué-mete-make-ide)). A `tools/ide.py` se le dan los lenguajes, y `opt` para el optimizador, y tiene una tabla, `all_tools`: para cada herramienta, sus archivos, la
+función que generó Emscripten, los lenguajes que la necesitan y sus directorios del sdk. En `ide.js` solo se escriben las herramientas elegidas y sus partes del sdk. Además escribe dos listas en el script: `V32IDE_HAS`, los
+lenguajes para la página, y `V32IDE_MAKE`, las funciones de las herramientas para el worker. Por tanto, `tools.cc` o `tools.opt` sencillamente faltan en un IDE construido sin ellas, y `build()` lo comprueba.
 
 ### La carpeta del proyecto en memoria
 
@@ -136,7 +144,7 @@ Memoria: una instancia empieza con 32 MB y puede crecer hasta el límite por def
 
 ## Donde había procesos
 
-v32cs y V32BASIC son traductores: escriben C, después hacen `fork()` y `execvp()` de v32cc y lo esperan. WebAssembly no tiene procesos. El `Makefile` cambia el nombre de las tres llamadas al compilar, solo para estas dos herramientas:
+v32cs y V32BASIC son traductores: escriben C, después hacen `fork()` y `execvp()` de v32cc y lo esperan. WebAssembly no tiene procesos. El `Makefile` cambia el nombre de las tres llamadas al compilar, para estas dos herramientas:
 
 ```makefile
 -Dfork=ide_fork -Dexecvp=ide_execvp -Dwaitpid=ide_waitpid
@@ -164,11 +172,14 @@ Como la lista de argumentos es la de la propia herramienta, el IDE no necesita s
 
 ```text
 v32cs -g --no-build-scripts --keep-c main.cs -o obj/game.asm --rom-xml=obj/game.xml
-v32cc --hosted -I /sdk/cs -g --rom-xml obj/game.xml --no-build-scripts obj/game.c -o obj/game.asm
+v32cc --hosted -I /sdk/cs -g --rom-xml obj/game.xml --rom-xml-ext --no-build-scripts obj/game.c -o obj/game.asm
 v32as -g obj/game.asm -o obj/game.vbin --no-build-scripts
 ```
 
-Para BASIC, el constructor inserta además `--rom-xml-ext` en la lista antes de ejecutar v32cc.
+El constructor añade a la lista antes de ejecutar v32cc: `--rom-xml-ext`, y `--emit-hints` cuando el programa se va a optimizar.
+
+`ide/handover.c` se enlaza también en v32opt, que llama a `execvp()` sobre **sí mismo**: cuando una de las indicaciones del compilador resulta no cumplirse, vuelve a empezar sin ella. El constructor ejecuta v32opt en un bucle mientras
+deje un `obj/next` tras de sí.
 
 ## El runtime de v32lua
 
@@ -193,7 +204,7 @@ El JavaScript de una página se ejecuta en un solo hilo, que además dibuja la p
 
 ### El arranque
 
-Al crearse, el worker descomprime y compila todos los módulos en paralelo (`Promise.all`, que espera a un conjunto de trabajos), desempaqueta el sdk y construye una tabla `tools`. Cada entrada es una fábrica que instancia el módulo ya compilado:
+Al crearse, el worker descomprime y compila todos los módulos en paralelo (`Promise.all`, que espera a un conjunto de trabajos), los que nombra `V32IDE_MAKE`, desempaqueta el sdk y construye una tabla `tools`. Cada entrada es una fábrica que instancia el módulo ya compilado:
 
 ```js
 const tool = (make, m) => o => make({ ...o, instantiateWasm: (imports, done) => { WebAssembly.instantiate(m, imports).then(x => done(x, m)); return {}; } });
@@ -207,7 +218,7 @@ Cada petición de la página lleva un número `id`, y la respuesta lleva el mism
 
 | sentido | mensaje | significado |
 |---|---|---|
-| de la página al worker | `{ id, build: { name, files, options }, lang }` | compila este proyecto; `lang` es el idioma de los mensajes |
+| de la página al worker | `{ id, build: { name, files, options, only }, lang }` | compila este proyecto; `lang` es el idioma de los mensajes |
 | del worker a la página | `{ id, result }` | el resultado, con el buffer del cartucho transferido |
 | de la página al worker | `{ id, headers: true }` | envía las palabras de autocompletado |
 | del worker a la página | `{ id, result: { c, lua, cxx, bas, cs } }` | leídas de las cabeceras y bibliotecas del sdk |
@@ -221,13 +232,13 @@ Así que las peticiones van en los dos sentidos: mientras la página espera una 
 
 ## build, la cadena de pasos
 
-`build({ name, files, options }, tools, decodeAudio)` toma un proyecto en forma de objeto que va de rutas a bytes y devuelve:
+`build({ name, files, options, only }, tools, decodeAudio)` toma un proyecto en forma de objeto que va de rutas a bytes y devuelve:
 
 ```js
 //     -> { ok, log, messages: [{ file, line, col, kind, text }], rom, debug: { name: Uint8Array }, words, title }
 ```
 
-La elección del lenguaje se describe en el capítulo [10](10-the-ide.es.md#cómo-decide-el-ide-qué-es-un-proyecto). Lo que viene después:
+La elección del lenguaje se describe en el capítulo [10](10-the-ide.es.md#cómo-decide-el-ide-qué-es-un-proyecto). Un lenguaje para el que no hay herramientas, o que no está en `only` (el `data-languages` de la página), termina ahí la compilación. Lo que viene después:
 
 ```mermaid
 flowchart TD
@@ -239,11 +250,12 @@ flowchart TD
     lang -->|.c| cc4[v32cc]
     lang -->|.lua .p8 .tic| lua[v32lua]
     lang -->|.asm| as
-    cc1 --> as[v32as]
-    cc2 --> as
-    cc3 --> as
-    cc4 --> as
-    lua --> as
+    cc1 --> opt[v32opt, si se pide]
+    cc2 --> opt
+    cc3 --> opt
+    cc4 --> opt
+    lua --> opt
+    opt --> as[v32as]
     as -->|obj/NAME.vbin| pack[pack]
     xml[definición de ROM] --> res[encontrar y convertir texturas y sonidos]
     res -->|.vtex .vsnd| pack
@@ -265,13 +277,27 @@ La página quiere `{ file, line, col, kind, text }`. Las herramientas imprimen t
 
 Las líneas que no encajan con ninguna (resúmenes, contexto) se quedan en el registro y no generan entrada. Cuando una herramienta falla y ninguna línea se reconoció como error, el constructor añade una que dice qué herramienta falló y con qué estado, de modo que un fallo nunca es silencioso.
 
+### El paso del optimizador
+
+El nivel es `options.optimize`, o si no un `-O1`, `-O2`, `-O3` o `-Os` hallado entre las palabras de opciones de v32cs, v32cc, V32BASIC o v32lua. Se usa si el lenguaje no es ensamblador y existe `tools.opt`. Entonces esas palabras
+se quitan de las líneas de los compiladores, v32cc recibe `--emit-hints`, y entre el compilador y el ensamblador el ensamblador generado por el compilador se aparta como `obj/NAME.unopt.asm` y v32opt escribe `obj/NAME.asm` a partir de él:
+
+```text
+v32cc -g -Wall --emit-hints main.c -o obj/game.asm --rom-xml obj/game.xml --rom-xml-ext --no-build-scripts
+v32opt -O2 obj/game.unopt.asm -o obj/game.asm
+v32as -g obj/game.asm -o obj/game.vbin --no-build-scripts
+```
+
+Las tablas de líneas de v32cc describen el texto de antes de optimizar, así que el constructor las borra; v32as crea otras nuevas a partir de los comentarios `;@src` que v32opt conserva. Por eso los puntos de interrupción funcionan en el programa optimizado, mientras una línea
+siga teniendo código propio.
+
 ### Encontrar texturas y sonidos
 
 La definición de ROM la lee `definition()`, un pequeño lector de XML hecho con expresiones regulares, que quita los comentarios y decodifica las entidades. Cada ruta de textura y de sonido pasa entonces a `find()`, que prueba en este orden:
 
 1. la ruta, relativa a la carpeta de la definición y después a la raíz del proyecto: tal como está escrita, y después con cada extensión de su clase;
-2. la tabla que `conversions()` construyó a partir de los archivos de construcción: de nombre de salida a nombre de entrada;
-3. cualquier archivo de la clase correcta con el mismo nombre, aquel cuyas carpetas finales coincidan mejor;
+2. la tabla que `conversions()` construyó a partir de los archivos de construcción: de nombre de salida a nombre de entrada. Una línea `tiled2vircon` con `-o FOLDER` va a una segunda tabla, `.maps`: de mapa a carpeta;
+3. cualquier archivo de la clase correcta con el mismo nombre, aquel cuyas carpetas finales coincidan mejor. Cuando varios coinciden igual de bien, `find()` toma el primero y llama a su argumento `unsure` con todos ellos, lo que `build()` convierte en una advertencia;
 4. un único archivo cuya ruta, igualando `/`, `_`, `.`, `-` y los espacios, termine en el nombre buscado.
 
 Un `.vtex` o `.vsnd` encontrado se usa tal cual. Cualquier otra cosa se convierte:
@@ -310,7 +336,7 @@ El programa en 128, 600 bytes (147 palabras y la cabecera); el vídeo en 728, 10
 
 ### Mapas y archivos de depuración
 
-`maps()` hace lo que hace `tiled2vircon`: cada `<layer>` de un `.tmx` con datos CSV pasa a ser `obj/NAME.vmap`, una palabra por baldosa, restando el `firstgid` del conjunto de baldosas y dejando en 0 las celdas vacías. Estos se añaden a los archivos antes de que se ejecute el compilador, así que la declaración `embedded` de C o `datafile` en ensamblador pueden nombrarlos. (`#embed` también los encuentra, pero da un elemento por byte, no por palabra.) Un archivo de mapa que pongas tú en esa ruta no se sobrescribe.
+`maps()` hace lo que hace `tiled2vircon`: cada capa de baldosas de un `.tmx`, leído por `ide/tmx.js`, pasa a ser `LAYER.vmap`, una palabra por baldosa, restando el `firstgid` del conjunto de baldosas y dejando en 0 las celdas vacías. `layers()` lo hace para todos los mapas del proyecto y coloca cada uno bajo `obj/`, bajo `obj/MAP/` y en la carpeta que un archivo de construcción le dé a `tiled2vircon` ([capítulo 20](20-tile-maps.es.md#los-archivos-vmap)). Estos se añaden a los archivos antes de que se ejecute el compilador, así que la declaración `embedded` de C o `datafile` en ensamblador pueden nombrarlos. (`#embed` también los encuentra, pero da un elemento por byte, no por palabra.) Un archivo de mapa que pongas tú en esa ruta no se sobrescribe. `#tilemap` y sus equivalentes no necesitan nada de esto: el compilador lee el `.tmx`.
 
 Tras un ensamblado con éxito, todos los `obj/*.debug`, `*.vars` y `*.sym` se devuelven en `debug`. La página los escribe, junto con todos los fuentes de texto, en el sistema de archivos del emulador, con sus nombres base, y ahí los lee el depurador de v32sim (capítulo [15](15-the-debugger.es.md)).
 
@@ -320,7 +346,7 @@ Tras un ensamblado con éxito, todos los `obj/*.debug`, `*.vars` y `*.sym` se de
 
 ## El constructor en Node
 
-Node es un motor de JavaScript para la línea de órdenes, con archivos y procesos. También ejecuta WebAssembly. Como `build.js` pide las herramientas a quien lo llama, solo cambian las fábricas: `ide/node-tools.js` las carga desde `build/ide/`. Este script, [examples/v32build.js](examples/v32build.js), construye un cartucho a partir de una carpeta de proyecto:
+Node es un motor de JavaScript para la línea de órdenes, con archivos y procesos. También ejecuta WebAssembly. Como `build.js` pide las herramientas a quien lo llama, solo cambian las fábricas: `ide/node-tools.js` las carga desde `build/ide/`, las que estén ahí. Este script, [examples/v32build.js](examples/v32build.js), construye un cartucho a partir de una carpeta de proyecto:
 
 ```js
 #!/usr/bin/env node

@@ -170,7 +170,7 @@ Il trouve les appels par motif dans les fichiers énumérés dans `SOURCES`, en 
 
 | message | signification |
 |---|---|
-| `ide.es.json: 1 of 467 texts have no translation` | ajoutez l’entrée ; `-v` affiche les clés manquantes en JSON à remplir |
+| `ide.es.json: 1 of 538 texts have no translation` | ajoutez l’entrée ; `-v` affiche les clés manquantes en JSON à remplir |
 | `ide.es.json: not in the program any more: ...` | le texte anglais a été modifié ou retiré ; renommez ou supprimez l’entrée |
 | `ide.fr.json: other {0} in: ...` | les emplacements de la traduction diffèrent de ceux de l’anglais |
 | `...: other HTML in: ...` | une balise a été perdue ou ajoutée |
@@ -179,7 +179,7 @@ Il trouve les appels par motif dans les fichiers énumérés dans `SOURCES`, en 
 | `ide/build.js: tr() with ${} in it can have no translation: use {0}: ...` | un gabarit de chaîne JavaScript a été passé à `tr()` ; sa valeur n’est connue qu’à l’exécution |
 
 > [!IMPORTANT]
-> Seuls les textes littéraux sont trouvés. `tr(message)` avec une variable est invisible au vérificateur, et c’est pourquoi `kindShown` dans `build.js` énumère ses textes un à un. Un nouveau fichier source contenant des textes, un quatrième studio par exemple, doit être ajouté à `SOURCES`, sinon ses textes ne sont jamais vérifiés.
+> Seuls les textes littéraux sont trouvés. `tr(message)` avec une variable est invisible au vérificateur, et c’est pourquoi `kindShown` dans `build.js` énumère ses textes un à un. Un nouveau fichier source contenant des textes, un cinquième studio par exemple, doit être ajouté à `SOURCES`, sinon ses textes ne sont jamais vérifiés.
 
 `make langcheck` exécute ce script et les deux vérifications des documents. Le code de sortie est 1 dès que quelque chose est signalé ; il peut donc entrer dans un hook de commit.
 
@@ -189,11 +189,11 @@ Il trouve les appels par motif dans les fichiers énumérés dans `SOURCES`, en 
 2. Exécutez `python3 -I tools/lang.py check -v` :
 
    ```text
-   ide.es.json: 1 of 467 texts have no translation
+   ide.es.json: 1 of 538 texts have no translation
    {
     "({0} has {1} files)": ""
    }
-   ide.fr.json: 1 of 467 texts have no translation
+   ide.fr.json: 1 of 538 texts have no translation
    ...
    ```
 
@@ -232,7 +232,7 @@ Rien d’autre : les langues sont les fichiers `.json` qui existent, et `choose
 
 ```text
 page.de.json: 66 of 70 texts have no translation
-ide.de.json: 457 of 466 texts have no translation
+ide.de.json: 530 of 538 texts have no translation
 ```
 
 ### Le programme de bureau

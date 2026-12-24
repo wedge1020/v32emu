@@ -8,6 +8,7 @@
 .v32ide button, .v32ide select, .v32ide dialog input:not([type=radio], [type=checkbox]) { font: inherit; color: var(--text); background: #1d2731; border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; }
 .v32ide button { cursor: pointer; }
 .v32ide button:hover:not(:disabled) { border-color: var(--dim); }
+.v32ide dialog label:has(> :disabled) { color: var(--dim); }
 .v32ide button:disabled { opacity: .45; cursor: default; }
 .v32ide :is(button, select, input, pre):focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
 .v32ide button.main { background: var(--mark); color: #1a1400; border-color: var(--mark); font-weight: 600; }
@@ -18,6 +19,7 @@
 .v32ide aside { grid-area: files; border-right: 1px solid var(--line); overflow: auto; }
 .v32ide .title, .v32ide .name { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 4px 12px; color: var(--dim); font-size: 13px; }
 .v32ide .name { color: var(--text); border-bottom: 1px solid var(--line); }
+.v32ide .name .locked::after { content: ' 🔒'; font-size: 11px; }
 .v32ide .title button, .v32ide .name button { padding: 1px 9px; font-size: 13px; }
 .v32ide ul, .v32ide ol { list-style: none; margin: 0; padding: 0; }
 .v32ide aside li button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 0; padding: 4px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

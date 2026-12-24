@@ -3,7 +3,9 @@
 # 2. Building the desktop program
 
 This chapter gets the sources, provides the two things the build needs from outside (a v32sim tree and SDL3), and goes through
-what the Makefile does, target by target and step by step. The web build is [chapter 7](07-building-for-the-web.md).
+what the Makefile does, target by target and step by step, installing included. The web build is
+[chapter 7](07-building-for-the-web.md). Every component and library, with its version and license, is listed in
+[docs/BUILD.md](../docs/BUILD.md).
 
 The commands and outputs shown were run on Linux x86-64 with gcc 13 and GNU make 4.3, with SDL 3.4.22 built as a static
 library. macOS, Windows and the BSDs were not tried for this chapter.
@@ -19,6 +21,10 @@ library. macOS, Windows and the BSDs were not tried for this chapter.
   - [An SDL3 that the system has](#an-sdl3-that-the-system-has)
   - [Building SDL3 from source](#building-sdl3-from-source)
 - [Make targets](#make-targets)
+- [Installing](#installing)
+  - [What goes where](#what-goes-where)
+  - [A package](#a-package)
+  - [Uninstalling](#uninstalling)
 - [What the Makefile does](#what-the-makefile-does)
   - [The three libraries](#the-three-libraries)
   - [The host objects and the link](#the-host-objects-and-the-link)
@@ -34,7 +40,7 @@ library. macOS, Windows and the BSDs were not tried for this chapter.
 | | for | required |
 |---|---|---|
 | a C compiler (gcc or clang) and GNU make | everything | yes |
-| a v32sim source tree, 20261223 or later | the console, the devices, the debugger | yes |
+| a v32sim source tree, 20261224 or later | the console, the devices, the debugger, save states | yes |
 | SDL3 (headers and library), pkg-config | the window program | not for `make headless` |
 | flex and bison | regenerating v32sim's parsers | no: v32sim carries generated copies in `gen/` |
 | a BIOS file | running cartridges | v32sim's `bios/StubBios.v32` will do |
@@ -159,6 +165,8 @@ run-time search path: set `LD_LIBRARY_PATH`, or install SDL where the dynamic li
 | `make web` | `build/web/`: `index.html`, `embed.js`, `v32emu.html`, `v32emu-headless.js` | Emscripten, `SDL3_WEB=` |
 | `make web-headless` | `build/web/v32emu-headless.js` and `.wasm`, for Node | Emscripten |
 | `make ide` | `build/web/ide.js` and the pages around it | Emscripten, the tool projects |
+| `make install`, `make sysinstall` | copies what has been built ([below](#installing)) | a finished `make` |
+| `make uninstall`, `make sysuninstall` | removes those copies | |
 | `make test` | runs the tests ([chapter 4](04-headless-and-tests.md)) | `ORACLE=` and more |
 | `make version` | shows or sets the version | |
 | `make langcheck` | checks the translations and links | python3 |
@@ -173,7 +181,74 @@ Variables you can set on the command line:
 | `SDL3` | empty (pkg-config) | prefix of a native SDL3 |
 | `OPT` | `-O2` | optimization flags, passed to v32sim's build too |
 | `CC` | `cc` | the native compiler |
+| `PREFIX` | `/usr/local` | where `sysinstall` puts things; also compiled into `v32emu` |
+| `DESTDIR` | empty | a directory put in front of the places of `sysinstall` |
+| `VROOT`, `USRLIB` | `PREFIX/Vircon32/v32tools`, `~/.local/lib/v32emu` | where the data go (see below) |
 | `SDL3_WEB`, `EMCC`, `EMAR`, `NODE` | empty, `emcc`, beside `emcc`, `node` | web build |
+
+## Installing
+
+```sh
+make                       # first build, as yourself
+sudo make sysinstall       # for everyone on the computer
+make install               # or: for you alone
+```
+
+`install` and `sysinstall` only copy. They depend on no object file, so they build nothing, and `sudo make sysinstall` leaves no
+files of root's in your tree. Without a finished build they stop with `run make first (with the same options)`; without a
+v32sim, from which they take `bios/StubBios.v32`, with `no v32sim at V32SIM=...`.
+
+### What goes where
+
+| | `make install` | `make sysinstall` |
+|---|---|---|
+| `v32emu`, `v32emu-headless` | `~/bin/bin.ARCH/` if that directory exists (`ARCH` is `uname -m`), else `~/bin/` | `PREFIX/bin/` |
+| the data | `~/.local/lib/v32emu/` | `PREFIX/Vircon32/v32tools/v32emu/` |
+
+The data are `StubBios.v32`, the READMEs and `CHANGES.md`, `docs/`, `tutorial/`, `tools/v32page.py`, and `web/` with the
+pages of `make web` and `make ide`, if those have been made. Check that `~/bin` is in your `PATH`.
+
+`PREFIX` has to be the same when building, because `v32emu` carries the path `PREFIX/Vircon32` compiled in:
+
+```sh
+make clean && make PREFIX=/opt/v32
+sudo make sysinstall PREFIX=/opt/v32
+```
+
+(A change of `PREFIX` alone makes nothing out of date.) The installed program looks for a StubBios in
+`PREFIX/Vircon32/v32tools/v32emu/`, in the same place relative to itself, and in `~/.local/lib/v32emu/`
+([chapter 3](03-using-the-desktop-program.md#the-bios)). Another `VROOT` has to be given to `make` as well
+as to `sysinstall`: it is built in. With another `USRLIB` the files are copied there, but the program does not look there.
+
+### A package
+
+`DESTDIR` is put in front of every place of `sysinstall`, for a packager who collects the files before they go to their
+machine:
+
+```sh
+make sysinstall DESTDIR=/tmp/pkg
+```
+
+```text
+install -d /tmp/pkg/usr/local/bin && install -m 755 build/native/v32emu build/native/v32emu-headless /tmp/pkg/usr/local/bin/
+Installed v32emu and v32emu-headless in /tmp/pkg/usr/local/bin, the data in /tmp/pkg/usr/local/Vircon32/v32tools/v32emu
+```
+
+```text
+/tmp/pkg/usr/local/bin/v32emu
+/tmp/pkg/usr/local/bin/v32emu-headless
+/tmp/pkg/usr/local/Vircon32/v32tools/v32emu/
+    CHANGES.md  README.md  README.es.md  README.fr.md  StubBios.v32
+    docs/  tools/  tutorial/  web/
+```
+
+`DESTDIR` is not compiled into anything.
+
+### Uninstalling
+
+`make uninstall` and `sudo make sysuninstall` remove the two programs and the data directory, with the same `PREFIX`,
+`DESTDIR`, `VROOT` and `USRLIB` as at installation. Directories above them stay. Nobody's memory cards, save states or
+settings (`~/.local/v32emu/`) are touched.
 
 ## What the Makefile does
 
@@ -184,9 +259,9 @@ make SDL3=$HOME/sdl3
 ```
 
 ```text
-cc --std=gnu18 -O2 -funsigned-char -ffp-contract=off -fwrapv -fno-strict-aliasing -Wall -Wno-pointer-sign -I../v32sim/inc -I../v32sim/core -I.../include  -c host/main.c -o build/native/main.o
+cc --std=gnu18 -O2 -funsigned-char -ffp-contract=off -fwrapv -fno-strict-aliasing -DVIRCON32_ROOT='"/usr/local/Vircon32"' -DV32EMU_DATA='"/usr/local/Vircon32/v32tools/v32emu"' -Wall -Wno-pointer-sign -I../v32sim/inc -I../v32sim/core -I.../include  -c host/main.c -o build/native/main.o
 ...
-cc -o build/native/v32emu build/native/main.o build/native/devices.o build/native/panel.o build/native/console.o build/native/trace.o build/native/lang.o build/native/lib/libv32debug.a build/native/lib/libv32devices.a build/native/lib/libv32core.a -L.../lib -lSDL3 -pthread -lm  -lm
+cc -o build/native/v32emu build/native/main.o build/native/devices.o build/native/panel.o build/native/console.o build/native/trace.o build/native/lang.o build/native/files.o build/native/menu.o build/native/lib/libv32debug.a build/native/lib/libv32devices.a build/native/lib/libv32core.a -L.../lib -lSDL3 -pthread -lm  -lm
 ...
 ```
 
@@ -217,8 +292,9 @@ link-time optimization.
 
 ### The host objects and the link
 
-`host/headless.c`, `devices.c` and `lang.c` are compiled without SDL's flags; `main.c`, `panel.c`, `console.c` and `trace.c`
-with them. Then two links: `v32emu` from the SDL objects, the three libraries and SDL; `v32emu-headless` from `headless.o`,
+`host/headless.c`, `devices.c` and `lang.c` are compiled without SDL's flags; `main.c`, `panel.c`, `console.c`, `trace.c`,
+`files.c` (folders, cards, settings) and `menu.c` with them, and with `-DVIRCON32_ROOT` and `-DV32EMU_DATA`, the places where `files.c` looks for
+what is installed. The web build leaves out the last two. Then two links: `v32emu` from the SDL objects, the three libraries and SDL; `v32emu-headless` from `headless.o`,
 `devices.o`, `lang.o`, the libraries and `-lm`.
 
 ### Compile flags and determinism
@@ -248,7 +324,7 @@ guarantee.
 
 Every host object depends on all host headers, v32sim's `inc/` and `core/` headers, and the Makefile. Changing **flags or the
 compiler** on the command line does not make anything out of date. Run `make clean` between, for example, a gcc and a clang
-build, or before changing `OPT`.
+build, or before changing `OPT` or `PREFIX`.
 
 ## Version, archive, clean, langcheck
 
@@ -257,10 +333,10 @@ make version
 ```
 
 ```text
-v32emu 20261223-dev
+v32emu 20261224-dev
 ```
 
-`make version VERSION=20261224-dev` rewrites `host/version.h`, one line: `#define VERSION "..."`. The program prints it in its
+`make version VERSION=20261225-dev` rewrites `host/version.h`, one line: `#define VERSION "..."`. The program prints it in its
 usage text.
 
 `make archive` runs `make clean` first, so it **deletes your build**, and then writes `../v32emu-project-YYYYMMDD.zip` with the

@@ -9,7 +9,7 @@ Les commandes s’exécutent dans `v32emu/`, avec les autres projets à côté (
 ```sh
 build() {
   make web ide SDL3_WEB=$HOME/sdl3-web V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs \
-       V32CXX=../v32cxx V32BASIC=../V32BASIC MEDIACONV=../MEDIAtoVIRCON FFMPEG_WEB=$HOME/ffmpeg-web "$@"
+       V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt MEDIACONV=../MEDIAtoVIRCON FFMPEG_WEB=$HOME/ffmpeg-web "$@"
 }
 ```
 
@@ -48,11 +48,14 @@ Les noms des tests sont expliqués sous [Les tests](#les-tests). « Tests de l�
 | Vous avez modifié | Recompilez | Testez |
 |---|---|---|
 | `host/devices.c`, `host/headless.c` | `make` et `build` | `make test`, `make test WEB=1` |
-| `host/main.c`, `console.c`, `panel.c`, `trace.c` | `make` et `build` | à la main dans une fenêtre et une page ; `tests/page.py` |
+| `host/main.c`, `console.c`, `panel.c`, `trace.c` | `make` et `build` | à la main dans une fenêtre et une page ; `tests/page.py`, `tests/menu/menu.py` |
+| `host/menu.c`, `host/files.c` | `make` | `tests/menu/menu.py` |
 | un texte dans `host/*.c` | `make` et `build` | `make langcheck` ; ajoutez-le à `host/lang.c` |
 | `web/page.js`, `web/page.css` | `build` (sans rien compiler) | `tests/page.py`, `tests/cards_page.py` |
 | `tools/v32page.py` | `build` | écrivez une page et ouvrez-la |
-| `ide/build.js` | `build` | tous les tests de l’IDE, `tests/ide_page.py` |
+| `ide/build.js` | `build` | tous les tests de l’IDE, `tests/ide_page.py`, `tests/tiles_page.py` |
+| `ide/tmx.js`, `ide/tiles.js`, `ide/tiles.css` | `build` | `tests/ide_paths.js`, `tests/tiles_page.py` |
+| les attributs `data-` de l’IDE, `LANGS` | `build` | `tests/tiles_page.py` ; [chapitre 21](21-configuring-the-ide.fr.md) |
 | `ide/ide.js`, `ide/ide.css`, `ide/templates.js`, `ide/worker.js` | `build` | `tests/ide_page.py`, `tests/ide_firefox.py` |
 | `ide/pixels.js`, `ide/tone.js`, `ide/wave.js` | `build` | `pixels_page.py`, `tone_page.py`, `wave_page.py` |
 | `ide/editor.mjs` | `sh tools/editor.sh`, puis `build` | `tests/ide_page.py` |
@@ -84,7 +87,7 @@ Le dernier est la surprise habituelle, parce que la décompression d’une archi
 
 ### Un outil de l’IDE
 
-v32cc, v32as, v32lua, v32cs, v32c++ et V32BASIC sont compilés à partir de leurs propres arborescences ; v32emu ne détient aucune copie de leurs sources. Pour prendre une nouvelle version :
+v32cc, v32as, v32lua, v32cs, v32c++, V32BASIC et v32opt sont compilés à partir de leurs propres arborescences ; v32emu ne détient aucune copie de leurs sources. Pour prendre une nouvelle version :
 
 1. Gardez l’ancienne compilation, pour comparer : `cp -a build/ide /tmp/ide.old`.
 2. Décompressez ou récupérez la nouvelle arborescence. Compilez-la en natif (`make` dans son répertoire) : l’IDE a besoin du `libc.v32a` de v32cc et des `parser.tab.c` et `lexer.c` générés de v32as, et les tests de l’IDE ont besoin des programmes natifs.
@@ -187,11 +190,11 @@ C’est avec elles que les chiffres de ce chapitre ont été mesurés, sous Linu
 | Partie | Version |
 |---|---|
 | v32emu | 20261224-dev |
-| v32sim | 20261223-dev |
-| v32cc, v32as | 20261220-dev |
-| v32lua, v32cs, v32c++ | 20261223-dev |
-| V32BASIC | 20261222-dev |
-| MEDIAtoVIRCON | 20261221-dev |
+| v32sim | 20261224-dev |
+| v32cc, v32as | 20261224-dev |
+| v32lua, v32cs, v32c++, V32BASIC | 20261224-dev |
+| v32opt | 20261219-dev |
+| MEDIAtoVIRCON | 20261224-dev |
 | Emscripten | 4.0.9 (la 3.1.6 est trop ancienne) |
 | SDL3 | 3.4.22 |
 | FFmpeg (pour `media.js`) | 7.1.1 |
@@ -200,7 +203,7 @@ C’est avec elles que les chiffres de ce chapitre ont été mesurés, sous Linu
 | Node, Python | 22.24, 3.13 |
 | Playwright, Chromium | 1.63, 159 |
 
-Le [README](../README.fr.md) consigne ce qui a été essayé d’autre (ARM64, Firefox, une fenêtre sous Xvfb) et ce qui ne l’a pas été (macOS, Windows, compilations sous OpenBSD, Safari, téléphones, vraies manettes).
+Le [README](../README.fr.md) consigne ce qui a été essayé d’autre (ARM64, Firefox, une fenêtre sous Xvfb ; des utilisateurs signalent que l’IDE fonctionne sous Windows, et sous macOS dans Safari et Chrome) et ce qui ne l’a pas été (les compilations du programme de bureau pour macOS, Windows et OpenBSD, les téléphones, les vraies manettes).
 
 ## Les tests
 
@@ -251,7 +254,7 @@ Chacun compile des projets avec le constructeur de l’IDE sous Node et avec les
 | `node tests/ide_cs.js build/ide ../v32cs ../v32cc ../v32as` | | 18 s | 36 identiques, 4 refusés par les deux |
 | `node tests/ide_cxx.js build/ide ../v32cxx ../V32BASIC ../v32cc ../v32as` | | 75 s | 217 identiques, 49 refusés par les deux |
 | `node tests/ide.js build/ide ../v32cc ../v32as ../ConsoleSoftware PACKROM` | Pillow ; `PACKROM` est le chemin de `packrom` | 24 s | 46 identiques, 6 compilés seulement par l’IDE, 10 par aucun des deux |
-| `node tests/ide_paths.js build/ide` | | 1 s | tout est bon |
+| `node tests/ide_paths.js build/ide` | | 2 s | tout est bon |
 | `sh tests/sounds.sh /tmp/sounds` | ffmpeg | 2 s | fabrique les fichiers du suivant |
 | `node tests/audio.js build/ide /tmp/sounds ../v32lua` | le `v32tone` de v32lua | 1 s | tout est bon |
 
@@ -272,6 +275,7 @@ export V32CS=$V32_TOOLS_SRC/v32cs V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/s
 | `python3 tests/tone_page.py` | `build/ide/v32sound.js` | 34 s |
 | `python3 tests/wave_page.py` | numpy, les sons, v32cs | 49 s |
 | `python3 tests/ide_page.py build/web` | | 48 s |
+| `python3 tests/tiles_page.py build/web` | Pillow | 15 s |
 | `python3 tests/page.py build/web ROMS ../v32io BENCH` | des cartouches faites comme le décrivent les premières lignes du script | 94 s |
 | `python3 tests/cards_page.py build/web` | | 16 s |
 | `python3 tests/ide_firefox.py build/web FIREFOX GECKODRIVER` | selenium, un Firefox | non exécuté pour ce chapitre |
@@ -308,11 +312,11 @@ done
 
 | Fichier | Octets | gzip -9 | brotli |
 |---|---|---|---|
-| `embed.js` | 3 562 737 | 1 165 909 | 1 009 496 |
-| `ide.js` | 3 856 259 | 2 261 098 | 1 956 456 |
-| `media.js` | 1 406 254 | 1 029 029 | 1 016 663 |
-| `v32emu.html` | 3 563 227 | 1 165 922 | 1 009 110 |
-| `v32ide.html` | 8 829 594 | 4 455 380 | 3 952 485 |
+| `embed.js` | 3 570 337 | 1 168 784 | 1 011 638 |
+| `ide.js` | 4 211 585 | 2 462 770 | 2 121 972 |
+| `media.js` | 1 412 950 | 1 034 152 | 1 021 478 |
+| `v32emu.html` | 3 570 827 | 1 168 967 | 1 011 858 |
+| `v32ide.html` | 9 199 218 | 4 665 569 | 4 120 190 |
 
 `ide.js` se compresse mal pour un script, parce qu’il est fait en majeure partie des outils, déjà compressés et écrits sous forme de texte. Comparez le tableau avec celui de la version précédente : un bond signifie en général qu’une bibliothèque a été liée en entier, ou qu’une option de débogage est restée active. `ls -l build/ide/*.wasm` montre quel outil a grossi.
 
@@ -348,6 +352,7 @@ Les messages de la compilation native sont dans le [tableau du chapitre 2](02-bu
 | `invalid preprocessing directive` à `#embed`, ou d’autres erreurs venant des en-têtes mêmes d’Emscripten | un vieil `emcc`, souvent celui de la distribution dans `/usr/bin` | chargez l’environnement emsdk ; [chapitre 6](06-emscripten.fr.md) |
 | `'SDL3/SDL.h' file not found` à la compilation dans `build/web/` | `SDL3_WEB` non défini ou faux | compilez-la avec `tools/sdl3-web.sh` et passez le préfixe |
 | `make ide: no v32cc at V32CC=...` (et de même pour les autres outils) | pas d’arborescence à cet endroit | passez le bon répertoire |
+| `make ide: no v32opt at V32OPT=...` | pas de v32opt à cet endroit | passez le répertoire, ou `V32OPT=` pour compiler l’IDE sans l’optimiseur |
 | `make ide: no v32as, built, at V32AS=...` | v32as n’a pas été compilé en natif | `make -C ../v32as` |
 | `No rule to make target '.../bin/lib/libc.v32a', needed by 'build/ide/sdk.made'` | v32cc non compilé, ou `V32CC` faux | `make -C ../v32cc` |
 | `No rule to make target '../v32lua/src/v32synth.c'` | pas de v32lua à cet endroit | passez `V32LUA=DIR` |
@@ -380,12 +385,17 @@ Les messages de la compilation native sont dans le [tableau du chapitre 2](02-bu
 | « Pas assez de mémoire pour cette cartouche. » | le navigateur a refusé d’agrandir la mémoire de l’émulateur | fermez d’autres onglets ; essayez un navigateur de bureau |
 | « L’émulateur s’est arrêté : ... Rechargez la page pour continuer. » | un plantage dans l’émulateur | rechargez ; gardez la cartouche et le message de la console pour un rapport |
 | « Ce navigateur ne laisse pas la page stocker des fichiers » | fenêtre privée, ou données du site bloquées | une fenêtre normale |
+| Échap ouvre le menu là où vous vouliez quitter | c’est la touche du menu | **Quitter** dans ce menu, ou fermez la fenêtre |
 | F2 ou Échap ne font rien | un v32kbd est branché : les touches vont au programme | Ctrl+Alt avec les touches de gauche |
 | une démo de clavier ignore la saisie | un v32io antérieur à 20261223 regarde la manette 4 | `--v32kbd=3`, ou mettez v32io à jour |
 | Ctrl+W ferme l’onglet | le navigateur se réserve certaines touches | plein écran, ou le programme de bureau |
-| « Pas de BIOS : utilisez -B, ou déposez StandardBios.v32 sur la fenêtre » | aucun donné ni trouvé à côté du programme | `-B` ou `$V32BIOS` |
+| « Pas de BIOS : utilisez -B, ou déposez StandardBios.v32 sur la fenêtre » | aucun donné ni trouvé dans [les endroits consultés](03-using-the-desktop-program.fr.md#le-bios) | `-B` ou `$V32BIOS` |
+| « Ce fichier n'est pas une carte mémoire : jeu sans carte » | le fichier de la carte a une autre taille ou un autre début ; il a été laissé tel quel | nommez-en un autre, ou déplacez-le |
+| les sauvegardes ont disparu après le chargement d’un état | un état contient la carte, et le chargement la réécrit | copiez le fichier de la carte avant d’expérimenter |
+| `make install` dit « run make first » | rien n’est encore compilé ; l’installation ne compile rien | `make`, puis installez |
 | « video: No available video device » | pas d’écran | `v32emu-headless` |
 | « Impossible de créer une carte mémoire : la progression sera perdue » | le répertoire de la carte n’est pas accessible en écriture | vérifiez-le, ou nommez-en un autre avec `-M` |
+| IDE : « cet IDE a été fait sans ... », ou « cette page ne compile que ... » | `LANGS` à la compilation, ou `data-languages` sur la page | [chapitre 21](21-configuring-the-ide.fr.md) |
 | IDE : « rien à compiler » | aucun source d’un type connu | vérifiez les extensions |
 | IDE : « ... ne figure pas dans le projet, ni aucun fichier dont on pourrait le tirer » | la définition de ROM nomme un fichier converti, et aucun source n’est trouvé pour lui | ajoutez l’image ou le son, ou la ligne de conversion dans `Make.sh` |
 | IDE : « (ici, le programme est un fichier .c... » | `main.c` en fait un projet C | renommez-le, ou faites un `#include` de ce qu’il faut |
@@ -412,4 +422,4 @@ Des comportements corrigés dans 20261224-dev, et qui signalent donc une ancienn
 5. Exécutez l’un de vos jeux avec `--frame-stats` et trouvez sa trame la plus chargée.
 6. `make headless V32SIM=../v32sim` puis `bash tests/cpu.sh ../v32sim ORACLE -- ./build/native/v32emu-headless`. La dernière ligne dit `28 of 28 cases agree`.
 
-Précédent : [Traduire les pages et le programme](18-translating.fr.md) · [Sommaire](README.fr.md)
+Précédent : [Traduire les pages et le programme](18-translating.fr.md) · [Sommaire](README.fr.md) · Suivant : [Les cartes de tuiles et Tiled](20-tile-maps.fr.md)

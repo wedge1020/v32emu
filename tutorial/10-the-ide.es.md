@@ -2,9 +2,9 @@
 
 # 10. El IDE: compilarlo y trabajar en él
 
-El IDE es una sola página web que contiene un editor, los compiladores y el ensamblador de las v32tools, editores de texturas, música y sonidos, un empaquetador de cartuchos, el emulador y el depurador de v32sim. Todo ello se ejecuta en el navegador del visitante. El servidor solo entrega archivos.
+El IDE es una sola página web que contiene un editor, los compiladores y el ensamblador de las v32tools, editores de texturas, mapas de baldosas, música y sonidos, el optimizador v32opt, un empaquetador de cartuchos, el emulador y el depurador de v32sim. Todo ello se ejecuta en el navegador del visitante. El servidor solo entrega archivos.
 
-Este capítulo lo construye a partir de los fuentes de los proyectos de las herramientas y después lo recorre: un primer proyecto, un error, un punto de interrupción, un proyecto de varios archivos, las reglas con las que el IDE decide qué está compilando y dónde se guarda tu trabajo. Cómo hace todo esto por dentro es el tema de los capítulos [11](11-inside-the-ide.es.md) y [12](12-editor-and-projects.es.md). La página de referencia es [docs/IDE.md](../docs/IDE.es.md).
+Este capítulo lo construye a partir de los fuentes de los proyectos de las herramientas y después lo recorre: un primer proyecto, un error, un punto de interrupción, un proyecto de varios archivos, las reglas con las que el IDE decide qué está compilando y dónde se guarda tu trabajo. Cómo hace todo esto por dentro es el tema de los capítulos [11](11-inside-the-ide.es.md) y [12](12-editor-and-projects.es.md). La página de referencia es [docs/IDE.md](../docs/IDE.es.md). Lo que una página puede omitir, fijar o añadir es el tema del capítulo [21](21-configuring-the-ide.es.md).
 
 ## Contenido
 
@@ -45,9 +45,10 @@ El `Makefile` espera los proyectos uno al lado del otro. Cada uno tiene una vari
 | `V32CS` | `../v32cs` | fuentes del compilador, biblioteca de C# | no |
 | `V32CXX` | `../v32cxx` | fuentes de v32c++, sus cabeceras y biblioteca de C | deben existir `src/parser.c` y `src/lexer.c` |
 | `V32BASIC` | `../V32BASIC` | fuentes del traductor, runtime, `docs/USAGE.md` | no |
+| `V32OPT` | `../v32opt` | fuentes del optimizador; déjala vacía (`V32OPT=`) para prescindir del optimizador | no |
 | `MEDIACONV` | `../MEDIAtoVIRCON` | fuentes del conversor, solo para `media.js` | no |
 
-El `Makefile` pide árboles de las herramientas con fecha 20261220 o posterior. Las páginas de este capítulo se produjeron con v32cc y v32as `20261220-dev`, v32lua, v32cs y v32c++ `20261223-dev`, V32BASIC `20261222-dev` y MEDIAtoVIRCON `20261221-dev`.
+El `Makefile` pide árboles de las herramientas con fecha 20261224 o posterior. `LANGS="c asm"` incluye solo algunos lenguajes, genera un `ide.js` más pequeño y necesita únicamente los árboles de esos lenguajes, además de v32as y v32lua ([capítulo 21](21-configuring-the-ide.es.md#qué-mete-make-ide)). Las páginas de este capítulo se produjeron con v32cc y v32as `20261220-dev`, v32lua, v32cs y v32c++ `20261223-dev`, V32BASIC `20261222-dev` y MEDIAtoVIRCON `20261221-dev`.
 
 La razón por la que dos árboles necesitan antes una compilación nativa: las bibliotecas de C de v32cc son archivos de objetos de Vircon32, que se generan ejecutando el propio v32cc, y el analizador de v32as es código generado. La construcción del IDE compila C a WebAssembly; no ejecuta los pasos nativos de otros proyectos.
 
@@ -69,16 +70,16 @@ make ide SDL3_WEB=$HOME/sdl3-web
 
 ```sh
 make ide SDL3_WEB=$HOME/sdl3-web V32CC=/src/v32cc V32AS=/src/v32as V32LUA=/src/v32lua \
-         V32CS=/src/v32cs V32CXX=/src/v32cxx V32BASIC=/src/V32BASIC
+         V32CS=/src/v32cs V32CXX=/src/v32cxx V32BASIC=/src/V32BASIC V32OPT=/src/v32opt
 ```
 
 `make ide` construye también `embed.js`, ya que el IDE necesita el emulador. Los archivos intermedios van a `build/ide/`: un par `.js` y `.wasm` por herramienta (`.wasm` es el programa compilado, `.js` es el código que lo carga; capítulo [6](06-emscripten.es.md)) y `sdk/`, las cabeceras y bibliotecas que verán las herramientas. El último paso es un programa de Python, `tools/ide.py`, que lo junta todo e imprime los tamaños:
 
 ```text
-ide.js: 3641 KB
-media.js: 1373 KB
+ide.js: 4112 KB
+media.js: 1379 KB
 ide.html: 0 KB
-v32ide.html: 8473 KB
+v32ide.html: 8983 KB
 ```
 
 ### media.js, el conversor opcional
@@ -95,7 +96,7 @@ make ide SDL3_WEB=$HOME/sdl3-web FFMPEG_WEB=$HOME/ffmpeg-web MEDIACONV=../MEDIAt
 Sin `media.js`, el IDE pide al navegador que decodifique lo que él no sabe leer, y los navegadores difieren en lo que conocen.
 
 > [!NOTE]
-> `tools/ide.py` escribe `media.js` siempre que existe `build/ide/v32media.wasm`. Después de una construcción con `FFMPEG_WEB`, una posterior sin él sigue incluyendo el conversor antiguo. `make clean` lo elimina.
+> `media.js` solo lo escribe una construcción con `FFMPEG_WEB`. Uno de una construcción anterior se queda en `build/web/`, sin actualizarse, hasta `make clean`.
 
 > [!IMPORTANT]
 > `media.js` contiene partes de FFmpeg, bajo la LGPL 2.1 o posterior. Si entregas el archivo a otros, esa licencia se le aplica. El rótulo de su principio lo dice.
@@ -133,7 +134,7 @@ hello.v32: 376 words of program, 0 textures, 0 sounds, 2 KB, in 0.8 s
 
 Los archivos solo existen en la memoria de la página; `obj/` es un directorio dentro del sistema de archivos privado de cada herramienta (capítulo [11](11-inside-the-ide.es.md#la-carpeta-del-proyecto-en-memoria)).
 
-**Compilar** (Ctrl+B) compila sin arrancar. **Bajar .v32** descarga el último cartucho compilado. **Nuevo…** ofrece las plantillas: C (texto y mando, o sprite y sonido), Lua (las mismas dos), C++, BASIC, C#, ensamblador o nada.
+**Compilar** (Ctrl+B) compila sin arrancar. **Bajar .v32** descarga el último cartucho compilado. **Nuevo…** ofrece las plantillas: C (texto y mando, sprite y sonido, o un mapa de baldosas por el que andar), Lua (las mismas dos), C++, BASIC, C#, ensamblador o nada.
 
 Una vez que la imagen del emulador tiene el teclado, las teclas van al juego. Haz clic en el código fuente para devolver el teclado al editor.
 
@@ -174,7 +175,7 @@ Las teclas también funcionan en el editor. Los puntos de interrupción se puede
 
 ## Un proyecto de varios archivos
 
-El **+** que hay junto a *Archivos* crea un archivo; el nombre puede contener una carpeta, como `src/square.c`. Un nombre terminado en `.png` crea una imagen vacía y abre el editor de texturas; `.tone`, una pequeña canción; `.wav`, una grabación en silencio.
+El **+** que hay junto a *Archivos* crea un archivo; el nombre puede contener una carpeta, como `src/square.c`. Las carpetas aparecen y desaparecen con los archivos que contienen, y **Renombrar** mueve un archivo de una a otra. Un nombre terminado en `.png` crea una imagen vacía y abre el editor de texturas; `.tmx`, un mapa de baldosas vacío ([capítulo 20](20-tile-maps.es.md)); `.tone`, una pequeña canción; `.wav`, una grabación en silencio.
 
 Toma un proyecto organizado así:
 
@@ -248,7 +249,7 @@ Cuando BASIC o Lua tienen varios candidatos y ninguno es `main` ni se llama como
 which file is the program? Call it main.lua, or --#include the others (a.lua, b.lua)
 ```
 
-Antes de todo esto, sea cual sea el lenguaje, se convierten todos los mapas `.tmx`: cada capa pasa a ser `obj/LAYER.vmap`. El formato de capa del mapa debe ser CSV.
+Antes de todo esto, sea cual sea el lenguaje, se convierten todos los mapas `.tmx`: cada capa pasa a ser `obj/LAYER.vmap` y `obj/MAP/LAYER.vmap`, para los fuentes que incluyen la salida del conversor. `#tilemap` y sus equivalentes leen el propio `.tmx` ([capítulo 20](20-tile-maps.es.md)).
 
 ## Opciones
 
@@ -260,12 +261,15 @@ Antes de todo esto, sea cual sea el lenguaje, se convierten todos los mapas `.tm
 | Compilar C como el compilador original | `v32cc --stock-mode`, un solo archivo fuente y lo que incluya |
 | Usar la biblioteca de C | `v32cc --hosted` |
 | Compilar C con v32c | C del Unix antiguo, con la biblioteca de C de v32c++ |
-| Más opciones para v32c, v32c++, V32BASIC, v32lua, v32cs, v32cc, v32as | se añaden a la línea de órdenes de esa herramienta; las comillas dobles mantienen junta una palabra con espacios |
+| Optimizar con v32opt | no, `-O1`, `-O2`, `-O3` o `-Os`: `v32opt` entre el compilador y `v32as` (no para ensamblador) |
+| Más opciones para v32c, v32c++, V32BASIC, v32lua, v32cs, v32cc, v32as, v32opt | se añaden a la línea de órdenes de esa herramienta; las comillas dobles mantienen junta una palabra con espacios |
 | Borrar este proyecto | lo quita junto con sus archivos; en una carpeta abierta, solo la entrada de la lista |
 
-En el IDE no está v32opt. Para C#, se quitan `-O1` a `-O3` y `-Os`, y el registro lo dice.
+`-O2` y similares, escritas entre las opciones de v32cc, v32cs, v32c++, V32BASIC o v32lua, activan también el optimizador si el menú dice no (salvo que la página fije el nivel). Con él, los compiladores escriben sus indicaciones (`--emit-hints`), el panel de salida tiene una línea `v32opt` y los puntos de interrupción siguen funcionando mientras las líneas sigan existiendo.
 
-Las dos casillas del dialecto original y de v32c salen marcadas cuando los archivos de construcción lo piden (sección siguiente). Una vez que pulses **Guardar** en el cuadro de diálogo, mandan los valores guardados, no la detección.
+Una página puede mostrar solo algunos de estos campos, ajustarlos de antemano o fijarlos; uno fijado aparece en gris ([capítulo 21](21-configuring-the-ide.es.md#data-options-data-defaults-data-fixed)).
+
+Las dos casillas del dialecto original y de v32c salen marcadas cuando los archivos de construcción lo piden (sección siguiente). **Guardar** almacena una de esas casillas solo si la has cambiado; si no, siguen decidiendo los archivos de construcción.
 
 ## Qué se lee de los archivos de construcción
 
@@ -276,7 +280,8 @@ El IDE no ejecuta `make`, `Make.sh` ni `Make.bat`: en un navegador no hay shell 
 | escrito para el compilador original | una línea que ejecuta `compile ... .c`, en un archivo que nunca dice `v32cc` | dialecto original |
 | pasa por v32c | la palabra `v32c`, `v32c++` o `v32cxx` fuera de las líneas de comentario | el C se compila con v32c |
 | carpetas de cabeceras | `-I FOLDER` (sin `..`) que nombre una carpeta del proyecto | `-I` para v32cc y v32c++ |
-| de qué se genera un archivo convertido | una orden `...2vircon`, `...tovircon`, `...tovtex` o `...tovsnd` con un origen y `-o` | sirve para encontrar texturas y sonidos |
+| de qué se genera un archivo convertido | una orden con una imagen o un sonido y `-o` cuya salida termina en `.vtex` o `.vsnd`, o que es un `...2vircon` o un conversor similar | sirve para encontrar texturas y sonidos |
+| adónde van las capas de un mapa | una orden así con un archivo `.tmx` (`tiled2vircon level.tmx -o obj/level`) | las capas se generan también en esa carpeta |
 
 Para el último, se sustituyen las variables definidas en el mismo archivo (`set X=`, `X=`, `X ?=`, `export X=`), `\` continúa una línea, y `&&`, `||`, `;` separan órdenes. Esta línea de un `Make.bat` le dice al IDE que `obj\ship_all.vtex`, de la definición, se genera a partir de `art\ship\all.png`:
 
@@ -297,12 +302,12 @@ En una máquina nativa ejecutarías primero `png2vircon` y `wav2vircon`. En el I
 
 1. la ruta tal como está escrita, y después la misma ruta con cada extensión de imagen o de sonido;
 2. el origen que nombra una línea de conversión de un archivo de construcción;
-3. un archivo con el mismo nombre en otra carpeta, prefiriendo aquel cuyos nombres de carpeta coincidan mejor;
+3. un archivo con el mismo nombre en otra carpeta, prefiriendo aquel cuyos nombres de carpeta coincidan mejor (si varios coinciden igual de bien, se toma el primero y una advertencia los nombra todos);
 4. para `kenney_all`, un solo archivo como `graphics/kenney/all.png`.
 
 Las texturas miden como máximo 1024 x 1024 píxeles, un título tiene como máximo 63 caracteres, y una BIOS tiene exactamente una textura y un sonido. Un archivo que no se encuentra produce un error que lo nombra y dice que ningún archivo de construcción explica de dónde sale.
 
-Los editores de texturas, música y sonidos se abren al hacer clic en un archivo `.png`, `.tone` o de sonido. Los capítulos [13](13-textures.es.md) y [14](14-sound.es.md) tratan de ellos. **Ancho** oculta el emulador para dejarles sitio.
+Los editores de texturas, mapas de baldosas, música y sonidos se abren al hacer clic en un archivo `.png`, `.tmx`, `.tone` o de sonido. Los capítulos [13](13-textures.es.md), [20](20-tile-maps.es.md) y [14](14-sound.es.md) tratan de ellos. **Ancho** oculta el emulador para dejarles sitio.
 
 ## Abrir carpeta, Importar y Exportar
 
@@ -321,7 +326,7 @@ Lo que se deja fuera al leer una carpeta:
 
 Todos los demás archivos se leen, tengan la extensión que tengan, porque un programa puede construirse a partir de ellos: por ejemplo, un archivo de nivel `level1.lev` que nombre un `#embed`. Un archivo de extensión desconocida que parezca texto UTF-8 se abre en el editor.
 
-La prueba automática del IDE ejercita Abrir carpeta con el sistema de archivos privado del navegador haciendo las veces de una carpeta del disco, e Importar carpeta con la interfaz eliminada. El cuadro de diálogo real de carpetas, y Firefox y Safari, no se probaron para este capítulo.
+La prueba automática del IDE ejercita Abrir carpeta con el sistema de archivos privado del navegador haciendo las veces de una carpeta del disco, e Importar carpeta con la interfaz eliminada. El cuadro de diálogo real de carpetas no se probó para este capítulo. Hay usuarios que informan de que el IDE funciona en Windows, y en macOS en Safari y Chrome; su autor ha probado Chromium y Firefox en Linux.
 
 ## El almacenamiento y sus límites
 
@@ -366,6 +371,8 @@ Los archivos listados se traen de junto a esta página y se copian en el navegad
 | `data-bios`, `data-fixed-rng`, `data-lang` | archivo de BIOS, números aleatorios repetibles, idioma de la página |
 
 `data-files` necesita un servidor: una página abierta desde el disco puede no leer los archivos que tiene al lado. En su lugar, una página puede definir `window.v32files["main.c"]` con el archivo en base64 en un script anterior a `ide.js`, que es lo primero que mira el IDE.
+
+Otros atributos omiten lenguajes, botones y editores, fijan opciones del compilador y bloquean los archivos que se indiquen: capítulo [21](21-configuring-the-ide.es.md), con páginas completas.
 
 Para recoger el trabajo, pide a los estudiantes que usen **Exportar** y entreguen el zip.
 
