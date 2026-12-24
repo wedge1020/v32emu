@@ -97,7 +97,8 @@ jobs:
       - name: Build
         run: |
           sudo apt-get update && sudo apt-get install -y flex bison
-          make -C ../v32as && make -C ../v32cc
+          make -C ../v32as READLINE=0      # only its generated sources are needed here, not its interactive mode
+          make -C ../v32cc
           make web SDL3_WEB="$HOME/sdl3-web"
           make ide SDL3_WEB="$HOME/sdl3-web" V32REF=../v32ref
       - name: Test in Node
