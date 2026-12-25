@@ -7,6 +7,19 @@
 .v32emu canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; outline: none; image-rendering: pixelated; }
 .v32emu .start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; text-align: center; background: #06090c; }
 .v32emu .start p { margin: 0; max-width: 34em; color: var(--dim); }
+.v32emu .splash { container-type: size; gap: min(5cqh, 20px); isolation: isolate; }
+.v32emu .splash img { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .3; animation: v32emu-in .6s; }
+.v32emu .splash .logo { height: min(16cqh, 80px); fill: var(--text); filter: drop-shadow(0 2px 6px #000); }
+.v32emu .splash .logo .n { fill: var(--mark); }
+.v32emu .splash h2 { margin: 0; font-size: clamp(18px, min(9cqh, 7cqw), 44px); line-height: 1.2; font-weight: 700; overflow-wrap: anywhere; text-shadow: 0 2px 8px #000; }
+.v32emu .splash h2:empty::before { content: '\\a0'; }
+.v32emu .splash p { text-shadow: 0 1px 4px #000; }
+.v32emu .splash small { position: absolute; right: 10px; bottom: 8px; font-size: 12px; color: var(--dim); text-shadow: 0 1px 3px #000; }
+.v32emu .screen:has(.splash:not([hidden])) .loading { left: 0; bottom: 0; transform: none; width: 100%; padding: 0; background: none; border-radius: 0; }
+.v32emu .screen:has(.splash:not([hidden])) .loading span { position: absolute; opacity: 0; pointer-events: none; }
+.v32emu .screen:has(.splash:not([hidden])) .loading progress { height: 4px; display: block; }
+@keyframes v32emu-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .v32emu .splash img { animation: none; } }
 .v32emu .loading { position: absolute; z-index: 1; left: 50%; bottom: 7%; transform: translateX(-50%); display: grid; gap: 8px; width: min(22em, 80%); padding: 8px 14px; text-align: center; background: #06090ccc; border-radius: 8px; font-variant-numeric: tabular-nums; }
 .v32emu .loading.held { bottom: 50%; transform: translate(-50%, 50%); }
 .v32emu progress { width: 100%; height: 6px; accent-color: var(--mark); }

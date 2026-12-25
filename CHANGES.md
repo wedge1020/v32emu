@@ -1,8 +1,13 @@
 # Changes
 
+## 20261225-dev
+- **The Play screen shows what is about to start**: a V32 logo, the cartridge's title (or `data-title`), v32emu's version in the corner, and with `data-picture="FILE"` a picture of the game, faded behind them. A picture that is missing leaves the
+  background plain. `v32page.py --picture FILE` puts one into its page. Pages without `data-play` are as before. Tests in `tests/page.py`.
+
 ## 20261224-dev, seventh build
 - **`pages.yml` finds the branch of the tools itself**: `main`, or `dev` as long as v32sim's `main` has no `core/`. A push to `main` failed until then.
 - The workflows use `actions/checkout@v6`: this repository has SHA-256 commit ids, which v4 cannot check out.
+- `tools/fetch.sh -b auto` finds the branch in the same way; `ci.yml` uses it on `main`.
 - `pages.yml` and `release-builds.yml` build v32as without readline, which the runners do not have.
 - IDE: "Load them from GitHub" takes the tutorials from v32ref's `main`, and from `dev` as long as `main` has no `library.json`.
 - IDE, with the tools of this build: v32cs has `GetLength()`, `GetUpperBound()` and `HasFlag()`; v32c++ evaluates `end()` of a range-based `for` once. v32ref has a tutorial series for C#, which opens beside a C# project: 425 examples in all.

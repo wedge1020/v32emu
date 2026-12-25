@@ -17,6 +17,7 @@ web server. With --server the page is small: it uses the emulator of a server, a
                     serial:echo. FILE goes where the cartridge goes. May be given for each channel
   --debug           the debugger's files (CART.vbin.debug, .asm.debug, .vbin.vars, .vbin.sym...) and sources beside the cartridge go with it
   --play            a Play button first, so that there is sound from the start: browsers allow it only after a click
+  --picture FILE    a picture of the game, faded behind the Play button (gives --play too)
   --title TEXT      the page's title                --fixed-rng N the same random numbers in every run
   --lang LL         the page's language, en, es or fr (default: the visitor's), without a menu to change it
 """
@@ -24,7 +25,7 @@ import argparse, base64, html, os, re, sys
 P = argparse.ArgumentParser(usage=__doc__, add_help=True)
 P.add_argument('cart', nargs='?')
 P.add_argument('-o', '--output')
-for o in 'server embed features bios card title fixed-rng keyboard mouse lang'.split(): P.add_argument('--' + o)
+for o in 'server embed features bios card picture title fixed-rng keyboard mouse lang'.split(): P.add_argument('--' + o)
 P.add_argument('--dev', action='append', default=[])
 P.add_argument('--play', action='store_true')
 P.add_argument('--js', action='store_true')
@@ -48,6 +49,11 @@ for kind, sign in (('cart', b'V32-CART'), ('bios', b'V32-BIOS'), ('card', b'V32-
     # beside the page: named relative to it; inside the page: by its own name
     attributes[kind] = os.path.basename(path) if not A.server or A.js else os.path.relpath(path, folder).replace(os.sep, '/')
     files[attributes[kind]] = data
+if A.picture:
+    if not A.cart: sys.exit('v32page: --picture needs a cartridge')
+    A.play = True
+    attributes['picture'] = os.path.basename(A.picture) if not A.server or A.js else os.path.relpath(A.picture, folder).replace(os.sep, '/')
+    files[attributes['picture']] = read(A.picture)
 for port in ('keyboard', 'mouse'):
     if getattr(A, port): attributes[port] = getattr(A, port)
 for dev in A.dev:

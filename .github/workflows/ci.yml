@@ -38,7 +38,7 @@ jobs:
         with:
           msystem: UCRT64
           install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-sdl3 mingw-w64-ucrt-x86_64-pkgconf make diffutils git
-      - run: sh tools/fetch.sh -b "${{ github.ref_name == 'main' && 'main' || 'dev' }}" -d . v32sim
+      - run: sh tools/fetch.sh -b "${{ github.ref_name == 'main' && 'auto' || 'dev' }}" -d . v32sim
       - name: Build and test
         run: make test CC=${{ matrix.cc }}
       - name: The program with its window

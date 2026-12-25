@@ -152,7 +152,8 @@ reserved by HTML for a page's own use: they are the command-line options of this
 | `data-keyboard="N"`, `data-mouse="N"` | the keyboard is a v32kbd, the mouse a v32mouse, on gamepad N, 1 to 4 (without a number: 3 and 4) |
 | `data-dev-0="SPEC"` to `data-dev-3` | what is on that v32dev channel: `storage:FILE[,bytes][,ro][,sector=N]`, `storage:NAME,create=SECTORS`, `serial:host`, `serial:echo` |
 | `data-debug="FILES"` | files the debugger reads, beside the page, separated by commas |
-| `data-play[="TEXT"]` | a Play button first |
+| `data-play[="TEXT"]` | a Play button first, with the V32 logo, the title and the version of v32emu |
+| `data-picture="FILE"` | with `data-play`: a picture of the game, faded behind the button |
 | `data-storage="NAME"` | where cards, disks and BIOS are kept: pages with the same name share them. Without it, each folder has its own |
 | `data-whole` | the emulator fills the page and sets the page's title |
 | `data-title="TEXT"` | that title |
@@ -267,7 +268,7 @@ full `https://` address.
 
 The other options set the attributes of the same names: `--features LIST` (write `--features=-panel,-trace` with the `=`,
 or the `-` is taken for an option), `--bios`, `--card`, `--keyboard N`, `--mouse N`, `--dev N=SPEC` (the file of a
-`storage:` goes where the cartridge goes), `--fixed-rng N`, `--play`, `--title`, `--lang`, and `-o PAGE.html`.
+`storage:` goes where the cartridge goes), `--fixed-rng N`, `--play`, `--picture FILE`, `--title`, `--lang`, and `-o PAGE.html`.
 `--embed FILE` names the `embed.js` to put inside when it is neither beside the script nor in `../build/web`.
 
 `--debug` collects `NAME.*.debug`, `.vars` and `.sym` and all `.c`, `.h`, `.asm` and `.lua` files from the cartridge's

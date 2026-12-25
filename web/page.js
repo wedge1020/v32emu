@@ -9,7 +9,7 @@
 (() => {
 const box = document.querySelector('[data-v32emu]') || document.body.appendChild(document.createElement('div'));
 const set = { ...box.dataset };                        // cart, bios, card, features, fixedRng, hostMath, turbo, storage, options, title,
-                                                       // keyboard, mouse, dev-0 to dev-3, debug, play
+                                                       // keyboard, mouse, dev-0 to dev-3, debug, play, picture
 if ('options' in set)                                  // the page lets its address choose: ?cart=game.v32&features=-panel
   for (const [k, v] of new URLSearchParams(location.search)) set[k.replace(/-(.)/g, (m, c) => c.toUpperCase())] = v;
 
@@ -28,12 +28,14 @@ const style = document.createElement('style');
 style.textContent = V32EMU_CSS;
 document.head.append(style);
 const button = (f, id, text, title) => has(f) ? `<button data-id="${id}" title="${title || ''}">${text}</button>` : '';
+// before a page's own cartridge, with data-play: the logo, the game's name, its picture faded behind them, the version
+const splash = 'play' in set && !!set.cart, LOGO = '<svg class="logo" viewBox="0 0 15 5" role="img" aria-label="V32" shape-rendering="crispEdges"><path d="M0 0h1v1h-1zM4 0h1v1h-1zM0 1h1v1h-1zM4 1h1v1h-1zM0 2h1v1h-1zM4 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1zM2 4h1v1h-1z"/><path class="n" d="M6 0h1v1h-1zM7 0h1v1h-1zM8 0h1v1h-1zM9 0h1v1h-1zM9 1h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM9 3h1v1h-1zM6 4h1v1h-1zM7 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM11 0h1v1h-1zM12 0h1v1h-1zM13 0h1v1h-1zM14 0h1v1h-1zM14 1h1v1h-1zM11 2h1v1h-1zM12 2h1v1h-1zM13 2h1v1h-1zM14 2h1v1h-1zM11 3h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM13 4h1v1h-1zM14 4h1v1h-1z"/></svg>';
 box.innerHTML = `
 <div class="screen">
   <canvas id="canvas" tabindex="0" aria-label="${tr('Vircon32 screen')}"></canvas>
   <div class="loading" data-id="loading" role="status" hidden><span></span><progress></progress></div>
   <button class="quiet" data-id="quiet" hidden>${tr('Click for sound')}</button>
-  <div class="start" data-id="start">${button('open', 'open', tr('Open a cartridge (.v32)')).replace('<button', '<button class="main"')}<p data-id="hint">${tr('Loading the emulator…')}</p></div>
+  <div class="start${splash ? ' splash' : ''}" data-id="start">${splash ? `<img data-id="picture" alt="" hidden>${LOGO}<h2 data-id="name"></h2>` : ''}${button('open', 'open', tr('Open a cartridge (.v32)')).replace('<button', '<button class="main"')}<p data-id="hint">${tr('Loading the emulator…')}</p>${splash ? `<small>v32emu ${V32EMU_VERSION}</small>` : ''}</div>
 </div>
 ${has('pad') ? `<div class="pad" aria-label="${tr('On-screen gamepad')}">
   <div><button data-b="9">L</button><button data-b="2">▲</button><span></span><button data-b="0">◀</button><button data-b="3">▼</button><button data-b="1">▶</button></div>
@@ -139,13 +141,23 @@ async function fetchBytes(url, progress) {
   try { const r = await fetch(url, { cache: 'no-cache' }); if (r.ok) return progress ? await follow(r, progress) : new Uint8Array(await r.arrayBuffer()); } catch (e) {}
   return null;
 }
+const cartTitle = b => signature(b) === 'V32-CART' ? new TextDecoder().decode(b.subarray(16, 80)).split('\0')[0].trim() : '';
+const named = b => { if (splash && !$('name').textContent) $('name').textContent = cartTitle(b); };
+if (splash) {
+  $('name').textContent = set.title || '';             // else the cartridge's own title, once its first bytes are here
+  if (set.picture) {
+    const built = (window.v32files || {})[set.picture], p = $('picture');
+    p.onload = () => p.hidden = false;                 // one that is missing leaves the plain background
+    p.src = built ? `data:image/${/\.svg$/i.test(set.picture) ? 'svg+xml' : 'png'};base64,${built}` : set.picture;
+  }
+}
 async function follow(r, progress) {                   // the bytes, telling how many have come
   const total = r.headers.get('Content-Encoding') ? 0 : +r.headers.get('Content-Length') || 0, parts = [];
   let n = 0;
   for (const from = r.body.getReader(); ;) {
     const { done, value } = await from.read();
     if (done) break;
-    parts.push(value); n += value.length; progress(n, n <= total ? total : 0);
+    parts.push(value); n += value.length; if (parts.length === 1 && n >= 80) named(value); progress(n, n <= total ? total : 0);
   }
   const all = new Uint8Array(n); n = 0;
   for (const p of parts) { all.set(p, n); n += p.length; }
@@ -169,7 +181,7 @@ async function started() {
   if ('play' in set && set.cart) await new Promise(go => {      // a click first: only then do browsers let a page make a sound
     const b = document.createElement('button'); b.className = 'main'; b.textContent = set.play || tr('Play');
     b.onclick = () => { b.remove(); go(); };
-    hint(''); $('start').prepend(b); b.focus();
+    hint(''); $('hint').before(b); b.focus();
   });
   // the BIOS: the page's, else the one this browser was given, else StubBios
   let bios = await first.bios;
@@ -184,7 +196,7 @@ async function started() {
 
 // The page's own cartridge begins to load with the page, beside the emulator. If it is not there yet when the emulator is,
 // the BIOS starts all the same, as if it were, and waits for it only when it gets to it
-const fetchCart = () => { const name = stem(base(set.cart)), l = { bytes: null, done: false }; loading(name); l.coming = fetchBytes(set.cart, (n, total) => loading(name, n, total)).then(b => { l.done = true; loading(''); return l.bytes = b; }); return l; };
+const fetchCart = () => { const name = stem(base(set.cart)), l = { bytes: null, done: false }; loading(name); l.coming = fetchBytes(set.cart, (n, total) => loading(name, n, total)).then(b => { l.done = true; loading(''); if (b) named(b); return l.bytes = b; }); return l; };
 const first = { cart: set.cart ? fetchCart() : null, bios: set.bios ? fetchBytes(set.bios) : null };
 let loads = 0;
 async function loadCart() {                            // and its card the first time
