@@ -5,3 +5,5 @@ tests/build/
 *.memc
 /v32sim/
 /webfiles/
+/webzip/
+/sdl3-kept/

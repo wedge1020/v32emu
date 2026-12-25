@@ -1,7 +1,7 @@
 name: CI
 
-# On every push: the program on Linux (gcc and clang), macOS and Windows with the short test, the translations, and the web build with
-# the IDE and its tests in Node. Everything else is in release-builds.yml
+# On every push: the program on Linux (gcc and clang) and Windows with the short test, the CMake build, and the translations. macOS is in
+# ci-macos.yml, and everything else in release-builds.yml
 on:
   push:
     branches: ['**']
@@ -26,7 +26,6 @@ jobs:
         include:
           - { name: 'Linux (gcc)', runner: ubuntu-latest, cc: gcc }
           - { name: 'Linux (clang)', runner: ubuntu-latest, cc: clang }
-          - { name: 'macOS', runner: macos-latest, cc: clang }
           - { name: 'Windows (UCRT64), with SDL3', runner: windows-latest, cc: gcc, windows: true }
     defaults:
       run:
@@ -44,6 +43,13 @@ jobs:
       - name: The program with its window
         if: matrix.windows
         run: make CC=gcc WINL="-lws2_32 -lpthread"
+  cmake:
+    name: CMake
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: sh tools/fetch.sh -b "${{ github.ref_name == 'main' && 'auto' || 'dev' }}" -d . v32sim
+      - run: cmake -S . -B build/cmake -DV32EMU_DESKTOP=OFF && cmake --build build/cmake --parallel && ctest --test-dir build/cmake --output-on-failure
   texts:
     name: Translations, documents, links
     runs-on: ubuntu-latest

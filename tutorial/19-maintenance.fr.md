@@ -341,6 +341,7 @@ Puis, dans les Actions du dépôt, lancez-le avec ces entrées :
 | `build_type` | `test` | `test` compile, teste et garde les zips deux jours, nommés `...-test`. `release` fait en plus la publication. Lancez d’abord `test` |
 | `tools_branch` | `dev` | la branche de v32sim, des compilateurs et de v32ref ; là où un dépôt n’en a pas de ce nom, sa branche habituelle |
 | `publish_release` | désactivée | désactivée, elle laisse un brouillon à relire ; activée, elle publie aussitôt |
+| `with_macos` | activée | désactivée, elle omet les paquets macOS : pour les jours où GitHub n’a pas de Mac libre |
 
 Une publication reçoit l’étiquette `v` suivie de la version, sur le commit qui a été compilé, et c’est une pré-publication si la version finit par `-dev`. Relancée pour la même version, elle remplace les zips.
 
@@ -348,9 +349,19 @@ Ce qui arrête une publication :
 
 - pas de version utilisable, pas de section pour elle dans `CHANGES.md`, pas de `release-notes.md`, ou un `make langcheck` qui échoue (lors d’une exécution de test, les trois derniers sont des avertissements)
 - un test qui échoue, des pages web ou d’un système obligatoire
-- un paquet manquant : web, Windows x86_64, macOS (les deux), Linux x86_64 et arm64 sont obligatoires
+- un paquet manquant : web, Windows x86_64, Linux x86_64 et arm64 sont obligatoires
 
 Windows sur ARM, le Raspberry Pi 32 bits et OpenBSD sont facultatifs : s’ils échouent, la publication se fait sans eux.
+
+macOS est facultatif aussi. GitHub a parfois trop peu de Mac : une tâche attend alors, et est annulée sans avoir commencé. La publication se fait sans ces paquets, et l’exécution le dit. Faites-les sur un Mac, depuis le même commit, avec le zip web du brouillon à côté :
+
+```sh
+make release-build WEBFILES=v32emu-VERSION-web.zip                      # pour ce type de Mac
+make release-build WEBFILES=v32emu-VERSION-web.zip MAC_ARCH=x86_64      # sur Apple silicon : pour Intel
+make release-upload                                                     # les deux, et leurs sommes
+```
+
+Pour la même raison, le test quotidien sur macOS a son propre workflow, `ci-macos.yml` : sa file d’attente n’annule pas `ci.yml`.
 
 Les mêmes paquets peuvent se faire à la main, pour le système où vous êtes :
 

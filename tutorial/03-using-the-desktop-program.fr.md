@@ -147,7 +147,8 @@ Le débogueur est le code même de v32sim et répond en anglais, comme la plupar
 | F7, F8 | active et désactive l’enregistrement ; place un marqueur |
 | F9 | débogueur : arrêter, ou continuer |
 | F10, Maj+F10, Ctrl+F10 | débogueur : `next`, `step`, `finish` |
-| F11 | active et désactive le plein écran |
+| F11, Ctrl+F | plein écran, et retour à la fenêtre telle qu’elle était |
+| Ctrl+1, Ctrl+2, Ctrl+3 ... | la fenêtre à 640 x 360 fois 1, 2, 3 (jusqu’à 9), depuis le plein écran aussi. Ce qui ne tient pas sur l’écran devient le plus grand qui tient. Avec un v32kbd : Ctrl+Alt+1, etc. |
 | Ctrl+Alt+K, Ctrl+Alt+M | passer le v32kbd ou le v32mouse au port suivant |
 | Échap | le [menu](#le-menu) ; Échap de nouveau reprend le jeu |
 | Ctrl+Échap | le menu, aussi quand le programme ou le débogueur a le clavier |

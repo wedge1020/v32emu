@@ -15,6 +15,9 @@ Cada parte que no está escrita en este repositorio, de dónde viene y qué orde
 | `make test` | ejecuta la prueba corta | lo que necesita `make headless` |
 | `make dist` | un zip de los programas, como los de las publicaciones | lo que `make` haya producido, zip |
 | `make dist-web` | un zip de las páginas web | lo que `make web ide` haya producido, zip |
+| `make release-build` | [el paquete de este sistema](#paquetes), de principio a fin | también CMake, curl, zip, unzip; Emscripten o el zip web de la publicación para el IDE |
+| `make release-upload` | lo pone en la publicación en GitHub | `gh`, de GitHub |
+| [CMake](#cmake) | `v32emu`, `v32emu-headless` | CMake 3.16, SDL3, v32sim |
 | `make web-headless` | `v32emu-headless.js` para Node | Emscripten, v32sim |
 | `make web` | las páginas del emulador | además, SDL3 compilada para la web |
 | `make ide` | las páginas del IDE | además, los árboles de código fuente de los lenguajes que entren (`LANGS=`), y v32opt salvo con `V32OPT=` |
@@ -24,7 +27,7 @@ Cada parte que no está escrita en este repositorio, de dónde viene y qué orde
 | `tools/editor.sh` | `ide/editor.js` e `ide/vi.js`, que ya están en el repositorio | Node con npm, y la red |
 | `tools/fetch.sh` | clones de v32sim, los compiladores y v32ref, uno al lado del otro | git, y la red |
 
-`python3` no hace falta para `make` ni para `make headless`. El Makefile no descarga nada.
+`python3` no hace falta para `make` ni para `make headless`. El Makefile descarga una sola cosa, las fuentes de SDL3, para `make sdl3-web` y `make release-build`.
 
 ## Herramientas
 
@@ -123,6 +126,27 @@ make web ide V32REF=../v32ref && make dist-web                 # build/dist/v32e
 
 `make dist` copia lo que `make` haya producido, quita los símbolos a los programas y dispone el zip como las demás v32tools, para descomprimirlo en `Vircon32/v32tools/`: los dos programas, `StubBios.v32` y `v32page.py` en `library/v32emu/`, los documentos en `docs/v32emu/`, las licencias (también la de SDL3, cuando va dentro). `make dist-web` crea una carpeta para un servidor web, con `library/` si los tutoriales están en `build/web/`. Da a `make web` y `make ide` las variables que necesitan siempre (`SDL3_WEB=` y demás). `DISTNAME=` y `WEBNAME=` dan otros nombres a los zips.
 
+**`make release-build`** hace el paquete del sistema en que se ejecuta de principio a fin, como el workflow de publicación, que ejecuta el mismo script (`tools/release-build.sh`). Mete SDL3 en el programa (se compila una vez y se guarda en `~/.cache/v32emu`), pasa las pruebas, mira qué necesita el programa a su lado, hace el zip y prueba lo que hay en él. Sus objetos están en `build/release`, así que lo que `make` haya construido se queda como está.
+
+- Las páginas del IDE: las hace `make web ide`, o `WEBFILES=v32emu-VERSION-web.zip` las toma del paquete web de la publicación, con lo que son los mismos archivos que en los demás paquetes. `WITHOUT_IDE=1` prescinde de ellas.
+- En un Mac con Apple silicon, `MAC_ARCH=x86_64` hace el paquete para Intel (sus pruebas necesitan Rosetta). Los dos necesitan macOS 11 o posterior.
+- En Linux el programa necesita la biblioteca de C del sistema donde se hizo, o una posterior. Por eso el workflow usa Debian 12.
+
+**`make release-upload`** pone los paquetes de esta versión que haya en `build/dist` (o `FILES=`) en la publicación en GitHub, también si es un borrador, y sus sumas en su `SHA256SUMS.txt`. Pregunta antes, y necesita [`gh`](https://cli.github.com) con la sesión iniciada.
+
+## CMake
+
+```
+cmake -S . -B build/cmake
+cmake --build build/cmake
+ctest --test-dir build/cmake
+cmake --install build/cmake
+```
+
+Una alternativa al Makefile, sin nada en común salvo las fuentes. Compila los dos programas, con el núcleo de v32sim; imágenes, sonido y memoria son iguales hasta el último bit. Encuentra SDL3 por sus propios archivos de CMake o por pkg-config; `-DCMAKE_PREFIX_PATH=PREFIX` nombra una hecha con `tools/sdl3-native.sh`. Sin SDL3, o con `-DV32EMU_DESKTOP=OFF`, solo se construye `v32emu-headless`. `-DV32SIM_DIR=DIR` dice dónde está v32sim. En Windows usa MSYS2, como [arriba](#windows).
+
+Lo que se hace con Emscripten y Python sigue siendo del Makefile. Los objetivos `web`, `ide`, `sdl3-web` y `release-build` lo llaman, con las opciones de `-DV32EMU_MAKE_ARGS="V32REF=../v32ref"`.
+
 ## Los tutoriales en el IDE
 
 `make ide V32REF=../v32ref` ejecuta `tools/library.py` de v32ref y pone las páginas, las imágenes y los ejemplos en `library/` junto a `ide.html`. Requiere v32ref 20261224 o posterior. Son archivos de v32ref, no parte de `ide.js`; ver [IDE.es.md](IDE.es.md#leer-junto-al-programa).
@@ -133,8 +157,8 @@ make web ide V32REF=../v32ref && make dist-web                 # build/dist/v32e
 
 | árbol | qué se usa | ¿hay que compilarlo antes? |
 |---|---|---|
-| `V32CC` v32cc (C, C++, C#, BASIC) | el compilador; sus cabeceras y la biblioteca de C, compilada por el v32cc nativo | sí, de forma nativa |
-| `V32AS` v32as (en todo IDE) | el ensamblador y sus archivos incluidos | solo para la biblioteca de v32cc: esa necesita el v32as nativo |
+| `V32CC` v32cc (C, C++, C#, BASIC) | el compilador; sus cabeceras y la biblioteca de C, compilada por el v32cc nativo | sí; lo hace `make ide` |
+| `V32AS` v32as (en todo IDE) | el ensamblador y sus archivos incluidos | sí, por su analizador generado; lo hace `make ide` |
 | `V32LUA` v32lua | el compilador y `lib/`; `v32synth.c`, para el sonido en **todo** IDE; su documento de la API, para completar | no, pero su analizador generado tiene que estar (`src/parser.c`, `src/lexer.c`: `make` en él una vez) |
 | `V32CS` v32cs | el compilador y `lib/v32cs/` | no |
 | `V32CXX` v32c++ y v32c | el compilador, `v32/` y `libc/` | lo mismo |

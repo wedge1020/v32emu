@@ -6,6 +6,8 @@
 #include "v32core.h"
 #include "devices.h"
 #include "v32debug.h"
+#undef VERSION                                     // v32sim's, from its headers
+#include "version.h"
 
 static FILE *stats;
 

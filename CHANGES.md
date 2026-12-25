@@ -1,5 +1,13 @@
 # Changes
 
+## 20261225-dev, fifth build
+- **Ctrl+1, Ctrl+2, Ctrl+3 (to 9)** set the size of the window, **Ctrl+F** is full screen and back to the size before, as in the stock emulator (Ctrl+Alt with a v32kbd in use).
+- **`make ide` builds v32as and v32cc itself** if they stand beside this folder. `BUILD_TOOLS=` : not.
+- **CMake**: `CMakeLists.txt` builds, tests, installs and uninstalls the two programs; the targets web, ide, sdl3-web and release-build call the Makefile.
+- **`make release-build`** makes this system's release package from start to end, with the script that the release workflow runs too; **`make release-upload`** adds it to the release on GitHub, with its checksum. New: `tools/release-build.sh`, `tools/release-upload.sh`, `tools/sdl3-fetch.sh`.
+- Workflows: macOS has its own, `ci-macos.yml`, and in a release its packages are optional (`with_macos`). A queue without Macs no longer cancels the rest. CI also builds with CMake.
+- Fixed: `v32emu-headless --version` showed v32sim's version, which would have stopped a release.
+
 ## 20261225-dev, fourth build
 - **`make sdl3-web`** fetches SDL3 and compiles it for WebAssembly, once, into `~/sdl3-web`; `make web` and `make ide` look there when `SDL3_WEB` is not given, and say what to do if it is not there (before: a linker error about `/lib/libSDL3.a`).
 - The other tools' trees are found as `../NAME.git` too, not only as `../NAME`.

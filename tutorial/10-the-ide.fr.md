@@ -51,7 +51,7 @@ Le `Makefile` attend les projets côte à côte. Chacun a une variable pour indi
 
 Le `Makefile` demande des arbres d’outils datés du 20261224 ou plus récents. `LANGS="c asm"` n’inclut que certains langages, donne un `ide.js` plus petit et ne demande que les arbres de ces langages, plus v32as et v32lua ([chapitre 21](21-configuring-the-ide.fr.md#ce-que-make-ide-y-met)). Les pages de ce chapitre ont été produites avec v32cc et v32as `20261220-dev`, v32lua, v32cs et v32c++ `20261223-dev`, V32BASIC `20261222-dev` et MEDIAtoVIRCON `20261221-dev`.
 
-La raison pour laquelle deux arbres demandent d’abord une compilation native : les bibliothèques C de v32cc sont des archives d’objets Vircon32, produites en exécutant v32cc lui-même, et l’analyseur syntaxique de v32as est du code généré. La compilation de l’IDE traduit du C en WebAssembly ; elle n’exécute pas les étapes natives des autres projets.
+La raison pour laquelle deux arbres demandent d’abord une compilation native : les bibliothèques C de v32cc sont des archives d’objets Vircon32, produites en exécutant v32cc lui-même, et l’analyseur syntaxique de v32as est du code généré. La compilation de l’IDE traduit du C en WebAssembly ; elle n’exécute pas les étapes natives des autres projets. C’est pourquoi `make ide` lance d’abord `make` dans ces deux-là, sans aucune des options qu’on lui donne ; `BUILD_TOOLS=` s’en passe.
 
 Un arbre absent ou non préparé est signalé par son nom. Les vérifications sont des lignes comme celle-ci, tirée du `Makefile` :
 
@@ -62,8 +62,6 @@ Un arbre absent ou non préparé est signalé par son nom. Les vérifications so
 ### La ligne make
 
 ```sh
-make -C ../v32as
-make -C ../v32cc
 make ide SDL3_WEB=$HOME/sdl3-web
 ```
 

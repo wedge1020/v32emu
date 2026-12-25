@@ -147,7 +147,8 @@ El depurador es el propio código de v32sim y responde en inglés, como la mayor
 | F7, F8 | activar y desactivar la grabación; poner un marcador |
 | F9 | depurador: detener, o continuar |
 | F10, Shift+F10, Ctrl+F10 | depurador: `next`, `step`, `finish` |
-| F11 | activar y desactivar la pantalla completa |
+| F11, Ctrl+F | pantalla completa, y vuelta a la ventana como estaba |
+| Ctrl+1, Ctrl+2, Ctrl+3 ... | la ventana a 640 x 360 por 1, 2, 3 (hasta 9), también desde la pantalla completa. Lo que no cabe en la pantalla pasa a ser lo mayor que cabe. Con un v32kbd: Ctrl+Alt+1, etc. |
 | Ctrl+Alt+K, Ctrl+Alt+M | pasar el v32kbd o el v32mouse al puerto siguiente |
 | Esc | el [menú](#el-menú); Esc otra vez sigue con el juego |
 | Ctrl+Esc | el menú, también mientras el programa o el depurador tienen el teclado |

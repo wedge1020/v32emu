@@ -34,6 +34,8 @@ sudo make sysinstall        # for everyone: /usr/local/bin and /usr/local/Vircon
 make install                # or for you alone: ~/bin and ~/.local/lib/v32emu/
 make test                   # a short test that needs nothing else
 make dist                   # a zip as the releases have it
+make release-build          # this system's package from start to end, tested, as the release workflow makes it
+cmake -S . -B build/cmake && cmake --build build/cmake     # the programs with CMake instead (docs/BUILD.md)
 
 make sdl3-web               # once: SDL3 for the web, with Emscripten, into ~/sdl3-web (SDL3_WEB=PREFIX: elsewhere). The SDL3 of Homebrew or the system is not for this
 make web                    # build/web/
@@ -90,7 +92,7 @@ file and load it back). The browser page starts with StubBios, and remembers ano
 | A, B | X, Z | X, Y | S, A |
 | L, R | Q, W | | |
 
-Controllers take gamepads 1 to 4 in the order found; the menu gives each its own gamepad, and v32emu remembers it. F2 restarts, **F3 shows CPU and GPU load over the picture** (not in a browser), F6 to F8 are described below, F11 is full screen, **Esc opens the menu** (not in a browser, whose page has its buttons).
+Controllers take gamepads 1 to 4 in the order found; the menu gives each its own gamepad, and v32emu remembers it. F2 restarts, **F3 shows CPU and GPU load over the picture** (not in a browser), F6 to F8 are described below, F11 or Ctrl+F is full screen and back, Ctrl+1, Ctrl+2, Ctrl+3 (to 9) make the window so many times the console's 640 x 360, **Esc opens the menu** (not in a browser, whose page has its buttons).
 
 ## The menu
 

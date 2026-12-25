@@ -51,7 +51,7 @@ The `Makefile` expects the projects side by side. Each has a variable for anothe
 
 The `Makefile` asks for tool trees dated 20261224 or later. `LANGS="c asm"` puts in only these languages. That makes a smaller `ide.js`, and only the trees of these languages are needed, plus v32as and v32lua ([chapter 21](21-configuring-the-ide.md#what-make-ide-puts-in)).
 
-The reason two trees need a native build first: the C libraries of v32cc are Vircon32 object archives, made by running v32cc itself, and v32as's parser is generated code. The IDE's build compiles C to WebAssembly; it does not run the native steps of other projects.
+The reason two trees need a native build first: the C libraries of v32cc are Vircon32 object archives, made by running v32cc itself, and v32as's parser is generated code. The IDE's build compiles C to WebAssembly; it does not run the native steps of other projects. `make ide` therefore runs `make` in these two first, with none of the options given to it; `BUILD_TOOLS=` leaves that out.
 
 A missing or unprepared tree is reported by name. The checks are lines such as this one from the `Makefile`:
 
@@ -62,8 +62,6 @@ A missing or unprepared tree is reported by name. The checks are lines such as t
 ### The make line
 
 ```sh
-make -C ../v32as
-make -C ../v32cc
 make ide SDL3_WEB=$HOME/sdl3-web
 ```
 
