@@ -123,6 +123,9 @@ try:
         if pictures: p.screenshot(path=pictures + '/local-fresh.png')
         by('add').click(); p.locator('dialog [name=name]').fill('gfx/ship.png'); p.locator('dialog button[value=yes]').click(); check('a picture is made on the disk', until(lambda: os.path.exists(HOME + '/.local/v32emu/projects/fresh/gfx/ship.png')))
         by('rename').click(); p.locator('dialog [name=name]').fill('gfx/boat.png'); p.locator('dialog button[value=yes]').click(); check('... and renamed', until(lambda: os.listdir(HOME + '/.local/v32emu/projects/fresh/gfx') == ['boat.png']))
+        by('manage').click(); p.locator('dialog [name=which][value=three]').check(); check('Projects: with their folders', third in p.locator('dialog').inner_text(), p.locator('dialog').inner_text()); p.locator('dialog button[value=yes]').click(); time.sleep(.3)
+        check('... which stay', 'stay as they are' in p.locator('dialog').inner_text() and 'no way back' not in p.locator('dialog').inner_text(), p.locator('dialog').inner_text()); p.locator('dialog button[value=yes]').click()
+        check('... one leaves the list, not the disk', until(lambda: 'three' not in by('projects').locator('option').all_text_contents()) and os.path.exists(third + '/main.c') and by('projects').input_value() == 'fresh', by('projects').text_content())
         p2 = context.new_page(); p2.goto(shown.split('#')[0]); check('without the key a page says so', until(lambda: 'v32emu --ide' in (p2.locator('dialog').text_content() or ''))); p2.close()
 
         e.end(); check('Ctrl+C ends it', e.p.returncode == 0, e.p.returncode); check('the page says that it has ended', until(lambda: 'not running' in by('saved').text_content()), by('saved').text_content())

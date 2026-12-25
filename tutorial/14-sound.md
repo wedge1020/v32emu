@@ -276,6 +276,8 @@ The start of one second of a 440 Hz tone, as the builder packs it:
 5633322d56534e4444ac000000000000
 b500b500690169011d021d02 ...
 ```
+A `.vsnd` file in a project goes into the cartridge as it is. The sound editor opens it, and saves it as `.vsnd` again.
+
 
 `0x0000ac44` is 44100. The first pair is silent, the next is 181 on both sides. There is no loop information in the file: loop
 points are set by the program, through the sound processor's ports.

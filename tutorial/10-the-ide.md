@@ -191,7 +191,7 @@ The list shows the files in groups. The names of the folders play no part in it,
 | **Data** | everything else: levels and tables of your own |
 | **Project files** | `Makefile`, build scripts, a ROM definition in XML, texts |
 
-The first three are there in an empty project too, each with a **+** of its own that begins with its kinds. A click on a group's name folds it.
+The first three are there in an empty project too, each with a **+** of its own that offers only what belongs there, and for Program also **Other**. A click on a group's name folds it.
 
 Take a project laid out like this:
 
@@ -415,6 +415,8 @@ Every other file is read, whatever its extension, because a program may be built
 The automated test of the IDE exercises Open folder with the browser's private file system standing in for a disk folder, and Import folder with the interface removed. The real folder dialog was not tried for this chapter. Users report that the IDE works on Windows, and on macOS in Safari and Chrome; its author has tried Chromium and Firefox on Linux.
 
 ## Storage and its limits
+
+To clear out projects you are done with, press **Projects…**: it lists them all, says which came from the tutorials and whether you changed them, and deletes those you tick. One at a time goes in **Options…** too.
 
 Without an opened folder, projects live in **IndexedDB**, a key-value database that the browser keeps on the visitor's disk, inside the browser profile. What separates one site's data from another's is the **origin**: scheme, host and port of the page's address. Compare it with a Unix user's home directory that other users cannot read, with this difference: there are no permissions finer than that. Every page of one origin can open every database of the origin.
 

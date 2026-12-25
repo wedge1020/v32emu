@@ -258,7 +258,7 @@ rule off: with `data-fixed='{"optimize":""}'` there is no optimizer, whatever th
 | Name | In the dialog | Shown for | What it does to the command lines |
 |---|---|---|---|
 | `name` | text | all | renames the project; no effect on the build |
-| `delete` | tick | all | deletes the project (not the files of an opened folder) |
+| `delete` | tick | all | deletes the project (not the files of an opened folder); without it there is no **Projects…** either |
 | `stock` | tick | C | `v32cc --stock-mode`, and only `main.c` or the first `.c` file, with what it includes |
 | `hosted` | tick | C | `v32cc --hosted` |
 | `v32c` | tick | C, if built with `cpp` | C goes to `v32c++` first; `stock` and `hosted` are then not used |

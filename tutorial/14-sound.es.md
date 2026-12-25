@@ -276,6 +276,8 @@ El comienzo de un segundo de un tono de 440 Hz, tal como lo empaqueta el constru
 5633322d56534e4444ac000000000000
 b500b500690169011d021d02 ...
 ```
+Un archivo `.vsnd` del proyecto va al cartucho tal como está. El editor de sonidos lo abre y lo vuelve a guardar como `.vsnd`.
+
 
 `0x0000ac44` es 44100. El primer par es silencio, el siguiente es 181 en los dos lados. El archivo no contiene información de bucle: los
 puntos de bucle los fija el programa, a través de los puertos del procesador de sonido.

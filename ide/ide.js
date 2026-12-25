@@ -44,6 +44,7 @@ box.innerHTML = `
 <header>
   <button data-id="read" aria-pressed="false" title="${tr('The tutorials, beside your program')}">${tr('Tutorials')}</button>
   <select data-id="projects" aria-label="${tr('Project')}"></select>
+  <button data-id="manage" title="${tr('All your projects: delete those that are done with')}">${tr('Projects…')}</button>
   <button data-id="new" title="${tr('A new project')}">${tr('New…')}</button>
   <button data-id="import" title="${tr('Files of this computer: sources, pictures, sounds, MIDI; or a .zip with a project')}">${tr('Import…')}</button>
   <button data-id="folder" title="${tr('Work on a folder of this computer: files are read from it and saved to it')}" hidden>${tr('Open folder…')}</button>
@@ -76,6 +77,7 @@ box.innerHTML = `
 <input type="file" data-id="pickfolder" webkitdirectory hidden>
 <dialog data-id="ask"><form method="dialog"></form></dialog>`;
 if (!may.projects) box.querySelector('[data-id=projects]').hidden = true;
+if (!may.projects || !may.options || !shown.includes('delete')) box.querySelector('[data-id=manage]').hidden = true;
 for (const [a, id] of [['new', 'new'], ['import', 'import'], ['export', 'zip'], ['options', 'options'], ['get', 'rom'], ['build', 'build'], ['add', 'add'], ['wide', 'wide'], ['log', 'log'], ['read', 'read']]) if (!may[a] || a === 'read' && !PART('reader')) box.querySelector(`[data-id=${id}]`).hidden = true;
 const parts = Object.fromEntries([...box.querySelectorAll('[data-id]')].map(e => [e.dataset.id, e]));      // the emulator, added later, has ids of its own
 const $ = id => parts[id], on = (id, f) => { $(id).onclick = f; };
@@ -149,6 +151,7 @@ async function save() {
   const list = [...dirty]; dirty.clear();
   try {
     for (const f of list) if (files[f]) { if (folder) await toDisk(f); else await kept.put(name, f, files[f]); }
+    if (list.length && about.example && !about.edited) { about.edited = true; remember(); }
     $('saved').textContent = list.length ? tr('saved') : '';
   } catch (e) { for (const f of list) dirty.add(f); $('saved').textContent = tr('could not save: {0}', e.message || e); }
 }
@@ -222,12 +225,27 @@ function nameFor(name) {
   setTimeout(() => tell(tr('Saved as {0}', n), tr('{0} is unchanged. Where the program names it, write {1} to use the edited sound.', opened.f, n)));
   return instead[opened.f] = n;
 }
-const also = { audio: sounds, error: t => tell(tr('Not possible'), t), language: () => language(), changed: (data, given) => { const name = nameFor(given), fresh = !files[name]; changedElsewhere(name, typeof data === 'string' ? bytes(data) : data); editor.forget(name); if (fresh) listFiles(); } };
+const also = { audio: sounds, error: t => tell(tr('Not possible'), t), language: () => language(), changed: async (data, given) => { const name = nameFor(given), whole = typeof data === 'string' ? bytes(data) : await vircon.made(name, data), fresh = !files[name]; changedElsewhere(name, whole); editor.forget(name); if (fresh) listFiles(); } };
+// The console's own files are edited as what they were made from, and written as what they are: pictures as PNG, sounds as WAV
+const vircon = {
+  pack(sign, words, data) { const b = new Uint8Array(8 + 4 * words.length + data.length), v = new DataView(b.buffer); b.set(bytes(sign)); words.forEach((w, i) => v.setUint32(8 + 4 * i, w, true)); b.set(data, 8 + 4 * words.length); return b; },
+  picture(b) {                                          // null: not a whole texture
+    const v = new DataView(b.buffer, b.byteOffset, b.length); if (b.length < 20 || text(b.subarray(0, 8)) !== 'V32-VTEX') return null;
+    const width = v.getUint32(8, true), height = v.getUint32(12, true); return width && height && width <= 1024 && height <= 1024 && b.length >= 16 + 4 * width * height ? { width, height, data: b.slice(16, 16 + 4 * width * height) } : null;
+  },
+  samples(b) { const v = new DataView(b.buffer, b.byteOffset, b.length); if (b.length < 12 || text(b.subarray(0, 8)) !== 'V32-VSND') return null; const n = v.getUint32(8, true); return b.length >= 12 + 4 * n ? new Int16Array(b.slice(12, 12 + 4 * n).buffer) : null; },
+  async made(name, data) {                              // what an editor hands over, as the file it is for
+    if (/\.vtex$/i.test(name)) { const p = await V32BUILD.png(data); return this.pack('V32-VTEX', [p.width, p.height], p.data); }
+    return /\.vsnd$/i.test(name) ? this.pack('V32-VSND', [(data.length - 44) / 4], data.subarray(44)) : data;
+  },
+  async png(f) { const p = /\.vtex$/i.test(f) && this.picture(files[f]); return p ? V32PIXELS.encode(p) : files[f]; },
+  wav(f) { const s = /\.vsnd$/i.test(f) && this.samples(files[f]); return s ? V32AUDIO.wav(s) : files[f]; }
+};
 const studios = {
-  pixels: { files: /\.png$/i, make: at => V32PIXELS.make(at, { ...also, regions: regionsChanged }), show: (s, f) => s.show(f, files[f], files[stem(f) + '.regions'] && text(files[stem(f) + '.regions'])) },
+  pixels: { files: /\.(png|vtex)$/i, make: at => V32PIXELS.make(at, { ...also, regions: regionsChanged }), show: async (s, f) => s.show(f, await vircon.png(f), files[stem(f) + '.regions'] && text(files[stem(f) + '.regions'])) },
   tone: { files: /\.tone$/i, make: at => V32TONE.make(at, { ...also, wav: (data, name) => addFile(folderOf(opened.f) + name, data), edit: (name, line) => { showFile(name, true); editor.go(line || 1); } }), show: (s, f) => s.show(f, text(files[f])) },
   tiles: { files: /\.tmx$/i, make: at => V32TILES.make(at, { ...also, files: () => files, stock: () => language() === 'c' && !!chosen().stock }), show: (s, f) => s.show(f, files[f]) },
-  wave: { files: /\.(wav|ogg|mp3|flac|aiff?|opus|m4a|aac|wma|au|voc)$/i, make: at => V32WAVE.make(at, also), show: (s, f) => s.show(f, files[f]) }
+  wave: { files: /\.(wav|vsnd|ogg|mp3|flac|aiff?|opus|m4a|aac|wma|au|voc)$/i, make: at => V32WAVE.make(at, also), show: (s, f) => s.show(f, vircon.wav(f)) }
 };
 const folderOf = f => f.replace(/[^/]*$/, ''), studioOf = f => locked(f) ? undefined : EDITORS.find(k => studios[k].files.test(f));
 const studio = k => { const s = studios[k]; if (!s.at) { s.at = $('art').appendChild(el(`<div class="studio" data-studio="${k}"></div>`)); s.it = s.make(s.at); } return s.it; };
@@ -327,7 +345,7 @@ function listFiles() {
   const l = Object.keys(files).sort((a, b) => a.includes('/') - b.includes('/') || (a < b ? -1 : 1)), can = { program: may.add, graphics: may.add && TYPES().some(t => t.group === 'graphics'), sound: may.add && TYPES().some(t => t.group === 'sound') };
   $('files').innerHTML = GROUPS.map(([g, title]) => {
     const of = l.filter(f => groupOf(f) === g), shut = closed.includes(g);
-    return of.length || can[g] ? `<li class="group"><div class="head"><button data-group="${g}" aria-expanded="${!shut}">${title}${shut && of.length ? ` <span class="dim">${of.length}</span>` : ''}</button>${may.add ? `<button data-add="${g}" title="${tr('New here: {0}', title)}" aria-label="${tr('New here: {0}', title)}">+</button>` : ''}</div>
+    return of.length || can[g] ? `<li class="group"><div class="head"><button data-group="${g}" aria-expanded="${!shut}">${title}${shut && of.length ? ` <span class="dim">${of.length}</span>` : ''}</button>${may.add ? `<button data-add="${g}" title="${tr('New file: {0}', title)}" aria-label="${tr('New file: {0}', title)}">+</button>` : ''}</div>
       <ul ${shut ? 'hidden' : ''}>${of.map(f => `<li><button data-file="${esc(f)}" title="${esc(f)}${made(f) ? '\n' + tr('Written by the texture editor') : ''}">${f.includes('/') ? `<span class="dim">${esc(f.replace(/[^/]*$/, ''))}</span>` : ''}${made(f) ? `<span class="dim">${esc(nameOf(f))}</span>` : esc(nameOf(f))}</button></li>`).join('')}</ul></li>` : '';
   }).join('');
   mark();
@@ -363,6 +381,7 @@ function showFile(f, plain = false) {
   $('view').innerHTML = '';
   if (readable) { editor.show(f, text(files[f]), breaks()[f]); editor.lock(locked(f)); paint(); }
   else if (f && /\.(png|jpe?g|gif|bmp|webp)$/i.test(f)) { const i = new Image(), u = URL.createObjectURL(new Blob([files[f]])); i.alt = f; i.style.maxWidth = '100%'; i.onload = () => URL.revokeObjectURL(u); i.src = u; $('view').append(i, ...(/\.png$/i.test(f) ? [] : [el(`<p class="dim">${tr('The texture editor opens .png files. This one is built as it is.')}</p>`)])); }
+  else if (f && /\.vtex$/i.test(f) && !special && vircon.picture(files[f])) { const p = vircon.picture(files[f]), c = el('<canvas></canvas>'); c.width = p.width; c.height = p.height; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(p.data.buffer), p.width, p.height), 0, 0); c.style.cssText = 'max-width: 100%; image-rendering: pixelated'; $('view').append(c); }
   else if (f && /\.midi?$/i.test(f) && EDITORS.includes('tone')) {
     const p = el(`<p>${tr('A MIDI file. The music editor makes notes of it that a program can play, in a .tone file.')}</p>`), b = el(`<button class="main">${tr('Make music of it')}</button>`); $('view').append(p, ...(may.add ? [b] : []));
     b.onclick = () => midi(nameOf(f), files[f], folderOf(f));
@@ -408,10 +427,10 @@ const TYPES = () => {
     ...languages.flatMap(k => [{ group: 'program', ext: k, name: Object.keys(files).some(kindOf) ? 'more' : 'main', what: V32BUILD.title(k).replace(/^./, c => c.toUpperCase()) }, ...(k === 'c' || k === 'cpp' && !LANGUAGES.includes('c') ? [{ group: 'program', ext: 'h', name: 'more', what: tr('C header'), dim: tr('for #include') }] : [])]),
     ...(editor('pixels') ? [{ group: 'graphics', ext: 'png', name: 'picture', what: tr('Picture'), dim: tr('sprites, tiles, a background') }] : []),
     ...(editor('tiles') ? [{ group: 'graphics', ext: 'tmx', name: 'level', what: tr('Tile map'), dim: tr('a level made of tiles') }] : []),
-    { group: 'graphics', id: 'pick-graphics', pick: '.png,.jpg,.jpeg,.gif,.bmp,.webp,.tmx,.tsx,.regions,.vtex', what: tr('From a file…'), dim: 'PNG, Tiled' },
+    { group: 'graphics', id: 'pick-graphics', pick: '.png,.jpg,.jpeg,.gif,.bmp,.webp,.tmx,.tsx,.regions,.vtex', what: tr('From a file…'), dim: 'PNG, VTEX, Tiled' },
     ...(editor('tone') ? [{ group: 'sound', ext: 'tone', name: 'music', what: tr('Music and effects'), dim: tr('as notes, for V32SYNTH') }, { group: 'sound', id: 'pick-midi', pick: '.mid,.midi,audio/midi', what: tr('Music from a MIDI file…'), dim: '' }] : []),
     ...(editor('wave') ? [{ group: 'sound', ext: 'wav', name: 'sound', what: tr('Recording'), dim: tr('from the microphone') }] : []),
-    { group: 'sound', id: 'pick-sound', pick: '.wav,.mp3,.ogg,.flac,.aiff,.aif,.opus,.m4a,.vsnd,audio/*', what: tr('From a sound file…'), dim: 'WAV, MP3, Ogg, FLAC' },
+    { group: 'sound', id: 'pick-sound', pick: '.wav,.mp3,.ogg,.flac,.aiff,.aif,.opus,.m4a,.vsnd,audio/*', what: tr('From a sound file…'), dim: 'WAV, MP3, Ogg, FLAC, VSND' },
     { group: 'other', ext: 'txt', name: 'notes', what: tr('Text'), dim: '' },
     { group: 'other', id: 'other', ext: '', name: '', what: tr('Other'), dim: tr('its name says what it is: level1.dat, Makefile') },
     { group: 'other', id: 'pick-any', pick: '', what: tr('From a file…'), dim: tr('of any kind') }
@@ -421,10 +440,12 @@ const bare = /^(makefile|readme|license|copying)$/i;
 const freeName = p => { let n = p; for (let i = 2; files[n]; i++) n = p.replace(/(\.[^./]*)?$/, x => `-${i}${x}`); return n; };
 const usualFolder = x => { const c = {}; for (const f in files) if (extension(f) === x) c[folderOf(f)] = (c[folderOf(f)] || 0) + 1; return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || ''; };      // where the project has its others of this kind
 const empty = async p => /\.tmx$/i.test(p) ? bytes(V32TMX.blank(40, 23, 16, 16)) : /\.png$/i.test(p) && PART('pixels') ? V32PIXELS.encode({ width: 64, height: 64, data: new Uint8Array(64 * 64 * 4) })
-  : /\.tone$/i.test(p) && PART('tone') ? bytes(V32TONE.blank()) : /\.wav$/i.test(p) && PART('wave') ? V32AUDIO.wav(new Int16Array(8820)) : new Uint8Array(0);
+  : /\.vtex$/i.test(p) ? vircon.pack('V32-VTEX', [64, 64], new Uint8Array(64 * 64 * 4)) : /\.vsnd$/i.test(p) ? vircon.pack('V32-VSND', [4410], new Uint8Array(4410 * 4)) : /\.tone$/i.test(p) && PART('tone') ? bytes(V32TONE.blank()) : /\.wav$/i.test(p) && PART('wave') ? V32AUDIO.wav(new Int16Array(8820)) : new Uint8Array(0);
 async function newFile(group) {
-  const types = TYPES(), titles_ = { program: tr('Program'), graphics: tr('Graphics'), sound: tr('Sound'), other: tr('Other files') }, first = types.find(t => t.group === group) || (group === 'data' || group === 'project' ? types.find(t => t.id === 'other') : types[0]);
-  const answer = ask(tr('New file'), `<div class="kinds">${Object.entries(titles_).map(([g, title]) => { const l = types.filter(t => t.group === g); return l.length ? `<fieldset data-kinds="${g}"><legend>${title}</legend>${l.map(t => `<label class="row"><input type="radio" name="type" value="${t.id}" ${t === first ? 'checked' : ''}> <span>${esc(t.what)}${t.ext ? ` <span class="dim">.${t.ext}</span>` : ''}${t.dim ? `<small class="dim">${esc(t.dim)}</small>` : ''}</span></label>`).join('')}</fieldset>` : ''; }).join('')}</div>
+  // the + of a group has its own kinds; Program has Other as well, for a language of one's own
+  const mine = { program: t => t.group === 'program' || t.id === 'other', graphics: t => t.group === 'graphics', sound: t => t.group === 'sound', data: t => t.group === 'other', project: t => t.group === 'other' }[group] || (() => true);
+  const types = TYPES().filter(mine), titles_ = { program: tr('Program'), graphics: tr('Graphics'), sound: tr('Sound'), other: tr('Other files') }, first = group === 'data' || group === 'project' ? types.find(t => t.id === 'other') : types[0];
+  const answer = ask(group ? tr('New file: {0}', GROUPS.find(g => g[0] === group)[1]) : tr('New file'), `<div class="kinds ${group ? 'few' : ''}">${Object.entries(titles_).map(([g, title]) => { const l = types.filter(t => t.group === g); return l.length ? `<fieldset data-kinds="${g}">${group ? '' : `<legend>${title}</legend>`}${l.map(t => `<label class="row"><input type="radio" name="type" value="${t.id}" ${t === first ? 'checked' : ''}> <span>${esc(t.what)}${t.ext ? ` <span class="dim">.${t.ext}</span>` : ''}${t.dim ? `<small class="dim">${esc(t.dim)}</small>` : ''}</span></label>`).join('')}</fieldset>` : ''; }).join('')}</div>
     <label data-named>${tr('Name')} <input name="name" value="" required></label><p class="dim" data-named>${tr('gfx/ship.png puts it into a folder gfx, which is made if it is not there.')}</p>`, tr('Create'));
   const form = $('ask').querySelector('form'), field = form.elements.name, type = () => types.find(t => t.id === form.elements.type.value), yes = form.querySelector('[value=yes]');
   let own = false;                                      // has a name been typed?
@@ -533,6 +554,32 @@ on('zip', async () => { await settled(); await save(); download(name + '.zip', z
 on('rom', () => last && last.rom && download(last.base + '.v32', last.rom));
 // How the project is built: what it says, and what this page has fixed
 const chosen = () => ({ ...about.options, ...FIXED, typed: !('optimize' in FIXED) });      // typed: a -O2 among a compiler's options counts
+async function dropProjects(list) {
+  const open = list.includes(name);
+  if (open) { await settled(); clearTimeout(timer); dirty.clear(); }
+  for (const n of list) { await kept.drop(n); await kept.forget(n); }
+  if (!open) return listProjects();
+  if (opened) studio(opened.k).hide(); opened = null; name = '';
+  const rest = await kept.projects(); return rest.length ? openProject(rest[0]) : begin();
+}
+// All projects, to clear some out
+on('manage', async () => {
+  await settled(); await save();
+  const all = await Promise.all((await kept.projects()).map(async n => ({ n, p: await kept.project(n).catch(() => null) || {} })));
+  all.sort((a, b) => a.n.localeCompare(b.n, undefined, { numeric: true, sensitivity: 'base' }));
+  const row = ({ n, p }) => {
+    const notes = [n === name && tr('open now'), p.example && (p.edited ? tr('example, changed') : tr('example')), LOCAL ? kept.place(n) : p.folder && tr('a folder on your disk')].filter(Boolean);
+    return `<label class="row"><input type="checkbox" name="which" value="${esc(n)}" ${p.example ? 'data-example' : ''} ${p.edited === false ? 'data-same' : ''}> <span>${esc(n)}${notes.length ? `<small class="dim">${esc(notes.join(' · '))}</small>` : ''}</span></label>`;
+  };
+  const answer = ask(tr('Projects'), `<p class="picks"><button type="button" data-pick="all">${tr('All')}</button> ${all.some(({ p }) => p.example) ? `<button type="button" data-pick="example">${tr('Examples')}</button>` : ''} ${all.some(({ p }) => p.edited === false) ? `<button type="button" data-pick="same">${tr('Unchanged examples')}</button>` : ''} <button type="button" data-pick="none">${tr('None')}</button></p><div class="projects">${all.map(row).join('')}</div>`, tr('Delete…'), true);
+  const form = $('ask').querySelector('form'), ticks = [...form.querySelectorAll('[name=which]')], yes = form.querySelector('[value=yes]'); let list = [];
+  const count = () => { list = ticks.filter(t => t.checked).map(t => t.value); yes.disabled = !list.length; yes.textContent = list.length ? tr('Delete {0}…', list.length) : tr('Delete…'); };
+  form.onchange = count; count();
+  form.querySelector('.picks').onclick = e => { const k = e.target.dataset.pick; if (!k) return; for (const t of ticks) t.checked = k === 'all' || k in t.dataset; count(); };
+  const v = await answer; form.onchange = null; if (!v || !list.length) return;
+  const kinds = all.filter(({ n }) => list.includes(n)).map(({ p }) => !!(LOCAL || p.folder));
+  if (await ask(list.length === 1 ? tr('Delete {0}?', list[0]) : tr('Delete {0} projects?', list.length), `${list.length > 1 ? `<p class="projects">${esc(list.join(', '))}</p>` : ''}${kinds.includes(false) ? `<p>${tr('There is no way back, except from an export.')}</p>` : ''}${kinds.includes(true) ? `<p>${tr('Folders on your disk stay as they are: they only leave this list.')}</p>` : ''}`, tr('Delete'), true)) await dropProjects(list);
+});
 on('options', async () => {
   const o = chosen(), l = language(), has = (...k) => k.includes(l), is = n => shown.includes(n), fixed = n => n in FIXED ? 'disabled' : '';
   const more = (n, what, hint = '') => is(n) ? `<label>${tr('More options for {0}', what)} <input name="${n}" value="${esc(String(o[n] || ''))}" spellcheck="false" placeholder="${hint}" ${fixed(n)}></label>` : '';
@@ -548,8 +595,7 @@ on('options', async () => {
   if (PART('vi') && is('vi') && !('vi' in FIXED)) { try { localStorage.setItem('v32ide-vi', v.vi ? '1' : ''); } catch (e) {} vi(!!v.vi); }
   if (v.gone) {
     if (!await ask(tr('Delete {0}?', name), `<p>${folder ? tr('Your folder is not touched.') : tr('There is no way back, except from an export.')}</p>`, tr('Delete'), true)) return;
-    dirty.clear(); await kept.drop(name); await kept.forget(name);
-    const rest = await kept.projects(); name = ''; return rest.length ? openProject(rest[0]) : begin();
+    return dropProjects([name]);
   }
   about.options = { ...about.options };                // what the form did not show, or only showed, stays
   if (has('c')) for (const n of ['stock', 'hosted', 'v32c']) if (is(n) && !(n in FIXED)) {
@@ -613,7 +659,7 @@ async function openExample(key, spec, lib) {
   }
   try {
     const at = spec.root ? spec.root + '/' : '', got = await Promise.all(spec.files.map(f => reader.get(at + f)));
-    await create(spec.name, Object.fromEntries(spec.files.map((f, i) => [usable(f), got[i]])), { example: lib.name + ':' + key, options: { ...(spec.files.length > 1 && spec.main ? { main: usable(spec.main) } : {}), ...spec.options } });
+    await create(spec.name, Object.fromEntries(spec.files.map((f, i) => [usable(f), got[i]])), { example: lib.name + ':' + key, edited: false, options: { ...(spec.files.length > 1 && spec.main ? { main: usable(spec.main) } : {}), ...spec.options } });
     const main = usable(spec.main || key.slice(at.length)); if (files[main]) showFile(main);
     if (spec.fails) tell(tr('This program does not build, on purpose'), tr('It is there to show what the tools say about its mistakes.'));
   } catch (e) { tell(tr('Not opened'), e.message); }

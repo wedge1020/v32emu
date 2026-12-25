@@ -38,6 +38,8 @@
 .v32ide .group ul button { padding-left: 24px !important; }
 .v32ide dialog:has(form.new) { width: min(44em, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
 .v32ide dialog .kinds { columns: 2 17em; column-gap: 24px; } .v32ide dialog .kinds fieldset { break-inside: avoid; margin-bottom: 14px; gap: 3px; }
+.v32ide dialog:has(form.new .few) { width: min(30em, calc(100vw - 32px)); } .v32ide dialog .kinds.few { columns: 1; }
+.v32ide dialog .projects { max-height: 50vh; overflow: auto; display: grid; gap: 6px; overflow-wrap: anywhere; } .v32ide dialog .picks { display: flex; gap: 8px; flex-wrap: wrap; } .v32ide dialog .picks button { padding: 2px 10px; font-size: 13px; }
 .v32ide dialog .row small { display: block; font-size: 12px; line-height: 1.3; }
 .v32ide aside li button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 0; padding: 4px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v32ide aside li button:hover { background: #1d2731; }

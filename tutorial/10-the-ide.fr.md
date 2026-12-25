@@ -191,7 +191,7 @@ La liste montre les fichiers par groupes. Les noms des dossiers n’y jouent auc
 | **Données** | tout le reste : vos niveaux et vos tables |
 | **Fichiers du projet** | `Makefile`, scripts de compilation, une définition de ROM en XML, textes |
 
-Les trois premiers sont là aussi dans un projet vide, chacun avec son propre **+**, qui commence par ses types. Un clic sur le nom d’un groupe le replie.
+Les trois premiers sont là aussi dans un projet vide, chacun avec son propre **+**, qui ne propose que ce qui lui revient, et pour Programme aussi **Autre**. Un clic sur le nom d’un groupe le replie.
 
 Prenez un projet organisé ainsi :
 
@@ -415,6 +415,8 @@ Tous les autres fichiers sont lus, quelle que soit leur extension, parce qu’un
 Le test automatisé de l’IDE exerce Ouvrir dossier avec le système de fichiers privé du navigateur en guise de dossier sur disque, et Importer dossier avec l’interface retirée. La véritable boîte de dialogue de dossier n’a pas été essayée pour ce chapitre. Des utilisateurs signalent que l’IDE fonctionne sous Windows, et sous macOS dans Safari et Chrome ; son auteur a essayé Chromium et Firefox sous Linux.
 
 ## Le stockage et ses limites
+
+Pour vous défaire des projets dont vous n’avez plus besoin, appuyez sur **Projets…** : il les montre tous, dit lesquels viennent des tutoriels et si vous les avez modifiés, et supprime ceux que vous cochez. Un par un, cela se fait aussi dans **Options…**.
 
 Sans dossier ouvert, les projets résident dans **IndexedDB**, une base de données clé-valeur que le navigateur conserve sur le disque du visiteur, à l’intérieur du profil du navigateur. Ce qui sépare les données d’un site de celles d’un autre est l’**origine** : le schéma, l’hôte et le port de l’adresse de la page. Comparez avec le répertoire personnel d’un utilisateur Unix que les autres utilisateurs ne peuvent pas lire, à cette différence près : il n’existe pas de permissions plus fines que cela. Toute page d’une origine peut ouvrir toute base de données de cette origine.
 
