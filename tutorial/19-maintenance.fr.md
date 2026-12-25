@@ -60,7 +60,7 @@ Les noms des tests sont expliqués sous [Les tests](#les-tests). « Tests de l�
 | `ide/tmx.js`, `ide/tiles.js`, `ide/tiles.css` | `build` | `tests/ide_paths.js`, `tests/tiles_page.py` |
 | `ide/panes.js` | `build` | `tests/panes_page.py` |
 | les attributs `data-` de l’IDE, `LANGS`, `WITHOUT` | `build` | `tests/tiles_page.py` ; [chapitre 21](21-configuring-the-ide.fr.md) |
-| `ide/ide.js`, `ide/ide.css`, `ide/templates.js`, `ide/worker.js` | `build` | `tests/ide_page.py`, `tests/ide_firefox.py` |
+| `ide/ide.js`, `ide/ide.css`, `ide/templates.js`, `ide/worker.js` | `build` | `tests/ide_page.py`, `tests/files_page.py`, `tests/ide_firefox.py` |
 | `ide/pixels.js`, `ide/tone.js`, `ide/wave.js` | `build` | `pixels_page.py`, `tone_page.py`, `wave_page.py` |
 | `ide/editor.mjs` | `sh tools/editor.sh`, puis `build` | `tests/ide_page.py` |
 | `ide/vi.mjs` | `sh tools/editor.sh`, puis `build` | `tests/reader_page.py` |
@@ -363,7 +363,23 @@ make release-upload                                                     # les de
 
 Pour la même raison, le test quotidien sur macOS a son propre workflow, `ci-macos.yml` : sa file d’attente n’annule pas `ci.yml`.
 
-Les mêmes paquets peuvent se faire à la main, pour le système où vous êtes :
+**`make release-build`** fait le paquet du système où vous êtes, du début à la fin, avec le script que lance aussi le workflow. C’est le moyen d’essayer un changement des paquets avant que GitHub le fasse :
+
+```console
+$ make release-build SDL3=$HOME/sdl3 V32REF=../v32ref
+== v32emu-VERSION-linux-x86_64
+...
+smoke test: all the same, 7 files, and the debugger answers
+start: it runs, and made its memory card
+== the package
+...
+wrote build/dist/v32emu-VERSION-linux-x86_64.zip
+build/dist/v32emu-VERSION-linux-x86_64.zip is ready. Into the release on GitHub: make release-upload
+```
+
+Il compile dans `build/release` et ne touche pas à ce que `make` a construit. Les tests passent deux fois : sur les nouveaux programmes, et sur ceux qui ressortent du zip. `SDL3=` lui épargne de faire sa propre SDL3, qu’il garde sinon dans `~/.cache/v32emu`. `make release-upload` demande à `gh` la publication `vVERSION`, qui doit exister ; auparavant, `gh auth login`. `WITHOUT_IDE=1` fait un paquet sans l’IDE, pour une machine sans Emscripten.
+
+Les deux étapes peuvent se faire une à une, sans ces tests :
 
 ```sh
 make && make dist

@@ -951,7 +951,8 @@ function make(parent, on = {}) {
       S.pick = null; set(text); if (fresh) pick('song', fresh.name);
       const n = /^# imported from .*: (\d+) of (\d+) notes/m.exec(r.text);
       if (n && n[1] !== n[2]) message(tr('{0} of {1} notes imported: a song plays 8 at once. The comments above it (Text) say what is left out, channel by channel.', n[1], n[2]));
-    } catch (e) { message(`${file.name}: ${e.message || e}`); }
+    } catch (e) { const t = `${file.name}: ${e.message || e}`; message(t); return t; }
+    return '';                                          // else what is wrong with it
   }
   async function saveWav() {
     const a = await audio(), s = song(); if (!s) return;
@@ -1046,6 +1047,7 @@ function make(parent, on = {}) {
   new ResizeObserver(() => { if (!geo || S.follow) centre(); redraw(); }).observe(scroll);
 
   return {
+    importMidi,                                           // a File; '' or what is wrong with it
     show(name, text) {
       hidden = false;
       if (name === S.name && text === S.text) { refresh(); return; }

@@ -243,6 +243,7 @@ par `tests/baseline.sh V32SIM_BINARY DIR` à partir de deux jeux.
 - `tests/reader_page.py`, `tests/site_page.py` : les tutoriels dans l’IDE, chacune de leurs pages, et les touches de vi ; les pages web de v32ref
 - `tests/library.js` : chaque exemple de v32ref compilé par le compilateur de l’IDE, et comparé aux cartouches des outils natifs
 - `tests/ide_page.py` : l’IDE dans Chromium : écriture, erreurs, points d’arrêt, projets, dossiers
+- `tests/files_page.py`: la liste des fichiers, les types que propose **+**, les fichiers MIDI
 - `tests/local_page.py` : `v32emu --ide` : qui peut s’en servir, dossiers sur le disque, changements d’autres programmes, exécution en fenêtre (Chromium, Xvfb)
 - `tests/compare.sh` : deux jeux avec des entrées scriptées : captures d’écran, son, toute la RAM, carte mémoire, charge par trame
 

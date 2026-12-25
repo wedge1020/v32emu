@@ -17,6 +17,8 @@ Ce chapitre le compile à partir des sources des projets d’outils, puis l’ut
 - [Exécuter, une erreur](#exécuter-une-erreur)
 - [Un point d’arrêt](#un-point-darrêt)
 - [Un projet de plusieurs fichiers](#un-projet-de-plusieurs-fichiers)
+- [À partir de rien : une image, un fichier MIDI, un programme](#à-partir-de-rien-une-image-un-fichier-midi-un-programme)
+- [Sur votre propre ordinateur : v32emu --ide](#sur-votre-propre-ordinateur-v32emu---ide)
 - [Comment l’IDE décide de ce qu’est un projet](#comment-lide-décide-de-ce-quest-un-projet)
 - [Options](#options)
 - [Ce qui est lu dans les fichiers de compilation](#ce-qui-est-lu-dans-les-fichiers-de-compilation)
@@ -177,7 +179,19 @@ Les touches fonctionnent aussi dans l’éditeur. Les points d’arrêt peuvent 
 
 ## Un projet de plusieurs fichiers
 
-**+** à côté de *Fichiers* crée un fichier ; le nom peut contenir un dossier, comme `src/square.c`. Les dossiers apparaissent et disparaissent avec les fichiers qu’ils contiennent, et **Renommer** déplace un fichier de l’un à l’autre. Un nom terminé par `.png` crée une image vide et ouvre l’éditeur de textures, `.tmx` une carte de tuiles vide ([chapitre 20](20-tile-maps.fr.md)), `.tone` un petit morceau, `.wav` un enregistrement silencieux.
+**+** à côté de *Fichiers* montre les types de fichier possibles : une source dans chaque langage de la page, un en-tête C, une image, une carte de tuiles ([chapitre 20](20-tile-maps.fr.md)), une musique, un enregistrement, un texte, et **Autre**, dont le nom dit ce que c’est. Le nom peut contenir un dossier, comme `src/square.c`. Les dossiers apparaissent et disparaissent avec les fichiers qu’ils contiennent, et **Renommer** déplace un fichier de l’un à l’autre. Si vous tapez un nom entier, le type suit sa terminaison : `gfx/ship.png` et Entrée suffisent. Les entrées qui finissent par **…** prennent plutôt un fichier de votre ordinateur : une image, un son, ou un fichier MIDI, qui devient une musique.
+
+La liste montre les fichiers par groupes. Les noms des dossiers n’y jouent aucun rôle, et rien ne change sur le disque :
+
+| Groupe | Ce qu’il contient |
+|---|---|
+| **Programme** | sources et en-têtes, et aussi ce qu’écrit l’éditeur de textures (`ship_regions.h`, en gris) |
+| **Graphismes** | images, leurs `.regions`, cartes de tuiles |
+| **Son** | `.tone`, enregistrements, fichiers MIDI |
+| **Données** | tout le reste : vos niveaux et vos tables |
+| **Fichiers du projet** | `Makefile`, scripts de compilation, une définition de ROM en XML, textes |
+
+Les trois premiers sont là aussi dans un projet vide, chacun avec son propre **+**, qui commence par ses types. Un clic sur le nom d’un groupe le replie.
 
 Prenez un projet organisé ainsi :
 
@@ -202,6 +216,75 @@ Un fichier déposé seul (pas un zip) est ajouté au projet courant sous son pro
 
 > [!NOTE]
 > Le débogueur connaît les fichiers source par leur nom sans le dossier. Deux fichiers appelés `util.c` dans des dossiers différents ne peuvent pas y être distingués.
+
+## À partir de rien : une image, un fichier MIDI, un programme
+
+Un projet n’a pas à commencer par un modèle. **Nouveau…**, le nom `ship`, et pour commencer, rien. Ensuite :
+
+1. Le **+** de **Graphismes**. *Image* est déjà choisi ; tapez `gfx/ship` et appuyez sur Entrée. `gfx/ship.png` s’ouvre dans l’éditeur de textures, avec 64 x 64 pixels : dessinez quelque chose ([chapitre 13](13-textures.fr.md)).
+2. Le **+** de **Son**, *Musique d’un fichier MIDI…*, **Choisir…**, et un fichier `.mid` à vous ; ici, c’est `CANYON.MID`, livré avec Windows 3.1. Il devient `CANYON.tone` et s’ouvre dans l’éditeur de musique, qui le joue. Déposer le `.mid` sur la page, ou **Importer…**, revient au même. Quand le projet a déjà un fichier `.tone`, on vous demande si la musique va dans un nouveau fichier ou dans celui-là, comme un morceau de plus.
+3. Le **+** de **Programme**, *C*, Entrée. La première source s’appelle `main.c`. Son texte :
+
+```c
+#include "video.h"
+#include "time.h"
+
+#title "Ship"
+#texture SHIP "gfx/ship.png"
+#tone tunes "CANYON.tone"
+
+void main( void )
+{
+    define_region_topleft( 0, 0, 63, 63 );     // region 0 of texture 0
+    synth_play( tunes_main );
+
+    while( 1 )
+    {
+        clear_screen( color_blue );
+        select_texture( SHIP );
+        select_region( 0 );
+        draw_region_at( 288, 148 );
+        synth_update();
+        end_frame();
+    }
+}
+```
+
+Un morceau qui vient de MIDI s’appelle `main` ; `#tone tunes` en fait `tunes_main`. **Exécuter** :
+
+```text
+v32cc -g -Wall main.c -o obj/ship.asm --rom-xml obj/ship.xml --rom-xml-ext --no-build-scripts
+v32as -g obj/ship.asm -o obj/ship.vbin --no-build-scripts
+ship.v32: 10702 words of program, 1 texture, 9 sounds, 82 KB, in 0.3 s
+```
+
+## Sur votre propre ordinateur : v32emu --ide
+
+Le programme de bureau contient le même IDE, pour travailler sur vos propres fichiers avec git et d’autres éditeurs à côté. Il ne faut ni serveur web ni réseau. Après `make && make web ide && make install`, ou avec un paquet publié :
+
+```console
+$ mkdir game && cd game && git init -q
+$ cp ../v32ref/v32cc/examples/hello/hello.c main.c
+$ git add . && git commit -qm "hello"
+$ v32emu --ide .
+The IDE is at http://127.0.0.1:23232/#key=...
+```
+
+Le navigateur s’ouvre sur le projet `game` : le dossier lui-même, pas une copie. Cela marche de la même façon dans Chrome, Firefox et Safari, qui ne savent pas tous ouvrir un dossier par eux-mêmes.
+
+1. **Exécuter**. Le programme démarre dans la page.
+2. Laissez v32emu tourner et modifiez le fichier dans un second terminal. En moins d’une seconde l’éditeur montre le rouge :
+
+   ```console
+   $ sed -i.bak 's/color_blue/color_red/' main.c && rm main.c.bak
+   ```
+
+3. Changez le texte `HELLO, WORLD` dans l’IDE. Il est enregistré pendant que vous tapez, et `git diff` montre les deux modifications.
+4. **Exécuter en fenêtre**, ou Ctrl+Maj+Entrée. La cartouche démarre dans la fenêtre de v32emu, avec les manettes, les cartes mémoire et le menu du [chapitre 3](03-using-the-desktop-program.fr.md). Là, Ctrl+2 double sa taille, et Ctrl+F passe en plein écran et en revient. Changez quelque chose et recommencez : la nouvelle cartouche va dans la même fenêtre.
+5. Posez un point d’arrêt sur la ligne du `print_at`. Il vaut pour **Exécuter**, dans la page. Dans la fenêtre, F9 ouvre le débogueur, où `break` en pose un ([chapitre 15](15-the-debugger.fr.md)).
+6. Ctrl+C dans le terminal y met fin. Le prochain `v32emu --ide`, sans dossier, ouvre le dernier projet utilisé.
+
+Si vous et un autre programme modifiez le même fichier en même temps, l’IDE demande lequel garder. **Ouvrir dossier…** ajoute des dossiers ; les nouveaux projets ont le leur dans `~/.local/v32emu/projects/`. Le menu de la fenêtre mène aussi à l’IDE : **L'IDE, dans le navigateur**. Les options sont dans [docs/IDE.fr.md](../docs/IDE.fr.md#sur-votre-propre-ordinateur--v32emu---ide).
 
 ## Comment l’IDE décide de ce qu’est un projet
 

@@ -78,6 +78,7 @@ Le piano roll modifie des notes, et le MML peut dire plus qu’un piano roll ne 
 que vous modifiez un tel canal dans le piano roll, l’éditeur demande avant de le **réécrire**, c’est-à-dire de remplacer le texte du canal par une
 forme simple des mêmes notes. Seules les lignes qui changent sont réécrites ; les commentaires et les espaces restent.
 
+Un fichier `.mid` n’a pas besoin d’un `.tone` au préalable : **+** propose *Musique d’un fichier MIDI…*, et un fichier déposé sur la page ou choisi avec **Importer…** devient lui aussi une musique.
 **Importer MIDI** transforme un fichier `.mid` en morceaux et en instruments (au plus 64 instruments dans un fichier). Attendez-vous à régler ensuite les volumes et
 les instruments. **Exporter en WAV** produit une fois le morceau choisi, dans un fichier stéréo 16 bits à 44100 Hz, dans le projet.
 **Texte** ouvre le fichier `.tone` dans l’éditeur de texte ; un clic sur le fichier dans la liste ramène l’éditeur de musique.

@@ -67,8 +67,13 @@ et retirer des points d’arrêt pendant que le programme tourne ; il est arrê
 **Les projets** sont conservés dans le navigateur au fil de la frappe. **Exporter** donne un `.zip`, **Importer** (ou déposer des fichiers sur la page) en prend un, ou des fichiers
 isolés. Le stockage d’un navigateur se perd avec « effacer les données de site », et il est différent sur chaque ordinateur : exportez ce qui compte, ou utilisez un dossier.
 
-**Les fichiers** se créent avec **+** : `.png` crée une image, `.tmx` une carte de tuiles, `.tone` de la musique, `.wav` un enregistrement, et toute autre terminaison un fichier vide. Un nom avec un dossier (`gfx/ship.png`) l’y place ; les dossiers apparaissent
+**Les fichiers** se créent avec **+**, qui montre les types : une source dans chacun des langages de la page, un en-tête C, une image, une carte de tuiles, une musique, un enregistrement, un texte, et **Autre**, où le nom décide. Un nom tapé avec sa terminaison choisit lui-même le type. Ce qui finit par **…**
+prend un fichier de votre ordinateur : une image, un son, ou un fichier MIDI, qui devient un fichier `.tone`. Un nom avec un dossier (`gfx/ship.png`) l’y met ; les dossiers apparaissent
 et disparaissent avec les fichiers qu’ils contiennent. **Renommer** déplace un fichier de la même façon.
+
+La liste est en groupes : **Programme** (sources, en-têtes), **Graphismes** (images, régions, cartes de tuiles), **Son**, **Données** (tout le reste) et **Fichiers du projet** (fichiers de compilation, une définition de ROM, textes). Elle suit le type de fichier, pas les dossiers, et ne déplace rien. Les trois premiers sont toujours là, chacun avec son propre **+** ; un clic sur le nom replie le groupe.
+
+Un fichier `.mid` déposé sur la page ou choisi avec **Importer** devient une musique : dans un fichier `.tone` à lui ou, si vous le dites, comme un morceau de plus d’un fichier déjà là.
 
 **Ouvrir dossier** (Chrome, Edge) travaille au contraire sur un dossier de votre ordinateur : les fichiers y sont lus et enregistrés, et ce qu’un autre
 éditeur a modifié entre-temps est lu avant chaque compilation. Les noms commençant par un point, et les dossiers nommés `obj`, `bin`, `build` et

@@ -67,8 +67,13 @@ and taken away while the program runs; it is stopped for a moment.
 **Projects** are kept in the browser as you type. **Export** gives a `.zip`, **Import** (or dropping files on the page) takes one, or single
 files. A browser's storage is lost with "clear site data", and is another one on each computer: export what matters, or use a folder.
 
-**Files** are made with **+**: `.png` makes a picture, `.tmx` a tile map, `.tone` music, `.wav` a recording, anything else an empty file. A name with a folder (`gfx/ship.png`) puts it there; folders come
+**Files** are made with **+**, which lists the kinds: a source in each of the page's languages, a C header, a picture, a tile map, music, a recording, a text, and **Other**, where the name decides. A name typed with its ending chooses the kind itself. What ends in **…**
+takes a file of your computer: a picture, a sound, or a MIDI file, which becomes a `.tone` file. A name with a folder (`gfx/ship.png`) puts it there; folders come
 and go with the files in them. **Rename** moves a file the same way.
+
+The list is in groups: **Program** (sources, headers), **Graphics** (pictures, regions, tile maps), **Sound**, **Data** (everything else) and **Project files** (build files, a ROM definition, texts). It goes by the kind of file, not by folders, and moves nothing. The first three are always there, each with a **+** of its own; a click on the name folds a group.
+
+A `.mid` file that is dropped on the page or chosen with **Import** becomes music: in a `.tone` file of its own or, if you say so, as one more song of one that is there.
 
 **Open folder** (Chrome, Edge) works on a folder of your computer instead: files are read from it and saved to it, and what another
 editor has changed meanwhile is read before each build. Names beginning with a dot, and folders named `obj`, `bin`, `build` and

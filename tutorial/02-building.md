@@ -23,6 +23,7 @@ library. For this chapter macOS, Windows and the BSDs were not tried; the projec
   - [An SDL3 that the system has](#an-sdl3-that-the-system-has)
   - [Building SDL3 from source](#building-sdl3-from-source)
 - [Make targets](#make-targets)
+- [With CMake](#with-cmake)
 - [Installing](#installing)
   - [What goes where](#what-goes-where)
   - [A package](#a-package)
@@ -215,6 +216,31 @@ Variables you can set on the command line:
 | `DESTDIR` | empty | a directory put in front of the places of `sysinstall` |
 | `VROOT`, `USRLIB` | `PREFIX/Vircon32/v32tools`, `~/.local/lib/v32emu` | where the data go (see below) |
 | `SDL3_WEB`, `EMCC`, `EMAR`, `NODE` | empty, `emcc`, beside `emcc`, `node` | web build |
+
+## With CMake
+
+The Makefile is the build that this tutorial describes. For an IDE or a packager that expects CMake there is a `CMakeLists.txt` as well, for the two programs. It needs the same things: v32sim beside this folder and SDL3, which it finds in the system; `-DCMAKE_PREFIX_PATH` names one that [`tools/sdl3-native.sh`](#building-sdl3-from-source) made.
+
+```console
+$ cmake -S . -B build/cmake -DCMAKE_PREFIX_PATH=$HOME/sdl3
+...
+-- v32sim: /home/you/v32sim
+-- SDL3: 3.4.22
+-- Build type: Release
+-- Install prefix: /usr/local
+--  * programs -> bin: v32emu-headless;v32emu
+--  * data     -> Vircon32/v32tools/v32emu
+$ cmake --build build/cmake -j4
+...
+[100%] Built target v32emu
+$ ctest --test-dir build/cmake
+1/2 Test #1: smoke ............................   Passed    0.15 sec
+2/2 Test #2: start ............................   Passed    4.10 sec
+$ build/cmake/v32emu CARTRIDGE.v32
+$ cmake --install build/cmake --prefix ~/.local
+```
+
+Without SDL3 it says so and builds `v32emu-headless` alone. A build folder keeps its settings: delete `build/cmake` to begin again. The web pages and the release package stay the Makefile's, and the targets of the same names call it: `cmake --build build/cmake --target ide`. The other options are in [docs/BUILD.md](../docs/BUILD.md#cmake).
 
 ## Installing
 

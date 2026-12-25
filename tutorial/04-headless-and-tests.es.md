@@ -450,6 +450,7 @@ Estas no forman parte de `make test`. Los archivos `.js` se ejecutan bajo Node c
 | `panes_page.py WEB` | los bordes entre los paneles, en Chromium |
 | `menu/menu.py V32EMU BIOS TC` | el programa de ventana: el menú, los estados guardados, los ajustes, las carpetas y las tarjetas de memoria |
 | `ide_page.py WEB` | el IDE en Chromium |
+| `files_page.py WEB` | la lista de archivos, los tipos que ofrece **+**, archivos MIDI |
 | `ide_firefox.py WEB FIREFOX GECKODRIVER` | el IDE en Firefox (necesita Selenium) |
 
 `TOOLS` es `build/ide` y `WEB` es `build/web`. Algunas de las pruebas en Python buscan los proyectos de las herramientas en el directorio indicado

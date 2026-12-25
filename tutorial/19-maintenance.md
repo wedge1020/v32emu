@@ -62,7 +62,7 @@ The test names are explained under [The tests](#the-tests). "IDE tests" means th
 | `ide/tmx.js`, `ide/tiles.js`, `ide/tiles.css` | `build` | `tests/ide_paths.js`, `tests/tiles_page.py` |
 | `ide/panes.js` | `build` | `tests/panes_page.py` |
 | the `data-` attributes of the IDE, `LANGS`, `WITHOUT` | `build` | `tests/tiles_page.py`; [chapter 21](21-configuring-the-ide.md) |
-| `ide/ide.js`, `ide/ide.css`, `ide/templates.js`, `ide/worker.js` | `build` | `tests/ide_page.py`, `tests/ide_firefox.py` |
+| `ide/ide.js`, `ide/ide.css`, `ide/templates.js`, `ide/worker.js` | `build` | `tests/ide_page.py`, `tests/files_page.py`, `tests/ide_firefox.py` |
 | `ide/pixels.js`, `ide/tone.js`, `ide/wave.js` | `build` | `pixels_page.py`, `tone_page.py`, `wave_page.py` |
 | `ide/editor.mjs` | `sh tools/editor.sh`, then `build` | `tests/ide_page.py` |
 | `ide/vi.mjs` | `sh tools/editor.sh`, then `build` | `tests/reader_page.py` |
@@ -404,7 +404,23 @@ make release-upload                                                     # both, 
 
 For the same reason the everyday test on macOS has a workflow of its own, `ci-macos.yml`, so that its queue does not cancel `ci.yml`.
 
-The same packages can be made by hand, for the system you are on:
+**`make release-build`** makes the package of the system you are on, start to end, with the script that the workflow runs too. It is the way to try a change to the packages before GitHub does:
+
+```console
+$ make release-build SDL3=$HOME/sdl3 V32REF=../v32ref
+== v32emu-VERSION-linux-x86_64
+...
+smoke test: all the same, 7 files, and the debugger answers
+start: it runs, and made its memory card
+== the package
+...
+wrote build/dist/v32emu-VERSION-linux-x86_64.zip
+build/dist/v32emu-VERSION-linux-x86_64.zip is ready. Into the release on GitHub: make release-upload
+```
+
+It compiles into `build/release` and leaves what `make` has built alone. The tests run twice: on the new programs, and on those that come out of the zip again. `SDL3=` spares it the time to make an SDL3 of its own, which it otherwise keeps in `~/.cache/v32emu`. `make release-upload` asks `gh` for the release `vVERSION`, which must exist; `gh auth login` first. `WITHOUT_IDE=1` makes a package without the IDE, for a machine without Emscripten.
+
+The two steps can be made one by one, without those tests:
 
 ```sh
 make && make dist
