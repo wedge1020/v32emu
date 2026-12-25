@@ -1066,7 +1066,7 @@ static void picture_build(void)
     int w = 0, h = 0;
     bool full = SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN;
     SDL_GetWindowSize(window, &w, &h);
-    if (features & F_FULLSCREEN) menu_add(FULLSCREEN, MENU_TURN, T("Full screen (F11)"), on_off(full));
+    if (features & F_FULLSCREEN) menu_add(FULLSCREEN, MENU_TURN, T("Full screen (F11, Ctrl+F)"), on_off(full));
     SDL_snprintf(v, sizeof v, "x%.3g", (double)w / VIEW_W);
     menu_add(SIZE, full ? MENU_OFF : MENU_TURN, T("Size of the window"), v);
     menu_add(SMOOTH, MENU_TURN, T("Smooth picture"), on_off(smooth));
@@ -1074,21 +1074,45 @@ static void picture_build(void)
     SDL_snprintf(v, sizeof v, "%d %%", volume);
     menu_add(VOLUME, MENU_TURN, T("Volume"), v);
 }
+// x times the console's picture. From the full screen too. What does not fit on the screen becomes the largest that does
+static int largest(void)
+{
+    SDL_Rect room;
+    return SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(window), &room) ? SDL_max(1, SDL_min(room.w / VIEW_W, room.h / VIEW_H)) : 8;
+}
+static void set_size(int x)
+{
+    if (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) { v32web_command('f'); SDL_SyncWindow(window); }
+    if (SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED) { SDL_RestoreWindow(window); SDL_SyncWindow(window); }
+    SDL_SetWindowSize(window, VIEW_W * x, VIEW_H * x);
+    SDL_SyncWindow(window);
+    set_setting_int("size", x);
+}
+// Ctrl+1 to Ctrl+9 and Ctrl+F, as in the stock emulator
+static bool size_key(const SDL_KeyboardEvent *e)
+{
+    SDL_Keycode k = e->key;
+    if (!(e->mod & SDL_KMOD_CTRL) || e->mod & (SDL_KMOD_SHIFT | SDL_KMOD_GUI)) return false;
+    if (e->scancode >= SDL_SCANCODE_1 && e->scancode <= SDL_SCANCODE_9) k = SDLK_1 + (e->scancode - SDL_SCANCODE_1);      // by position: a French keyboard has & é " there
+    if (k != SDLK_F && (k < SDLK_1 || k > SDLK_9)) return false;
+    if (e->repeat) return true;
+    if (k == SDLK_F) { v32web_command('f'); return true; }
+    int x = (int)(k - SDLK_0), most = largest();
+    if (x > most) { char t[120]; SDL_snprintf(t, sizeof t, T("Size x%d does not fit on this screen: x%d"), x, most); say(t); x = most; }
+    set_size(x);
+    return true;
+}
 static void picture_act(int id, int turn)
 {
     int w = 0, h = 0;
     switch (id) {
     case FULLSCREEN: v32web_command('f'); break;
     case SIZE: {
-        SDL_Rect room;
-        int most = 8, x;
+        int most = largest(), x;
         SDL_GetWindowSize(window, &w, &h);
-        if (SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(window), &room)) most = SDL_max(1, SDL_min(room.w / VIEW_W, room.h / VIEW_H));
         x = (int)((double)w / VIEW_W + 0.5) + (turn ? turn : 1);
         x = x < 1 ? most : x > most ? 1 : x;
-        SDL_SetWindowSize(window, VIEW_W * x, VIEW_H * x);
-        SDL_SyncWindow(window);
-        set_setting_int("size", x);
+        set_size(x);
         break; }
     case SMOOTH: smooth = !smooth; set_setting_int("smooth", smooth); break;
     case SOUND: v32web_mute(!muted); set_setting_int("muted", muted); break;
@@ -1386,6 +1410,7 @@ SDL_AppResult SDL_AppEvent(void *state, SDL_Event *e)
 #ifndef __EMSCRIPTEN__
     if (menu_is_open() && e->type != SDL_EVENT_QUIT && !(ide && (e->type == serve_event() || e->type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)) && e->type != SDL_EVENT_DROP_FILE && e->type != SDL_EVENT_GAMEPAD_ADDED && e->type != SDL_EVENT_GAMEPAD_REMOVED) {
         if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat && e->key.key == SDLK_F11) v32web_command('f');
+        else if (e->type == SDL_EVENT_KEY_DOWN && (features & F_FULLSCREEN) && size_key(&e->key)) { }
         else menu_event(e, renderer);
         if (!menu_is_open()) menu_left();
         return quitting && !put_window_away() ? SDL_APP_SUCCESS : SDL_APP_CONTINUE;
@@ -1424,6 +1449,7 @@ SDL_AppResult SDL_AppEvent(void *state, SDL_Event *e)
             if (c && !(e->key.repeat && *c == 'b')) { v32web_command(*c); break; }
         }
 #ifndef __EMSCRIPTEN__
+        if ((stopped || chord || !typing) && (features & F_FULLSCREEN) && size_key(&e->key)) break;       // in a browser these are the browser's
         if (stopped && !chord && !(k >= SDLK_F1 && k <= SDLK_F12)) {
             if (k == SDLK_GRAVE) { if (!e->key.repeat) v32web_command('d'); break; }     // no command has one
             const char *text = console_key(k);

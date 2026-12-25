@@ -23,14 +23,18 @@ on:
         type: boolean
         required: false
         default: false
+      with_macos:
+        description: 'Build the macOS packages here. Off when GitHub has no Macs to spare: `make release-build` and `make release-upload` on a Mac add them'
+        type: boolean
+        required: false
+        default: true
 
 permissions:
   contents: read
 
 env:
   PROJECT_NAME: v32emu
-  SDL_VERSION: 3.4.22
-  SDL_SHA256: 60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
+  SDL_VERSION: 3.4.22           # for the names of caches and the release text: tools/sdl3-fetch.sh decides
   EMSCRIPTEN_VERSION: 4.0.9
 
 jobs:
@@ -90,15 +94,11 @@ jobs:
       - name: Build SDL3 for the Web
         if: steps.sdl.outputs.cache-hit != 'true'
         run: |
-          curl -fsSLO "https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz"
-          echo "$SDL_SHA256  SDL3-$SDL_VERSION.tar.gz" | sha256sum -c -
-          tar xzf "SDL3-$SDL_VERSION.tar.gz" -C ..
-          sh tools/sdl3-web.sh "../SDL3-$SDL_VERSION" "$HOME/sdl3-web"
+          [ "$(sh tools/sdl3-fetch.sh --version)" = "$SDL_VERSION" ] || { echo "::error::SDL_VERSION here is not that of tools/sdl3-fetch.sh"; exit 1; }
+          make sdl3-web
       - name: Build
         run: |
-          sudo apt-get update && sudo apt-get install -y flex bison
-          make -C ../v32as READLINE=0      # only its generated sources are needed here, not its interactive mode
-          make -C ../v32cc
+          sudo apt-get update && sudo apt-get install -y flex bison      # for v32as, which make ide builds
           make web SDL3_WEB="$HOME/sdl3-web"
           make ide SDL3_WEB="$HOME/sdl3-web" V32REF=../v32ref
       - name: Test in Node
@@ -160,16 +160,6 @@ jobs:
             make-options: WINDRES=llvm-windres STRIP=llvm-strip
             optional: true
 
-          # macOS: each on its own kind of machine, so that the tests run there
-          - os: macos
-            arch: x86_64
-            os-runner: macos-15-intel
-            cc: clang
-          - os: macos
-            arch: arm64
-            os-runner: macos-latest
-            cc: clang
-
           # Linux: in a Debian 12 container, for an older C library than the runner's. arm64 is for a Raspberry Pi with a 64-bit system too
           - os: linux
             arch: x86_64
@@ -217,62 +207,31 @@ jobs:
           mkdir -p webfiles && unzip -q webzip/*.zip -d webfiles && mv webfiles/*/* webfiles/ && rm -rf webzip
           ls webfiles
 
-      # ---- SDL3, from its sources, into the program: nothing has to be installed beside it. Kept between runs ----
+      # SDL3 goes into the program: nothing has to be installed beside it. Kept between runs
       - name: SDL3 (kept between runs)
         if: matrix.os != 'openbsd'
-        id: sdl
         uses: actions/cache@v4
         with:
-          path: sdl3
-          key: sdl3-${{ env.SDL_VERSION }}-${{ matrix.os }}-${{ matrix.arch }}-${{ hashFiles('tools/sdl3-native.sh', '.github/linux-packages.txt') }}
-      - name: Fetch SDL3's Sources
-        if: matrix.os != 'openbsd' && steps.sdl.outputs.cache-hit != 'true'
-        run: |
-          curl -fsSLO "https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz"
-          echo "$SDL_SHA256  SDL3-$SDL_VERSION.tar.gz" > sum
-          if command -v sha256sum >/dev/null; then sha256sum -c sum; else shasum -a 256 -c sum; fi
-          mkdir -p sdl-src && tar xzf "SDL3-$SDL_VERSION.tar.gz" -C sdl-src --strip-components 1
+          path: sdl3-kept
+          key: sdl3-kept-${{ env.SDL_VERSION }}-${{ matrix.os }}-${{ matrix.arch }}-${{ hashFiles('tools/sdl3-*.sh', 'tools/release-build.sh', '.github/linux-packages.txt') }}
 
-      # ---- Windows and macOS ----
-      - name: Build, Test and Package (Windows, macOS)
-        if: matrix.os == 'windows' || matrix.os == 'macos'
+      # The build, the tests and the package: tools/release-build.sh, the same as `make release-build` on one's own computer
+      - name: Build, Test and Package (Windows)
+        if: matrix.os == 'windows'
         run: |
-          if [ "${{ matrix.os }}" = macos ]; then export MACOSX_DEPLOYMENT_TARGET=11.0; command -v pkg-config >/dev/null || brew install pkgconf; command -v cmake >/dev/null || brew install cmake; fi
-          if [ -d sdl-src ]; then sh tools/sdl3-native.sh sdl-src "$PWD/sdl3" -DCMAKE_C_COMPILER=${{ matrix.cc }}; fi
-          M="make CC=${{ matrix.cc }} SDL3=$PWD/sdl3 ${{ matrix.make-options }}"
-          $M
-          if [ "${{ matrix.os }}" = windows ]; then E=.exe; else E=; fi
-          OUT=$(./build/native/v32emu-headless$E --version); echo "$OUT"
-          case "$OUT" in *"$VERSION"*) ;; *) echo "::error::--version printed '$OUT', expected $VERSION"; exit 1 ;; esac
-          $M test
-          sh tests/start.sh v32sim/bios/StubBios.v32 ./build/native/v32emu$E
-          # only what comes with the system may be needed beside the program
-          if [ -n "$E" ]; then O=$(command -v objdump || command -v llvm-objdump); $O -p build/native/v32emu.exe | grep 'DLL Name'; if $O -p build/native/v32emu.exe | grep -iE 'DLL Name: (lib|SDL)'; then echo "::error::it needs a DLL that Windows does not have"; exit 1; fi
-          else otool -L build/native/v32emu; if otool -L build/native/v32emu | tail -n +2 | grep -vE '^[[:space:]]+(/usr/lib/|/System/)'; then echo "::error::it needs a library that macOS does not have"; exit 1; fi; fi
-          $M dist DISTNAME="$DISTNAME" WEBFILES=webfiles
-
-      # ---- Linux ----
+          SDL3_KEEP=$PWD/sdl3-kept make release-build CC=${{ matrix.cc }} WEBFILES=webfiles DISTNAME="$DISTNAME" ${{ matrix.make-options }}
       - name: QEMU (for armv7)
         if: matrix.docker-platform
         uses: docker/setup-qemu-action@v3
       - name: Build, Test and Package (Linux, in a container)
         if: matrix.os == 'linux'
         run: |
-          docker run --rm ${{ matrix.docker-platform && format('--platform {0}', matrix.docker-platform) || '' }} -v "$PWD:/work" -w /work -e VERSION -e DISTNAME ${{ matrix.container }} bash -ec '
+          docker run --rm ${{ matrix.docker-platform && format('--platform {0}', matrix.docker-platform) || '' }} -v "$PWD:/work" -w /work -e VERSION -e DISTNAME -e SDL3_KEEP=/work/sdl3-kept -e CMAKE_GENERATOR=Ninja ${{ matrix.container }} bash -ec '
             apt-get update
             apt-get install -y --no-install-recommends $(grep -v "^#" .github/linux-packages.txt)
-            if [ -d sdl-src ]; then sh tools/sdl3-native.sh sdl-src "$PWD/sdl3" -G Ninja; fi
-            make SDL3="$PWD/sdl3"
-            OUT=$(./build/native/v32emu-headless --version); echo "$OUT"
-            case "$OUT" in *"$VERSION"*) ;; *) echo "--version printed $OUT, expected $VERSION"; exit 1 ;; esac
-            make test SDL3="$PWD/sdl3"
-            sh tests/start.sh v32sim/bios/StubBios.v32 ./build/native/v32emu
-            ldd build/native/v32emu
-            make dist SDL3="$PWD/sdl3" DISTNAME="$DISTNAME" WEBFILES=webfiles
-            chown -R '"$(id -u):$(id -g)"' sdl3 build
+            make release-build WEBFILES=webfiles DISTNAME="$DISTNAME"
+            chown -R '"$(id -u):$(id -g)"' sdl3-kept build
           '
-
-      # ---- OpenBSD ----
       - name: Build, Test and Package (OpenBSD, in a virtual machine)
         if: matrix.os == 'openbsd'
         uses: cross-platform-actions/action@v1.4.0
@@ -283,20 +242,9 @@ jobs:
           shell: sh
           environment_variables: VERSION DISTNAME
           run: |
-            sudo pkg_add gmake sdl3 zip--
-            gmake CC=cc
-            ./build/native/v32emu-headless --version
-            gmake test CC=cc
-            sh tests/start.sh v32sim/bios/StubBios.v32 ./build/native/v32emu
-            gmake dist CC=cc DISTNAME="$DISTNAME" WEBFILES=webfiles
+            sudo pkg_add gmake sdl3 zip-- unzip--
+            gmake release-build CC=cc WEBFILES=webfiles DISTNAME="$DISTNAME"
 
-      # the package as people get it: unpacked, and tried from there
-      - name: Try the Package
-        if: matrix.os != 'openbsd' && !matrix.docker-platform
-        run: |
-          unzip -q "build/dist/$DISTNAME.zip" -d unpacked && ls unpacked
-          if [ "${{ matrix.os }}" = windows ]; then E=.exe; else E=; fi
-          sh tests/smoke.sh unpacked/library/v32emu/StubBios.v32 ./unpacked/v32emu-headless$E
       - uses: actions/upload-artifact@v4
         with:
           if-no-files-found: error
@@ -304,12 +252,55 @@ jobs:
           path: build/dist/${{ env.DISTNAME }}.zip
           retention-days: ${{ inputs.build_type == 'test' && 2 || 0 }}
 
+  # A job of its own, because GitHub does not always have a Mac: jobs then wait, and are cancelled without having begun. The release is made all the same,
+  # and says what it lacks. Each on its own kind of machine, so that the tests run there
+  macos:
+    name: Build (macos-${{ matrix.arch }})
+    needs: [version, web]
+    if: inputs.with_macos
+    runs-on: ${{ matrix.os-runner }}
+    continue-on-error: true
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      DISTNAME: v32emu-${{ needs.version.outputs.version }}${{ needs.version.outputs.zip-suffix }}-macos-${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, os-runner: macos-15-intel }
+          - { arch: arm64, os-runner: macos-latest }
+    steps:
+      - uses: actions/checkout@v6
+      - name: Fetch v32sim
+        run: sh tools/fetch.sh -b "${{ inputs.tools_branch }}" -d . v32sim
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.PROJECT_NAME }}-package-web
+          path: webzip
+      - uses: actions/cache@v4
+        with:
+          path: sdl3-kept
+          key: sdl3-kept-${{ env.SDL_VERSION }}-macos-${{ matrix.arch }}-${{ hashFiles('tools/sdl3-*.sh', 'tools/release-build.sh') }}
+      - name: Build, Test and Package
+        run: |
+          command -v pkg-config >/dev/null || brew install pkgconf
+          command -v cmake >/dev/null || brew install cmake
+          SDL3_KEEP=$PWD/sdl3-kept make release-build CC=clang WEBFILES="$(ls webzip/*.zip)" DISTNAME="$DISTNAME"
+      - uses: actions/upload-artifact@v4
+        with:
+          if-no-files-found: error
+          name: ${{ env.PROJECT_NAME }}-package-macos-${{ matrix.arch }}
+          path: build/dist/${{ env.DISTNAME }}.zip
+          retention-days: ${{ inputs.build_type == 'test' && 2 || 0 }}
+
   # As in the other tools: a draft (unless publish_release), a tag v<VERSION> at the commit that was built, -dev versions as pre-releases;
   # run again for the same version, it replaces the zips. The only job that can write to the repository.
   release:
     name: ${{ inputs.publish_release && 'Publish Release' || 'Create Draft Release' }}
-    needs: [version, build, web]
-    if: inputs.build_type == 'release'
+    needs: [version, build, macos, web]
+    # always(): also when a macOS job was cancelled, or left out. What must be there is looked at below, and the web and build jobs must have gone well
+    if: always() && inputs.build_type == 'release' && needs.web.result == 'success' && needs.build.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -331,11 +322,14 @@ jobs:
         shell: bash
         run: |
           MISSING=0
-          for target in web windows-x86_64 macos-x86_64 macos-arm64 linux-x86_64 linux-arm64; do
+          for target in web windows-x86_64 linux-x86_64 linux-arm64; do
             zip="artifacts/${{ env.PROJECT_NAME }}-${VERSION}-${target}.zip"
             [ -f "$zip" ] || { echo "::error::$zip is missing"; MISSING=1; }
           done
           [ "$MISSING" = 0 ]
+          for target in macos-arm64 macos-x86_64; do
+            [ -f "artifacts/${{ env.PROJECT_NAME }}-${VERSION}-${target}.zip" ] || echo "::warning::no ${target} package. On a Mac: make release-build (MAC_ARCH=x86_64 for the Intel one), make release-upload"
+          done
           ls -l artifacts
       - name: Write the Checksums and the Release Text
         shell: bash

@@ -34,6 +34,8 @@ sudo make sysinstall        # para todos: /usr/local/bin y /usr/local/Vircon32/v
 make install                # o solo para ti: ~/bin y ~/.local/lib/v32emu/
 make test                   # una prueba corta que no necesita nada más
 make dist                   # un zip como el de las publicaciones
+make release-build          # el paquete de este sistema de principio a fin, probado, como lo hace el workflow de publicación
+cmake -S . -B build/cmake && cmake --build build/cmake     # los programas con CMake (docs/BUILD.es.md)
 
 make sdl3-web               # una vez: SDL3 para la web, con Emscripten, en ~/sdl3-web (SDL3_WEB=PREFIJO: en otro sitio). La SDL3 de Homebrew o del sistema no sirve para esto
 make web                    # build/web/
@@ -90,7 +92,7 @@ archivo y volver a cargarla). La página del navegador arranca con StubBios, y r
 | A, B | X, Z | X, Y | S, A |
 | L, R | Q, W | | |
 
-Los mandos físicos toman los mandos 1 a 4 en el orden en que se encuentran; el menú le da a cada uno el suyo, y v32emu lo recuerda. F2 reinicia, **F3 muestra la carga de CPU y GPU sobre la imagen** (no en un navegador), F6 a F8 se describen más abajo, F11 es pantalla completa, **Esc abre el menú** (no en un navegador, cuya página tiene sus botones).
+Los mandos físicos toman los mandos 1 a 4 en el orden en que se encuentran; el menú le da a cada uno el suyo, y v32emu lo recuerda. F2 reinicia, **F3 muestra la carga de CPU y GPU sobre la imagen** (no en un navegador), F6 a F8 se describen más abajo, F11 o Ctrl+F es pantalla completa y vuelta, Ctrl+1, Ctrl+2, Ctrl+3 (hasta 9) dan a la ventana tantas veces los 640 x 360 de la consola, **Esc abre el menú** (no en un navegador, cuya página tiene sus botones).
 
 ## El menú
 

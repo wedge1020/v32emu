@@ -382,6 +382,7 @@ Then, in the repository's Actions, run it with these inputs:
 | `build_type` | `test` | `test` builds, tests and keeps the zips for two days, named `...-test`. `release` also makes the release. Run `test` first |
 | `tools_branch` | `dev` | the branch of v32sim, the compilers and v32ref; where a repository has none of that name, its usual one |
 | `publish_release` | off | off leaves a draft to look over; on publishes at once |
+| `with_macos` | on | off leaves the macOS packages out: for days when GitHub has no Macs to spare |
 
 A release gets the tag `v` and the version, at the commit that was built, and is a pre-release if the version ends in `-dev`. Run again for the same version, it replaces the zips.
 
@@ -389,9 +390,19 @@ What stops a release:
 
 - no usable version, no section for it in `CHANGES.md`, no `release-notes.md`, or a failing `make langcheck` (in a test run the last three are warnings)
 - a failing test, of the web pages or of a required system
-- a missing package: web, Windows x86_64, macOS (both), Linux x86_64 and arm64 are required
+- a missing package: web, Windows x86_64, Linux x86_64 and arm64 are required
 
 Windows on ARM, the 32-bit Raspberry Pi and OpenBSD are optional: if they fail, the release goes on without them.
+
+macOS is optional too. At times GitHub has too few Macs: a job then waits, and is cancelled without having begun. The release is made without these packages and the run says so. Make them on a Mac, from the same commit, with the web zip of the draft beside it:
+
+```sh
+make release-build WEBFILES=v32emu-VERSION-web.zip                      # this Mac's kind
+make release-build WEBFILES=v32emu-VERSION-web.zip MAC_ARCH=x86_64      # on Apple silicon: for Intel
+make release-upload                                                     # both, and their checksums
+```
+
+For the same reason the everyday test on macOS has a workflow of its own, `ci-macos.yml`, so that its queue does not cancel `ci.yml`.
 
 The same packages can be made by hand, for the system you are on:
 

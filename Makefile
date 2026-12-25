@@ -8,8 +8,8 @@
 #   make sdl3-web                    once, before the first `make web`: SDL3 compiled to WebAssembly, into SDL3_WEB (needs Emscripten, CMake, curl)
 # SDL3:    found by pkg-config, or SDL3=/its/install/prefix. That one is for this computer; the web needs its own, SDL3_WEB=/prefix (~/sdl3-web)
 # V32SIM is a v32sim source tree (20261224 or later): the git submodule v32sim/ if it is there, else ../v32sim.
-# the other tools' trees are looked for beside this one, as ../NAME or ../NAME.git
-beside  = $(if $(wildcard ../$(1)/.),../$(1),$(if $(wildcard ../$(1).git/.),../$(1).git,../$(1)))
+# the other tools' trees are looked for beside this one, as ../NAME, ../NAME.git or ../NAME-project
+beside  = $(patsubst %/.,%,$(firstword $(wildcard ../$(1)/. ../$(1).git/. ../$(1)-project/.) ../$(1)))
 V32SIM  ?= $(if $(wildcard v32sim/core),v32sim,$(call beside,v32sim))
 OPT     ?= -O2
 EMCC    ?= emcc
@@ -102,7 +102,7 @@ $(W)/v32emu.html: tools/v32page.py $(W)/embed.js
 	python3 -I tools/v32page.py --embed $(W)/embed.js -o $@
 
 # The IDE: v32cc, v32as, v32lua, v32cs, v32c++, V32BASIC and v32opt in WebAssembly, an editor, and the emulator. ide.js goes beside embed.js; v32ide.html is all in one file.
-#   make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt      the projects' trees, 20261224 or later; v32cc and v32as built (make in each)
+#   make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt      the projects' trees, 20261224 or later; v32cc and v32as are built first if they are not
 #   LANGS="c asm": the languages to put in, of c cpp cs bas lua asm (all). A smaller IDE; the page can offer fewer still (docs/IDE.md). V32OPT= : without the optimizer
 #   WITHOUT="tone wave vi": what else to leave out: pixels tiles tone wave (the editors for textures, tile maps, music, sounds), vi, reader (the tutorials), es fr. `make ide` says what each part weighs
 #   LIBRARY=library/: where ide.html finds the tutorials of v32ref (data-library in docs/IDE.md). V32REF=../v32ref also puts them there: build/web/library/
@@ -129,7 +129,17 @@ V32OPT ?= $(call beside,v32opt)
 # Optional. FFMPEG_WEB: what tools/ffmpeg-web.sh made
 MEDIACONV  ?= $(call beside,MEDIAtoVIRCON)
 FFMPEG_WEB ?=
-ide: $(IDEOUT)/ide.js $(if $(V32REF),$(IDEOUT)/library/library.json)
+# v32as and v32cc must have been built (the IDE takes the assembler's generated parser, and the C library): done here, which takes a moment if they already are. BUILD_TOOLS= : not.
+# They get none of the options given here (CC=, SDL3=...). The rest is a make of its own, which then finds their files
+BUILD_TOOLS ?= 1
+ide: $(if $(BUILD_TOOLS),ide-tools) $(W)/embed.js
+	@$(MAKE) --no-print-directory ide-pages
+ide-pages: $(IDEOUT)/ide.js $(if $(V32REF),$(IDEOUT)/library/library.json)
+ide-tools:
+	@for d in "$(V32AS)" $(if $(filter c cpp cs bas,$(LANGS)),"$(V32CC)"); do \
+	    [ -f "$$d/Makefile" ] || { echo "make ide: there is no $$d. Clone it beside this folder (tools/fetch.sh gets all of them), or say where it is: $$(basename $$d | cut -d. -f1 | tr a-z A-Z)=DIR"; exit 2; }; \
+	    echo "$$d: make"; \
+	    (unset MAKEFLAGS MFLAGS MAKEOVERRIDES CC AR CFLAGS OPT PREFIX N W D I VERSION; $(MAKE) --no-print-directory -s -C "$$d" >build/tool.log 2>&1) || { cat build/tool.log; echo "make ide: $$d does not build"; exit 2; }; done
 $(IDEOUT)/library/library.json: FORCE | $(IDEOUT)
 	@test -f $(V32REF)/tools/library.py || { echo "make ide: no v32ref with tools/library.py at V32REF=$(V32REF)"; exit 2; }
 	rm -rf $(IDEOUT)/library $(IDEOUT)/library.zip && python3 -I $(V32REF)/tools/library.py --zip $(IDEOUT)/library.zip && mkdir $(IDEOUT)/library && python3 -I -m zipfile -e $(IDEOUT)/library.zip $(IDEOUT)/library && rm $(IDEOUT)/library.zip
@@ -299,6 +309,14 @@ dist-web:
 	cd build/dist && zip -qr $(WEBNAME).zip $(WEBNAME)
 	@echo "wrote build/dist/$(WEBNAME).zip"
 
+# make release-build: this system's package as release-builds.yml makes it, start to end, tried out; into build/dist. make release-upload: into that release on GitHub, with its checksum.
+# See tools/release-build.sh, tools/release-upload.sh and docs/BUILD.md. On a Mac, MAC_ARCH=x86_64 or arm64 makes the one for the other kind
+release-build:
+	@MAKE="$(MAKE)" CC="$(CC)" V32SIM="$(V32SIM)" V32REF="$(or $(V32REF),$(wildcard $(call beside,v32ref)))" MAC_ARCH="$(MAC_ARCH)" EXE="$(EXE)" \
+	    WEBFILES="$(if $(filter-out undefined file,$(origin WEBFILES)),$(WEBFILES))" DISTNAME="$(if $(filter-out undefined file,$(origin DISTNAME)),$(DISTNAME))" WITHOUT_IDE="$(WITHOUT_IDE)" sh tools/release-build.sh
+release-upload:
+	@sh tools/release-upload.sh $(FILES)
+
 # make version: show it; make version VERSION=YYYYMMDD-dev: set it
 VERSION_NOW = $(shell sed -n 's/.*VERSION "\(.*\)".*/\1/p' host/version.h)
 version:
@@ -319,4 +337,4 @@ archive: clean
 clean:
 	rm -rf build tests/build
 
-.PHONY: smoke test-all dist dist-web built install uninstall sysinstall sysuninstall ide all headless web web-headless test langcheck version archive clean
+.PHONY: ide-pages ide-tools release-build release-upload smoke test-all dist dist-web built install uninstall sysinstall sysuninstall ide all headless web web-headless test langcheck version archive clean

@@ -7,4 +7,4 @@ set -e
 S=$1 P=$2; shift 2
 B=$(mktemp -d); trap 'rm -rf "$B"' EXIT
 cmake -S "$S" -B "$B" -DCMAKE_BUILD_TYPE=Release -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST_LIBRARY=OFF -DCMAKE_INSTALL_PREFIX="$P" "$@"
-cmake --build "$B" --target install --parallel
+cmake --build "$B" --target install --parallel "$(getconf _NPROCESSORS_ONLN 2>/dev/null || getconf NPROCESSORS_ONLN 2>/dev/null || echo 2)"

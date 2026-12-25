@@ -34,6 +34,8 @@ sudo make sysinstall        # pour tout le monde : /usr/local/bin et /usr/local/
 make install                # ou pour vous seulement : ~/bin et ~/.local/lib/v32emu/
 make test                   # un test court qui n’a besoin de rien d’autre
 make dist                   # un zip comme ceux des publications
+make release-build          # le paquet de ce système du début à la fin, testé, comme le fait le workflow de publication
+cmake -S . -B build/cmake && cmake --build build/cmake     # les programmes avec CMake (docs/BUILD.fr.md)
 
 make sdl3-web               # une fois : SDL3 pour le web, avec Emscripten, dans ~/sdl3-web (SDL3_WEB=PRÉFIXE : ailleurs). La SDL3 de Homebrew ou du système ne convient pas
 make web                    # build/web/
@@ -90,7 +92,7 @@ fichier et la recharger). La page du navigateur démarre avec StubBios, et se so
 | A, B | X, Z | X, Y | S, A |
 | L, R | Q, W | | |
 
-Les contrôleurs prennent les manettes 1 à 4 dans l’ordre où ils sont trouvés ; le menu donne à chacun la sienne, et v32emu s’en souvient. F2 redémarre, **F3 affiche la charge du CPU et du GPU sur l’image** (pas dans un navigateur), F6 à F8 sont décrites plus bas, F11 passe en plein écran, **Échap ouvre le menu** (pas dans un navigateur, dont la page a ses boutons).
+Les contrôleurs prennent les manettes 1 à 4 dans l’ordre où ils sont trouvés ; le menu donne à chacun la sienne, et v32emu s’en souvient. F2 redémarre, **F3 affiche la charge du CPU et du GPU sur l’image** (pas dans un navigateur), F6 à F8 sont décrites plus bas, F11 ou Ctrl+F passe en plein écran et en revient, Ctrl+1, Ctrl+2, Ctrl+3 (jusqu’à 9) donnent à la fenêtre autant de fois les 640 x 360 de la console, **Échap ouvre le menu** (pas dans un navigateur, dont la page a ses boutons).
 
 ## Le menu
 

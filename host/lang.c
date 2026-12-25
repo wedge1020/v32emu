@@ -4,6 +4,7 @@
 #include "lang.h"
 
 static const struct { const char *en, *es, *fr; } texts[] = {
+    { "Size x%d does not fit on this screen: x%d", "El tamaño x%d no cabe en esta pantalla: x%d", "La taille x%d ne tient pas sur cet écran : x%d" },
     { "  --ide [FOLDER...]     the IDE in your browser, with these folders as projects. --no-browser only shows its address,\n"
       "                        --ide-port=N takes that port (default 23232), --ide-files=DIR has ide.js and embed.js\n",
       "  --ide [CARPETA...]    el IDE en el navegador, con estas carpetas como proyectos. --no-browser solo muestra su dirección,\n"
@@ -367,9 +368,9 @@ static const struct { const char *en, *es, *fr; } texts[] = {
     { "Mouse movement for one step",
       "Movimiento del ratón por paso",
       "Mouvement de la souris pour un pas" },
-    { "Full screen (F11)",
-      "Pantalla completa (F11)",
-      "Plein écran (F11)" },
+    { "Full screen (F11, Ctrl+F)",
+      "Pantalla completa (F11, Ctrl+F)",
+      "Plein écran (F11, Ctrl+F)" },
     { "Size of the window",
       "Tamaño de la ventana",
       "Taille de la fenêtre" },

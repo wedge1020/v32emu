@@ -1,0 +1,29 @@
+name: CI (macOS)
+
+# The short test on macOS, in a workflow of its own. GitHub has too few Macs at times: a job then waits long and is cancelled without having
+# begun, and a cancelled job makes its whole workflow a cancelled one, which `continue-on-error` does not prevent. Here that concerns nothing else.
+# A red mark here with a log is a failure; without one it is the queue: "Re-run" later, or `make test` on a Mac.
+on:
+  push:
+    branches: ['**']
+    paths-ignore: ['**.md']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: macOS
+    runs-on: macos-latest
+    continue-on-error: true
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - run: sh tools/fetch.sh -b "${{ github.ref_name == 'main' && 'auto' || 'dev' }}" -d . v32sim
+      - run: make test CC=clang

@@ -382,6 +382,7 @@ Después, en Actions del repositorio, ejecútalo con estas entradas:
 | `build_type` | `test` | `test` compila, prueba y guarda los zips dos días, con nombre `...-test`. `release` además hace la publicación. Ejecuta `test` primero |
 | `tools_branch` | `dev` | la rama de v32sim, los compiladores y v32ref; donde un repositorio no tenga ninguna con ese nombre, la habitual |
 | `publish_release` | desactivada | desactivada deja un borrador para revisarlo; activada publica de inmediato |
+| `with_macos` | activada | desactivada omite los paquetes de macOS: para los días en que GitHub no tiene Macs libres |
 
 Una publicación recibe la etiqueta `v` y la versión, en el commit que se compiló, y es una prepublicación si la versión acaba en `-dev`. Si se ejecuta otra vez para la misma versión, sustituye los zips.
 
@@ -389,9 +390,19 @@ Qué detiene una publicación:
 
 - que no haya una versión utilizable, que no tenga su apartado en `CHANGES.md`, que falte `release-notes.md`, o que falle `make langcheck` (en una ejecución de prueba los tres últimos son avisos)
 - una prueba que falle, de las páginas web o de un sistema obligatorio
-- un paquete que falte: web, Windows x86_64, macOS (los dos), Linux x86_64 y arm64 son obligatorios
+- un paquete que falte: web, Windows x86_64, Linux x86_64 y arm64 son obligatorios
 
 Windows en ARM, la Raspberry Pi de 32 bits y OpenBSD son opcionales: si fallan, la publicación sigue sin ellos.
+
+macOS también es opcional. A veces GitHub tiene pocos Macs: un trabajo espera entonces, y se cancela sin haber empezado. La publicación se hace sin esos paquetes, y la ejecución lo dice. Hazlos en un Mac, desde el mismo commit, con el zip web del borrador al lado:
+
+```sh
+make release-build WEBFILES=v32emu-VERSION-web.zip                      # para esta clase de Mac
+make release-build WEBFILES=v32emu-VERSION-web.zip MAC_ARCH=x86_64      # en Apple silicon: para Intel
+make release-upload                                                     # los dos, y sus sumas
+```
+
+Por la misma razón la prueba diaria en macOS tiene su propio workflow, `ci-macos.yml`: así su cola no cancela `ci.yml`.
 
 Los mismos paquetes se pueden hacer a mano, para el sistema en el que estás:
 

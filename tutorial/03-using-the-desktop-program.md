@@ -145,7 +145,8 @@ The debugger is v32sim's own code and answers in English, as do most messages ab
 | F7, F8 | recording on and off; set a marker |
 | F9 | debugger: stop, or continue |
 | F10, Shift+F10, Ctrl+F10 | debugger: `next`, `step`, `finish` |
-| F11 | full screen on and off |
+| F11, Ctrl+F | full screen, and back to the window as it was |
+| Ctrl+1, Ctrl+2, Ctrl+3 ... | the window 640 x 360 times 1, 2, 3 (to 9), from the full screen too. What is too large for the screen becomes the largest that fits. With a v32kbd: Ctrl+Alt+1 and so on |
 | Esc | the [menu](#the-menu); Esc again goes on with the game |
 | Ctrl+Esc | the menu, also while the program or the debugger has the keyboard |
 | Ctrl+Alt+K, Ctrl+Alt+M | move the v32kbd or v32mouse to the next port |
