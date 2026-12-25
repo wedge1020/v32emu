@@ -82,6 +82,11 @@ forma sencilla de las mismas notas. Solo se reescriben las líneas que cambian; 
 los volúmenes y los instrumentos. **Guardar WAV** genera una vez la canción elegida, en un archivo estéreo de 16 bits a 44100 Hz, dentro del proyecto.
 **Texto** abre el archivo `.tone` en el editor de texto; un clic en el archivo de la lista devuelve el editor de música.
 
+Cada canal MIDI recibe su propio instrumento y, mientras alcancen los 8 canales de una canción, un canal propio: primero la percusión y el
+bajo, después los que más tocan. Donde suenan más de 8 notas a la vez, se omiten primero las notas interiores de los acordes y la percusión
+menor; el editor avisa, y los comentarios sobre la canción cuentan las notas de cada canal MIDI. Algunos archivos hechos para Windows 3.x
+contienen la misma pieza dos veces, en los canales 1 a 10 y 13 a 16; la segunda se omite.
+
 ## El editor de sonido
 
 Un clic en un archivo `.wav`, `.ogg`, `.mp3`, `.flac`, `.aiff` o de otro tipo de sonido lo abre; **+** con un nombre `.wav` crea una décima de

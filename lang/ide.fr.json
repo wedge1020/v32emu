@@ -458,6 +458,7 @@
  "Channel {0}: {1}, volume {2}, at {3} s for {4} frames": "Canal {0} : {1}, volume {2}, à {3} s, durée {4} trames",
  "{0} at {1} s": "{0} à {1} s",
  "that would make more than 64 instruments": "cela ferait plus de 64 instruments",
+ "{0} of {1} notes imported: a song plays 8 at once. The comments above it (Text) say what is left out, channel by channel.": "{0} notes importées sur {1} : un morceau en joue 8 à la fois. Les commentaires qui le précèdent (Texte) disent ce qui manque, canal par canal.",
  "A program can have 64 instruments at most": "Un programme peut avoir 64 instruments au plus",
  "{0} is used by {1}: change those channels first": "{0} est utilisé par {1} : modifiez d’abord ces canaux",
  "'{0}' cannot be the name: use letters, digits and _, not starting with a digit, and not a name already in the file": "« {0} » ne peut pas être le nom : utilisez des lettres, des chiffres et _, sans commencer par un chiffre, et un nom absent du fichier",

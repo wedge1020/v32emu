@@ -949,6 +949,8 @@ function make(parent, on = {}) {
       if (lines(text).insts.length > 64) throw new Error(tr('that would make more than 64 instruments'));
       const fresh = S.text.trim() && !untouched(S.text) ? lines(text).songs.find(s => !have.has(s.name)) : lines(text).songs[0];
       S.pick = null; set(text); if (fresh) pick('song', fresh.name);
+      const n = /^# imported from .*: (\d+) of (\d+) notes/m.exec(r.text);
+      if (n && n[1] !== n[2]) message(tr('{0} of {1} notes imported: a song plays 8 at once. The comments above it (Text) say what is left out, channel by channel.', n[1], n[2]));
     } catch (e) { message(`${file.name}: ${e.message || e}`); }
   }
   async function saveWav() {

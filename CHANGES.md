@@ -1,5 +1,9 @@
 # Changes
 
+## 20261225-dev, second build
+- **IDE: Import MIDI no longer loses instruments** (v32lua's new importer). Every MIDI channel has its own instrument and a channel of its own while there are enough; a tune that a file holds twice is imported once; channel volumes, the pedal and programs set in
+  another track are read. The editor says when a file has more notes at once than a song can play. Tests in `tests/tone_page.py`. Needs v32lua 20261225-dev with this change.
+
 ## 20261225-dev
 - **The Play screen shows what is about to start**: a V32 logo, the cartridge's title (or `data-title`), v32emu's version in the corner, and with `data-picture="FILE"` a picture of the game, faded behind them. A picture that is missing leaves the
   background plain. `v32page.py --picture FILE` puts one into its page. Pages without `data-play` are as before. Tests in `tests/page.py`.

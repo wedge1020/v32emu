@@ -30,6 +30,17 @@ def midi():          # two tracks and drums: chords, a tempo, notes of awkward l
     drums = [(i * 240, 120, [36, 42, 38, 42][i % 4], 100) for i in range(40)]
     return b'MThd' + struct.pack('>IHHH', 6, 1, 4, 480) + track(tempo) + track(notes(0, lead)) + track(notes(1, chord)) + track(notes(9, drums))
 
+def band(double):   # the drums, then four channels of three-note chords: 13 notes at once; double: once more for small synthesizers, on 13 to 16
+    def var(n): return bytes([n >> 7 | 128, n & 127]) if n > 127 else bytes([n])
+    on = [(0x90 | ch, n) for ch, at in ((0, 60), (1, 48), (2, 72), (3, 30)) + (((12, 60), (13, 48), (14, 72)) if double else ()) for n in (at, at + 4, at + 7)]
+    on += [(0x99, 36)] + ([(0x9F, 36)] if double else [])
+    data = b''.join(bytes([0, 0xC0 | c, p]) for c, p in ((0, 0), (1, 24), (2, 73), (3, 33)))
+    for bar in range(4):
+        data += b''.join(b'\0' + bytes([c, n, 100]) for c, n in on)
+        data += b''.join((var(480) if i == 0 else b'\0') + bytes([c - 16, n, 0]) for i, (c, n) in enumerate(on))
+    data += b'\0\xff\x2f\0'
+    return b'MThd' + struct.pack('>IHHH', 6, 0, 1, 480) + b'MTrk' + struct.pack('>I', len(data)) + data
+
 css = read(os.path.join(ide, 'ide.css')) + read(os.path.join(ide, 'tone.css'))
 page = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{margin:0}%s</style>' % css
 page += '<div class="v32ide"><div id="box" style="height:100vh;flex:none"></div></div>'
@@ -164,6 +175,9 @@ with sync_playwright() as pw:
     made = ev('b => A.midi(new Uint8Array(b), "t.mid", { grid: 16, channels: 8 })', list(midi()))
     check('the generated MIDI file imports', 'text' in made, made)
     same_after_write_out('a MIDI import', made['text'])
+    full = [ev('b => A.midi(new Uint8Array(b), "b.mid", { grid: 16, channels: 8 })', list(band(d)))['text'] for d in (False, True)]
+    check('more notes than a song can play: every channel is still there', '32 of 52 notes, 8 lines' in full[0] and all('@' + i + ' ' in full[0] for i in ('keys', 'guitar', 'flute', 'bass', 'kick')) and '# channel 10: drums, 4 of 4' in full[0], full[0])
+    check('a tune that is there twice is imported once', full[1].split('song main')[1] == full[0].split('song main')[1] and 'channels 13-16 are left out (40 notes)' in full[1], full[1])
     hard = '''tempo 160
 instrument a wave=square
 instrument b wave=saw
@@ -276,6 +290,9 @@ end
     def import_(): by('file').set_input_files({'name': 'my tune.mid', 'mimeType': 'audio/midi', 'buffer': midi()}); p.wait_for_timeout(400)
     show('new.tone', ''); import_(); c = compiled()
     check('import into an empty file is the song', not c['error'] and [s['name'] for s in c['songs']] == ['main'] and text().startswith('# imported'), c)
+    check('no message when every note has its place', not by('message').is_visible() and 'kick' in text(), by('message').inner_text())
+    show('new2.tone', ''); by('file').set_input_files({'name': 'band.mid', 'mimeType': 'audio/midi', 'buffer': band(True)}); p.wait_for_timeout(1500)
+    check('... and one that stays when not', by('message').is_visible() and '32 of 52' in by('message').inner_text(), by('message').inner_text())
     show('start.tone', blank); import_(); check('import replaces the untouched starter', text().startswith('# imported'))
     show('chiptune.tone', chip); import_(); c = compiled()
     names = [i['name'] for i in c['instruments']] if not c['error'] else []
