@@ -9,7 +9,7 @@ The console itself is `v32core`, the library in v32sim's `core/`, so it behaves 
 
 **State: phases 1 to 7 of the plan.** It plays cartridges natively and in a browser, with v32io's keyboard and mouse,
 v32dev's storage and serial devices, and v32sim's debugger. An **IDE** runs in the browser, for C, C++, C#, BASIC, Lua and assembly, with v32opt and editors for textures, tile maps, music and sounds:
-[docs/IDE.md](docs/IDE.md). The program and the pages speak English, Spanish and French. The IDE can show the tutorials of v32ref beside the program. Missing so far: the IDE in the desktop program. See "Tested" for what was run where.
+[docs/IDE.md](docs/IDE.md). The program and the pages speak English, Spanish and French. The IDE can show the tutorials of v32ref beside the program. **`v32emu --ide`** opens the same IDE from the desktop program, working on folders of your disk. See "Tested" for what was run where.
 
 **[The tutorial](tutorial/README.md)** explains all of it from the ground up: building, hosting it for a class, how the web part and the IDE work inside, and how to add a language to it.
 
@@ -62,6 +62,8 @@ the pages of `make web` and `make ide` if they are there. `PREFIX=`, `DESTDIR=` 
 ```
 v32emu [-B BIOS.v32] [-M CARD.memc] [options] [GAME.v32]
 
+  --ide [FOLDER...]     the IDE in your browser, with these folders as projects (docs/IDE.md). --no-browser only shows its address,
+                        --ide-port=N takes that port (default 23232), --ide-files=DIR has ide.js and embed.js
   --panel               start with the debug panel open
   --lang=en|es|fr       the language of the program (default: $V32EMU_LANG, else the system's)
   --features=LIST       only these of open,restart,panel,random,trace,fullscreen,devices,debugger,menu; or -panel,-trace: all but these
@@ -104,6 +106,7 @@ Ctrl+Alt+Esc). It works with the arrow keys and Enter, the mouse, or a controlle
 | Picture and sound | full screen, size, smooth, volume |
 | Options | CPU and GPU over the picture, language, BIOS (another one restarts the console, with the same cartridge), debug panel and debugger, fixed random numbers, this computer's float arithmetic, V32TRACE |
 | Save a picture of the screen | 640 x 360, as the console draws it |
+| The IDE, in the browser | opens it ([docs/IDE.md](docs/IDE.md#on-your-own-computer-v32emu---ide)); closing the window then leaves it running |
 
 Settings are kept, but for those that make a run different (random numbers, float arithmetic, trace, v32io devices, another card): these last until v32emu ends. What the command line says goes first and is not kept.
 `--features=-menu` leaves the menu out, and Esc quits.
@@ -118,6 +121,7 @@ They are in `~/.local/v32emu/` (on Windows `%APPDATA%\v32tools\v32emu\`), or in 
 | `~/.local/v32emu/cards/GAME.memc` | the memory card of `GAME.v32`, made empty the first time, and written while the game plays, at the end of each frame in which it saved |
 | `~/.local/v32emu/states/GAME-N.state` | slot N |
 | `~/.local/v32emu/screenshots/`, `.../traces/` | pictures, and V32TRACE recordings |
+| `~/.local/v32emu/projects/`, `.../ide/` | what the IDE (`--ide`) makes: new projects; their options and breakpoints, the list of projects, the cartridge last run in the window |
 | `~/.local/v32emu/settings` | the BIOS, the controllers and all else that the menu keeps: lines `name=value` that can be written by hand too; comments (`#`) stay |
 
 Nothing is written to the folder v32emu is started in. `/usr/local/Vircon32/v32tools/v32emu/settings` (`PREFIX`), if you make one, holds the same lines for everyone on the computer; a user's own go first. A controller that SDL does not know can be
@@ -237,6 +241,7 @@ by `tests/baseline.sh V32SIM_BINARY DIR` from two games.
 - `tests/reader_page.py`, `tests/site_page.py`: the tutorials in the IDE, every page of them, and the vi keys; v32ref's web pages
 - `tests/library.js`: every example of v32ref built by the IDE's builder, and compared with the native tools' cartridges
 - `tests/ide_page.py`: the IDE in Chromium: writing, errors, breakpoints, projects, folders
+- `tests/local_page.py`: `v32emu --ide`: who may use it, folders on the disk, changes by other programs, running in the window (Chromium, Xvfb)
 - `tests/compare.sh`: two games with scripted input: screenshots, sound, all of RAM, memory card, load per frame
 
 ### Tested (2026-12-24)

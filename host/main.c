@@ -22,6 +22,10 @@
 #ifndef __EMSCRIPTEN__
 #include "files.h"
 #include "menu.h"
+#include "serve.h"
+#ifndef SDL_PLATFORM_WINDOWS
+#include <unistd.h>
+#endif
 extern uint8_t state_save(const char *), state_restore(const char *);       // v32sim's, src/savestate.c
 #endif
 
@@ -466,6 +470,8 @@ static bool insert(const char *name, const void *data, size_t size)
     return restart();
 }
 
+static bool put_away;                              // the IDE is at work and this program has no window to show for now
+static bool from_ide;                              // the cartridge that is going in was built by the IDE: not one for the list of those played last
 static bool insert_file(const char *path)
 {
     size_t size;
@@ -474,7 +480,7 @@ static bool insert_file(const char *path)
     bool bios = is_bios(data, size), ok = insert(path, data, size);
     if (ok && bios) SDL_strlcpy(bios_in, path, sizeof bios_in);
 #ifndef __EMSCRIPTEN__
-    if (ok) { menu_close(); if (!bios) recent_add(path); }
+    if (ok) { menu_close(); if (!bios && !from_ide) recent_add(path); }
 #endif
     SDL_free(data);
     return ok;
@@ -494,6 +500,7 @@ EMSCRIPTEN_KEEPALIVE void v32web_expect(const char *name)
     if (expected) name_cart(name); else cart_name[0] = 0;
     restart();
 }
+EMSCRIPTEN_KEEPALIVE void v32web_pause(int yes) { paused = yes; if (yes) let_go(); }
 EMSCRIPTEN_KEEPALIVE int  v32web_held(void) { return on_hold; }
 EMSCRIPTEN_KEEPALIVE void v32web_button(int b, int down) { if (b >= 0 && b < V32_BUTTONS) touched[b] = down; }
 EMSCRIPTEN_KEEPALIVE const char *v32web_error(void) { return notice; }
@@ -803,7 +810,80 @@ static bool change_bios(const char *path)
 }
 static void bios_chosen(const char *path) { char p[1024]; SDL_strlcpy(p, path, sizeof p); if (change_bios(p)) set_setting("bios", p); }
 
-enum { GO_ON, RESTART, CARTRIDGE, CARD, SAVE, LOAD, CONTROLS, PICTURE, OPTIONS, SHOT, QUIT };
+// ---- the IDE on this computer: serve.c hands it to the browser, this is what the window has to do with it ----
+
+static bool ide, ide_only, ide_stays;              // it is being served; it is what v32emu was started for; until Ctrl+C
+static Uint64 ide_linger = 60000;                  // without a page and a window for so long: v32emu ends
+static const char *ide_files, *ide_folder[64];
+static int  ide_folders, ide_port;
+static bool ide_browser = true;
+
+static bool ide_begin(bool window_)
+{
+    serve_options o = { ide_files, ide_port, window_ };
+    if (!serve_start(&o)) return false;
+    for (int i = ide_folders - 1; i >= 0; i--) if (!serve_project(ide_folder[i])) return false;       // the first one is the one it opens
+    ide = true;
+    SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0");
+    return true;
+}
+static void ide_open(void)                         // from the menu
+{
+    char t[300];
+    SDL_snprintf(t, sizeof t, "%s", T("The IDE is in your browser. Close this window and it goes on"));
+    if (!ide_begin(true) || !SDL_OpenURL(serve_address(true))) SDL_snprintf(t, sizeof t, T("No IDE: %s"), SDL_GetError());
+    say(t);
+}
+static void show_window(void)
+{
+    if (put_away) {
+        put_away = false;
+        SDL_ShowWindow(window);
+        if (setting_int("fullscreen", 0)) SDL_SetWindowFullscreen(window, true);
+    }
+    SDL_RaiseWindow(window);
+}
+// The window is closed: with the IDE in the browser v32emu goes on without it, as when the console is switched off
+static bool put_window_away(void)
+{
+    size_t n;
+    if (!ide || (!ide_only && !serve_pages())) return false;
+    if (menu_is_open()) menu_close();
+    quitting = false;
+    let_go();
+    if (v32dbg_active()) { v32dbg_stop(); v32dbg_leave(); v32dbg_output(&n); debug_changed(); }
+    v32_load_cart(NULL, NULL, 0);
+    v32_power_off();                               // the memory card is written
+    running = paused = false;
+    cart_name[0] = 0;
+    sound_stop();
+    SDL_HideWindow(window);
+    put_away = true;
+    return true;
+}
+static void SDLCALL folder_chosen(void *data, const char *const *list, int filter)       // perhaps in a thread of its own
+{
+    serve_job *job = data;
+    (void)filter;
+    if (!list) SDL_snprintf(job->error, sizeof job->error, T("This system shows no dialog for folders (%s). Start v32emu with it: v32emu --ide FOLDER"), SDL_GetError());
+    else if (list[0]) SDL_strlcpy(job->path, list[0], sizeof job->path);
+    serve_done(job);
+}
+static void ide_job(serve_job *job)
+{
+    if (job->kind == SERVE_CHOOSE) { SDL_ShowOpenFolderDialog(folder_chosen, job, put_away ? NULL : window, NULL, false); return; }
+    from_ide = true;
+    if (v32dbg_active()) { size_t n; v32dbg_stop(); v32dbg_leave(); v32dbg_output(&n); debug_changed(); }      // a new cartridge begins without what was set for the old one
+    if (insert_file(job->path)) { paused = false; show_window(); }
+    else {
+        SDL_strlcpy(job->error, notice[0] ? notice : v32_error(), sizeof job->error);
+        if (put_away) running = false;
+    }
+    from_ide = false;
+    serve_done(job);
+}
+
+enum { GO_ON, RESTART, CARTRIDGE, CARD, SAVE, LOAD, CONTROLS, PICTURE, OPTIONS, SHOT, IDE, QUIT };
 enum { OPEN_CART, TAKE_CART, FORGET, RECENT_0 };
 enum { OWN_CARD, OPEN_CARD, NEW_CARD, NO_CARD };
 enum { KEYBOARD, PAD_0, KEYS = PAD_0 + PADS, BUTTONS, STANDARD, V32KBD, V32MOUSE, COUNTS };
@@ -1097,7 +1177,8 @@ static void main_build(void)
     menu_add(PICTURE, MENU_MORE, T("Picture and sound"), "");
     menu_add(OPTIONS, MENU_MORE, T("Options"), "");
     menu_add(SHOT, running ? 0 : MENU_OFF, T("Save a picture of the screen"), "");
-    menu_add(QUIT, 0, T("Quit"), "");
+    if (features & F_OPEN) menu_add(IDE, 0, T("The IDE, in the browser"), "");
+    menu_add(QUIT, 0, ide && (ide_only || serve_pages()) ? T("Close this window; the IDE goes on") : T("Quit"), "");
 }
 static void main_act(int id, int turn)
 {
@@ -1119,6 +1200,7 @@ static void main_act(int id, int turn)
     case PICTURE: menu_open(&picture_page); break;
     case OPTIONS: menu_open(&options_page); break;
     case SHOT: screenshot(); menu_close(); break;
+    case IDE: menu_close(); ide_open(); break;
     case QUIT: quitting = true; menu_close(); break;
     }
 }
@@ -1185,11 +1267,20 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
         else if (!SDL_strcmp(argv[i], "--turbo")) v32web_turbo(1);
         else if (!SDL_strcmp(argv[i], "--host-math")) v32_set_host_math(host_math = true);
         else if (!SDL_strncmp(argv[i], "--mouse-counts=", 15)) mouse_counts = SDL_clamp(SDL_atoi(argv[i] + 15), 1, 16);
+#ifndef __EMSCRIPTEN__
+        else if (!SDL_strcmp(argv[i], "--ide")) ide_only = true;
+        else if (!SDL_strncmp(argv[i], "--ide-port=", 11) && SDL_atoi(argv[i] + 11) > 0 && SDL_atoi(argv[i] + 11) < 65536) ide_port = SDL_atoi(argv[i] + 11);
+        else if (!SDL_strncmp(argv[i], "--ide-files=", 12)) ide_files = argv[i] + 12;
+        else if (!SDL_strcmp(argv[i], "--no-browser")) ide_browser = false;
+        else if (argv[i][0] != '-' && ide_only) { if (ide_folders < (int)SDL_arraysize(ide_folder)) ide_folder[ide_folders++] = argv[i]; }
+#endif
         else if (argv[i][0] != '-') cart_path = argv[i];
         else if (SDL_strncmp(argv[i], "--lang=", 7)) {     // --lang has been read
-            SDL_Log("v32emu " VERSION "\n%s%s%s%s%s%s%s%s%s%s%s%s",
+            SDL_Log("v32emu " VERSION "\n%s%s%s%s%s%s%s%s%s%s%s%s%s",
                     T("usage: v32emu [-B BIOS.v32] [-M CARD.memc] [options] [CART.v32]\n"),
                     T("The BIOS: -B, else $V32BIOS, else StandardBios.v32 beside the program, in ~/.local/v32emu/bios or in /usr/local/Vircon32/Emulator/Bios.\n"),
+                    T("  --ide [FOLDER...]     the IDE in your browser, with these folders as projects. --no-browser only shows its address,\n"
+                      "                        --ide-port=N takes that port (default 23232), --ide-files=DIR has ide.js and embed.js\n"),
                     T("  --panel               start with the debug panel open\n"),
                     T("  --features=LIST       only these of open,restart,panel,random,trace,fullscreen,devices,debugger,menu; or -panel,-trace: all but these\n"),
                     T("  --fixed-rng[=N]       the same random numbers (seed N, default 1) and clock in every run (F6)\n"),
@@ -1214,6 +1305,11 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
 #else
     int size_ = 2;
 #endif
+#ifndef __EMSCRIPTEN__
+    bool have_screen = SDL_Init(SDL_INIT_VIDEO);
+    if (!have_screen && ide_only) { SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy"); SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); }     // a computer without a screen can serve all the same
+    put_away = ide_only;
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO)) { SDL_Log(T("video: %s"), SDL_GetError()); return SDL_APP_FAILURE; }
 #ifndef __EMSCRIPTEN__
     char maps[1100];                               // controllers that SDL does not know: the lines of the SDL_GameControllerDB project
@@ -1221,7 +1317,12 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
     if (SDL_GetPathInfo(maps, NULL)) SDL_SetHint(SDL_HINT_GAMECONTROLLERCONFIG_FILE, maps);
 #endif
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) SDL_Log(T("no controllers: %s"), SDL_GetError());
-    if (!SDL_CreateWindowAndRenderer("v32emu", (V32_WIDTH + (panel ? PANEL_W : 0)) * size_, V32_HEIGHT * size_, SDL_WINDOW_RESIZABLE, &window, &renderer)) {
+#ifdef __EMSCRIPTEN__
+    const bool hidden_ = false;
+#else
+    const bool hidden_ = put_away;
+#endif
+    if (!SDL_CreateWindowAndRenderer("v32emu", (V32_WIDTH + (panel ? PANEL_W : 0)) * size_, V32_HEIGHT * size_, SDL_WINDOW_RESIZABLE | (hidden_ ? SDL_WINDOW_HIDDEN : 0), &window, &renderer)) {
         SDL_Log(T("window: %s"), SDL_GetError());
         return SDL_APP_FAILURE;
     }
@@ -1239,7 +1340,7 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
 #ifdef __EMSCRIPTEN__
     trace_folder("/trace/out/");
 #else
-    if (setting_int("fullscreen", 0)) SDL_SetWindowFullscreen(window, true);
+    if (setting_int("fullscreen", 0) && !put_away) SDL_SetWindowFullscreen(window, true);
     set_volume(setting_int("volume", 100));
     trace_folder(files_home("traces/"));
     char *found = NULL;
@@ -1254,7 +1355,23 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
     SDL_free(data);
     SDL_free(found);
     choose_card("", false);
-    if (!cart_path || !insert_file(cart_path)) {
+    const char *linger = SDL_getenv("V32EMU_IDE_LINGER");      // seconds; for tests/local_page.py
+    if (linger && *linger) ide_linger = (Uint64)SDL_atoi(linger) * 1000;
+#ifndef SDL_PLATFORM_WINDOWS
+    ide_stays = isatty(1);
+#endif
+    if (ide_only) {
+        if (!ide_begin(have_screen)) {
+            char t[600];
+            SDL_snprintf(t, sizeof t, T("No IDE: %s"), SDL_GetError());
+            SDL_Log("%s", t);
+            if (!ide_stays) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "v32emu", t, NULL);      // nobody reads a terminal
+            return SDL_APP_FAILURE;
+        }
+        SDL_Log(T("The IDE is at %s"), serve_address(false));
+        if (ide_stays) SDL_Log("%s", T("Ctrl+C ends it"));
+        if (ide_browser && have_screen && !SDL_OpenURL(serve_address(true))) SDL_Log(T("no browser: %s"), SDL_GetError());
+    } else if (!cart_path || !insert_file(cart_path)) {
         if (data) restart();
         if (data && !cart_path && (features & F_MENU)) open_menu();
     }
@@ -1267,12 +1384,15 @@ SDL_AppResult SDL_AppEvent(void *state, SDL_Event *e)
 {
     (void)state;
 #ifndef __EMSCRIPTEN__
-    if (menu_is_open() && e->type != SDL_EVENT_QUIT && e->type != SDL_EVENT_DROP_FILE && e->type != SDL_EVENT_GAMEPAD_ADDED && e->type != SDL_EVENT_GAMEPAD_REMOVED) {
+    if (menu_is_open() && e->type != SDL_EVENT_QUIT && !(ide && (e->type == serve_event() || e->type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)) && e->type != SDL_EVENT_DROP_FILE && e->type != SDL_EVENT_GAMEPAD_ADDED && e->type != SDL_EVENT_GAMEPAD_REMOVED) {
         if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat && e->key.key == SDLK_F11) v32web_command('f');
         else menu_event(e, renderer);
         if (!menu_is_open()) menu_left();
-        return quitting ? SDL_APP_SUCCESS : SDL_APP_CONTINUE;
+        return quitting && !put_window_away() ? SDL_APP_SUCCESS : SDL_APP_CONTINUE;
     }
+    if (ide && e->type == serve_event()) { ide_job(e->user.data1); return SDL_APP_CONTINUE; }
+    if (put_away && e->type != SDL_EVENT_QUIT && e->type != SDL_EVENT_GAMEPAD_ADDED && e->type != SDL_EVENT_GAMEPAD_REMOVED) return SDL_APP_CONTINUE;
+    if (e->type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && ide) return put_window_away() ? SDL_APP_CONTINUE : SDL_APP_SUCCESS;
     if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && (features & F_MENU) &&
         (e->gbutton.button == SDL_GAMEPAD_BUTTON_BACK || e->gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE)) { open_menu(); return SDL_APP_CONTINUE; }
     // Ctrl+Esc whatever goes on; Esc alone unless the program or the debugger has the keyboard (below)
@@ -1374,6 +1494,11 @@ SDL_AppResult SDL_AppIterate(void *state)
     (void)state;
     static bool was_soft = true;
 #ifndef __EMSCRIPTEN__
+    if (put_away) {                                            // only the IDE
+        idle = true;
+        SDL_Delay(10);
+        return !ide_stays && serve_left(ide_linger) ? SDL_APP_SUCCESS : SDL_APP_CONTINUE;
+    }
     if (running && !paused && !menu_is_open()) emulate(); else idle = true;
 #else
     if (running && !paused) emulate(); else idle = true;

@@ -81,6 +81,28 @@ tous les navigateurs. Les changements restent dans le navigateur jusqu’à ce q
 l’IDE viennent `:w` (enregistrer), `:make` (compiler), `:run`, `:e FILE`, `:cn` et `:cp` (message suivant et précédent), et `K`, qui cherche le mot dans les tutoriels. Là où Ctrl est la touche de commande, Ctrl avec une lettre appartient à vi : Ctrl+B remonte d’une page, et
 `:make` compile. Ctrl+Entrée exécute toujours. Les navigateurs gardent pour eux Ctrl+W, Ctrl+N et Ctrl+T. Les autres éditeurs, pour les images et le reste, sont comme toujours.
 
+## Sur votre propre ordinateur : `v32emu --ide`
+
+```
+v32emu --ide [DOSSIER...]
+```
+
+Le programme de bureau sert lui-même l’IDE et l’ouvre dans votre navigateur. Rien ne vient du réseau, et il diffère de la page web sur ces points :
+
+- **Chaque projet est un dossier de votre disque**, dans tous les navigateurs, Firefox et Safari compris. Les dossiers nommés sur la ligne de commande sont les premiers de la liste ; sans aucun, c’est le dernier projet utilisé qui s’ouvre. **Ouvrir dossier**
+  montre le dialogue du système. **Nouveau**, **Importer** et les exemples des tutoriels créent des dossiers dans `~/.local/v32emu/projects/`, ou là où le dit `ide.projects=` dans `~/.local/v32emu/settings`.
+- **D’autres programmes peuvent travailler sur les mêmes fichiers.** Ce que changent git, `make` ou un autre éditeur est dans l’IDE en une seconde. Si un fichier a changé des deux côtés, l’IDE demande lequel garder.
+- **Exécuter en fenêtre** (Ctrl+Maj+Entrée) démarre la cartouche dans la fenêtre de v32emu, avec vos manettes, cartes mémoire, menu et débogueur. La fois suivante, c’est dans la même fenêtre. Les points d’arrêt de l’éditeur valent pour
+  **Exécuter**, dans la page ; dans la fenêtre, F9 ouvre le débogueur, qui a les sources.
+
+Les points d’arrêt et les options sont gardés dans `~/.local/v32emu/ide/`, pas dans le projet. D’un dossier on laisse de côté la même chose que pour une page web (plus haut), et aussi les liens qui en sortent. Un projet a au plus 5000 fichiers et 512 Mo.
+
+Lancé dans un terminal, v32emu continue jusqu’à Ctrl+C ; sinon (depuis le menu, par exemple : **L’IDE, dans le navigateur**), il s’arrête une minute après la fermeture de sa dernière page et de sa fenêtre. Fermer seulement la fenêtre laisse l’IDE tel quel.
+`--no-browser` montre seulement l’adresse, pour un autre navigateur. `--ide-port=N` choisit le port ; l’habituel est 23232, ou l’un des dix suivants. Les fichiers de l’IDE viennent de `make web ide` et font partie des paquets publiés.
+
+Qui peut s’en servir : seuls les programmes de votre ordinateur atteignent le port, et les dossiers ne s’ouvrent qu’avec la clé de l’adresse, une autre à chaque démarrage de v32emu. L’adresse que v32emu donne au navigateur sert
+une fois ; celle qu’il affiche sert tant que v32emu tourne, elle n’est donc pas à transmettre. La page atteint les dossiers de sa liste et rien d’autre, et ne peut pas en ajouter un d’elle-même. Pour une classe sur un serveur, prenez les pages web, pas ceci.
+
 ## Lire à côté du programme
 
 **Tutoriels** ouvre un volet avec les tutoriels de [v32ref](https://github.com/wedge1020/v32ref), dans la langue de la page. Ce sont les mêmes fichiers Markdown que ceux que GitHub affiche.

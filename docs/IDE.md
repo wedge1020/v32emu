@@ -81,6 +81,28 @@ every browser. Changes stay in the browser until you **Export**.
 IDE there are `:w` (save), `:make` (build), `:run`, `:e FILE`, `:cn` and `:cp` (next and previous message), and `K`, which looks the word up in the tutorials. Where Ctrl is the command key, Ctrl with a letter belongs to vi: Ctrl+B is a page up, and
 `:make` builds. Ctrl+Enter still runs. Browsers keep Ctrl+W, Ctrl+N and Ctrl+T for themselves. The other editors, for pictures and the rest, are as always.
 
+## On your own computer: `v32emu --ide`
+
+```
+v32emu --ide [FOLDER...]
+```
+
+The desktop program serves the IDE itself and opens it in your browser. Nothing comes from the network, and it differs from the web page in this:
+
+- **Every project is a folder on your disk**, in every browser, Firefox and Safari too. The folders named on the command line are the first in the list; without one it opens the project used last. **Open folder**
+  shows the system's own dialog. **New**, **Import** and the examples of the tutorials make folders in `~/.local/v32emu/projects/`, or where `ide.projects=` in `~/.local/v32emu/settings` says.
+- **Other programs can work on the same files.** What git, `make` or another editor changes is in the IDE within a second. If a file has changed in both places, the IDE asks which one to keep.
+- **Run in window** (Ctrl+Shift+Enter) starts the cartridge in v32emu's own window, with your controllers, memory cards, menu and debugger. The next time it goes into the same window. Breakpoints set in the editor hold for
+  **Run**, in the page; in the window, F9 opens the debugger, which has the sources.
+
+Breakpoints and options are kept in `~/.local/v32emu/ide/`, not in the project. What is left out of a folder is the same as for a web page (above); links that lead out of the folder are left out too. Up to 5000 files and 512 MB make a project.
+
+Started in a terminal, v32emu goes on until Ctrl+C; otherwise (from the menu, for instance: **The IDE, in the browser**) it ends a minute after its last page and its window are closed. Closing the window alone leaves the IDE as it is.
+`--no-browser` only prints the address, for another browser. `--ide-port=N` chooses the port; the usual one is 23232, or one of the next ten. The IDE's files come from `make web ide`, and are part of the release packages.
+
+Who can use it: only programs on your computer reach the port, and the folders open only with the key in the address, which is another one each time v32emu starts. The address that v32emu hands to the browser works
+once; the printed one works as long as v32emu runs, so it is not one to pass on. The page can reach the folders in its list and nothing else, and cannot add one by itself. For a class on a server, use the web pages, not this.
+
 ## Reading beside the program
 
 **Tutorials** opens a pane with the tutorials of [v32ref](https://github.com/wedge1020/v32ref), in the language of the page. They are the same Markdown files that GitHub shows.
@@ -293,5 +315,5 @@ your side.
 
 `ide/build.js` makes a cartridge of a set of files and knows no page (`tests/ide.js` runs it in Node); `ide/worker.js` runs it off the page's thread;
 `ide/panes.js` has the borders that can be moved; `ide/reader.js` is the pane with the tutorials and `ide/markdown.js` what turns them into HTML; `ide/pixels.js`, `ide/tiles.js`, `ide/tone.js` and `ide/wave.js` are the texture, tile map, music and sound editors, with no dependencies; `ide/tmx.js` reads and writes Tiled's files; `ide/audio.js` and
-`ide/audio/` decode sounds and run V32SYNTH in WebAssembly; `ide/editor.mjs` is CodeMirror 6, bundled by `tools/editor.sh` into the checked-in `editor.js`, with the vi keys apart in `vi.js`; `ide/ide.js` is the page. It drives the emulator through
+`ide/audio/` decode sounds and run V32SYNTH in WebAssembly; `ide/editor.mjs` is CodeMirror 6, bundled by `tools/editor.sh` into the checked-in `editor.js`, with the vi keys apart in `vi.js`; `ide/ide.js` is the page, and `ide/local.js` what it says to v32emu's own server (`host/serve.c`) under `--ide`. It drives the emulator through
 `window.v32emu` (end of `web/page.js`), which other pages can use as well.

@@ -28,7 +28,7 @@ N = build/native
 W = build/web
 HEAD    = headless.o devices.o lang.o
 APP     = main.o devices.o panel.o console.o trace.o lang.o
-DESK    = files.o menu.o
+DESK    = files.o menu.o serve.o
 DEPH    = $(wildcard host/*.h $(V32SIM)/inc/*.h $(V32SIM)/core/*.h) Makefile
 CORE    = lib/libv32core.a
 DEVS    = lib/libv32debug.a lib/libv32devices.a
@@ -201,7 +201,7 @@ endef
 $(eval $(call rules,$(N),$$(CC),$(CFLAGS_)))
 $(eval $(call rules,$(W),$$(EMCC),$(WEBC)))
 
-$(N)/main.o $(N)/panel.o $(N)/console.o $(N)/trace.o $(N)/files.o $(N)/menu.o: $(N)/%.o: host/%.c $(DEPH) | $(N)
+$(N)/main.o $(N)/panel.o $(N)/console.o $(N)/trace.o $(N)/files.o $(N)/menu.o $(N)/serve.o: $(N)/%.o: host/%.c $(DEPH) | $(N)
 	$(CC) $(CFLAGS_) -DVIRCON32_ROOT='"$(VIRCON32)"' -DV32EMU_DATA='"$(SHARED)"' -Wall -Wno-pointer-sign $(INC) $(SDLC) -c $< -o $@
 $(W)/main.o $(W)/panel.o $(W)/console.o $(W)/trace.o: $(W)/%.o: host/%.c $(DEPH) | $(W)
 	$(EMCC) $(WEBC) -Wall -Wno-pointer-sign $(INC) -I$(SDL3_WEB)/include -c $< -o $@
@@ -233,7 +233,8 @@ test-all: $(if $(WEB),web-headless,headless)
 # What players have (~/.local/v32emu: cards, states, settings) is theirs: no rule here touches it.
 DATA = install -d $(1) && install -m 644 $(V32SIM)/bios/StubBios.v32 README*.md CHANGES.md $(1)/ && rm -rf $(1)/docs $(1)/tutorial $(1)/web $(1)/tools && \
 	cp -R docs tutorial $(1)/ && install -d $(1)/tools && install -m 755 tools/v32page.py $(1)/tools/ && \
-	if [ -f $(W)/embed.js ]; then install -d $(1)/web && for f in $(W)/*.html $(W)/embed.js $(W)/ide.js $(W)/media.js; do if [ -f $$f ]; then install -m 644 $$f $(1)/web/; fi; done; fi && \
+	if [ -f $(W)/embed.js ]; then install -d $(1)/web && for f in $(W)/*.html $(W)/embed.js $(W)/ide.js $(W)/media.js; do if [ -f $$f ]; then install -m 644 $$f $(1)/web/; fi; done; \
+	    if [ -d $(W)/library ]; then cp -R $(W)/library $(1)/web/; fi; fi && \
 	chmod -R a+rX $(1)
 PROGRAMS = $(wildcard $(N)/v32emu$(EXE)) $(N)/v32emu-headless$(EXE)
 HERE = $(if $(wildcard $(HOME)/bin/bin.$(ARCH)),$(HOME)/bin/bin.$(ARCH),$(HOME)/bin)
@@ -263,6 +264,8 @@ ARCH_    = $(patsubst amd64,x86_64,$(patsubst aarch64,arm64,$(shell $(CC) -dumpm
 DISTNAME ?= v32emu-$(VERSION_NOW)-$(OS_)-$(ARCH_)
 STRIP    ?= $(if $(filter %-gcc,$(CC)),$(CC:%gcc=%strip),strip)
 SDL_LICENSE ?= $(wildcard $(SDL3)/share/licenses/SDL3/LICENSE.txt)
+# for v32emu --ide: the folder with embed.js, ide.js and library/. What `make web ide` made, or an unpacked v32emu-VERSION-web.zip
+WEBFILES ?= $(W)
 D = build/dist/$(DISTNAME)
 DOCS_ = cp README*.md CHANGES.md $(1)/ && cp -R docs tutorial $(1)/
 dist: built
@@ -271,6 +274,9 @@ dist: built
 	cp $(PROGRAMS) $(D)/ && $(STRIP) $(D)/v32emu$(EXE) $(D)/v32emu-headless$(EXE)
 	cp $(V32SIM)/bios/StubBios.v32 $(D)/library/v32emu/ && cp tools/v32page.py $(D)/library/v32emu/tools/
 	$(call DOCS_,$(D)/docs/v32emu) && cp LICENSE $(D)/docs/v32emu/ && cp LICENSE $(D)/
+	@if [ -f $(WEBFILES)/ide.js ]; then echo "with the IDE of $(WEBFILES)"; mkdir -p $(D)/library/v32emu/web && cp $(WEBFILES)/index.html $(WEBFILES)/embed.js $(WEBFILES)/ide.js $(D)/library/v32emu/web/ && \
+	    if [ -f $(WEBFILES)/media.js ]; then cp $(WEBFILES)/media.js $(D)/library/v32emu/web/; fi && if [ -d $(WEBFILES)/library ]; then cp -R $(WEBFILES)/library $(D)/library/v32emu/web/; fi; \
+	    else echo "make dist: without the IDE (no ide.js in $(WEBFILES))"; fi
 	$(if $(SDL_LICENSE),cp "$(SDL_LICENSE)" $(D)/docs/v32emu/LICENSE-SDL3.txt)
 	cd $(D) && zip -qr ../$(DISTNAME).zip .
 	@echo "wrote build/dist/$(DISTNAME).zip"

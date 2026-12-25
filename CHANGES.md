@@ -1,5 +1,12 @@
 # Changes
 
+## 20261225-dev, third build
+- **The IDE from the desktop program: `v32emu --ide [FOLDER...]`**, or "The IDE, in the browser" in the menu. v32emu serves it to your own browser, without a network. Every project is a folder on the disk, in Firefox and Safari too; what git or another
+  editor changes is seen at once, and a file changed in both places is asked about. **Run in window** (Ctrl+Shift+Enter) starts the cartridge in v32emu's own window, with its controllers, memory cards and debugger.
+  Only this computer reaches it, with a key that is another one each time; a page gets to the folders in its list and nothing else. New: `host/serve.c`, `ide/local.js`, `tests/local_page.py`; `--no-browser`, `--ide-port=N`, `--ide-files=DIR`;
+  the setting `ide.projects=`. docs/IDE.md, "On your own computer".
+- `make install`, `make sysinstall` and `make dist` take the IDE and the tutorials along when `make web ide` has made them (`WEBFILES=DIR`: from elsewhere); `release-builds.yml` puts them into each system's package.
+
 ## 20261225-dev, second build
 - **IDE: Import MIDI no longer loses instruments** (v32lua's new importer). Every MIDI channel has its own instrument and a channel of its own while there are enough; a tune that a file holds twice is imported once; channel volumes, the pedal and programs set in
   another track are read. The editor says when a file has more notes at once than a song can play. Tests in `tests/tone_page.py`. Needs v32lua 20261225-dev with this change.

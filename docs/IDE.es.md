@@ -81,6 +81,28 @@ todos los navegadores soltar una carpeta sobre la página. Los cambios se quedan
 IDE son `:w` (guardar), `:make` (compilar), `:run`, `:e FILE`, `:cn` y `:cp` (mensaje siguiente y anterior), y `K`, que busca la palabra en los tutoriales. Donde Ctrl es la tecla de órdenes, Ctrl con una letra es de vi: Ctrl+B es retroceder una página, y
 `:make` compila. Ctrl+Intro sigue ejecutando. Los navegadores se quedan con Ctrl+W, Ctrl+N y Ctrl+T. Los demás editores, el de imágenes y el resto, son como siempre.
 
+## En tu propio equipo: `v32emu --ide`
+
+```
+v32emu --ide [CARPETA...]
+```
+
+El programa de escritorio sirve el IDE por sí mismo y lo abre en tu navegador. Nada viene de la red, y se diferencia de la página web en esto:
+
+- **Cada proyecto es una carpeta de tu disco**, en todos los navegadores, también Firefox y Safari. Las carpetas nombradas en la línea de órdenes son las primeras de la lista; sin ninguna, se abre el último proyecto usado. **Abrir carpeta**
+  muestra el diálogo del propio sistema. **Nuevo**, **Importar** y los ejemplos de los tutoriales crean carpetas en `~/.local/v32emu/projects/`, o donde diga `ide.projects=` en `~/.local/v32emu/settings`.
+- **Otros programas pueden trabajar con los mismos archivos.** Lo que cambian git, `make` u otro editor está en el IDE en un segundo. Si un archivo ha cambiado en los dos sitios, el IDE pregunta cuál conservar.
+- **Ejecutar en ventana** (Ctrl+Mayús+Intro) arranca el cartucho en la ventana de v32emu, con tus mandos, tarjetas de memoria, menú y depurador. La vez siguiente va a la misma ventana. Los puntos de interrupción del editor valen para
+  **Ejecutar**, en la página; en la ventana, F9 abre el depurador, que tiene las fuentes.
+
+Los puntos de interrupción y las opciones se guardan en `~/.local/v32emu/ide/`, no en el proyecto. De una carpeta se deja fuera lo mismo que en una página web (arriba), y también los enlaces que llevan fuera de ella. Un proyecto tiene como máximo 5000 archivos y 512 MB.
+
+Arrancado en un terminal, v32emu sigue hasta Ctrl+C; si no (desde el menú, por ejemplo: **El IDE, en el navegador**), termina un minuto después de cerrarse su última página y su ventana. Cerrar solo la ventana deja el IDE como está.
+`--no-browser` solo muestra la dirección, para otro navegador. `--ide-port=N` elige el puerto; el habitual es 23232, o uno de los diez siguientes. Los archivos del IDE salen de `make web ide` y forman parte de los paquetes publicados.
+
+Quién puede usarlo: solo los programas de tu equipo llegan al puerto, y las carpetas solo se abren con la clave de la dirección, que es otra cada vez que arranca v32emu. La dirección que v32emu da al navegador vale
+una vez; la que muestra vale mientras v32emu esté en marcha, así que no es para compartirla. La página llega a las carpetas de su lista y a nada más, y no puede añadir una por sí misma. Para una clase en un servidor, usa las páginas web, no esto.
+
 ## Leer junto al programa
 
 **Tutoriales** abre un panel con los tutoriales de [v32ref](https://github.com/wedge1020/v32ref), en el idioma de la página. Son los mismos archivos Markdown que muestra GitHub.

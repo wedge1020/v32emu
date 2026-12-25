@@ -104,6 +104,7 @@ suelta la BIOS y después el cartucho.
 | `--fixed-rng[=N]` | los mismos números aleatorios (semilla `N`, por defecto 1) y el mismo reloj en cada ejecución |
 | `--host-math` | instrucciones de coma flotante como las hace este ordenador |
 | `--turbo` | hasta 500000 ciclos por fotograma, el doble que la consola ([turbo](#turbo)) |
+| `--ide [CARPETA...]` | el IDE en el navegador, con estas carpetas como proyectos ([docs/IDE.es.md](../docs/IDE.es.md#en-tu-propio-equipo-v32emu---ide)). Con ella: `--no-browser`, `--ide-port=N`, `--ide-files=DIR` |
 | `--version` | mostrar la versión y terminar |
 | `--v32kbd[=PORT]` | un teclado v32io en el puerto de mando `PORT`, de 0 a 3, por defecto 2 |
 | `--v32mouse[=PORT]` | un ratón v32io en el puerto `PORT`, por defecto 3 |
@@ -231,6 +232,7 @@ o en la carpeta que indique la variable de entorno `V32EMU_HOME`. Se crea cuando
 | `~/.local/v32emu/states/` | estados guardados |
 | `~/.local/v32emu/screenshots/` | imágenes guardadas desde el menú (`.png`; `.bmp` con una SDL anterior a la 3.4) |
 | `~/.local/v32emu/traces/` | grabaciones V32TRACE |
+| `~/.local/v32emu/projects/`, `.../ide/` | lo que crea el IDE (`--ide`): proyectos nuevos; sus opciones y puntos de interrupción, la lista de proyectos, el último cartucho ejecutado en la ventana |
 | `~/.local/v32emu/settings` | la BIOS, y lo que se ajustó en el menú |
 | `~/.local/v32emu/gamecontrollerdb.txt` | solo si lo pones tú: [mandos físicos](#mandos) que SDL no conoce |
 

@@ -54,6 +54,7 @@ The test names are explained under [The tests](#the-tests). "IDE tests" means th
 | `host/devices.c`, `host/headless.c` | `make` and `build` | `make test`, `make test WEB=1` |
 | `host/main.c`, `console.c`, `panel.c`, `trace.c` | `make` and `build` | by hand in a window and a page; `tests/page.py`, `tests/menu/menu.py` |
 | `host/menu.c`, `host/files.c` | `make` | `tests/menu/menu.py` |
+| `host/serve.c`, `ide/local.js` | `make` and `build` | `tests/local_page.py` |
 | a text in `host/*.c` | `make` and `build` | `make langcheck`; add it to `host/lang.c` |
 | `web/page.js`, `web/page.css` | `build` (no compiling) | `tests/page.py`, `tests/cards_page.py` |
 | `tools/v32page.py` | `build` | write a page and open it |
@@ -331,6 +332,7 @@ export V32CS=$V32_TOOLS_SRC/v32cs V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/s
 | `python3 tests/tone_page.py` | `build/ide/v32sound.js` | 34 s |
 | `python3 tests/wave_page.py` | numpy, the sounds, v32cs | 49 s |
 | `python3 tests/ide_page.py build/web` | | 48 s |
+| `python3 tests/local_page.py build/native/v32emu ../v32sim/bios/StubBios.v32` | Xvfb, ImageMagick, xwininfo, python-xlib | 60 s |
 | `python3 tests/tiles_page.py build/web` | Pillow | 15 s |
 | `python3 tests/panes_page.py build/web` | Pillow | 20 s |
 | `python3 tests/reader_page.py build/web ../v32ref` | a v32ref tree | |
