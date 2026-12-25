@@ -4,7 +4,7 @@
 //   <script src="https://server/v32emu/ide.js"></script>        embed.js is loaded from the same folder
 //
 // Projects live in this browser (IndexedDB), each folder of pages with its own drawer, as embed.js does with memory cards; or, in browsers
-// that can, in a folder of the visitor's own disk.
+// that can, in a folder of the visitor's own disk. data-local: v32emu itself serves the page (v32emu --ide), and every project is a folder; see local.js.
 (() => {
 const here = document.currentScript, box = document.querySelector('[data-v32ide]') || document.body.appendChild(document.createElement('div')), set = { ...box.dataset };
 const drawer = 'storage' in set ? set.storage : location.pathname.replace(/[^/]*$/, '');
@@ -20,6 +20,8 @@ const LANGUAGES = some(set.languages, ['c', 'cpp', 'cs', 'bas', 'lua', 'asm']).f
 if (set.languages && set.languages[0] !== '-') { const order = set.languages.split(',').map(s => s.trim()); LANGUAGES.sort((a, b) => order.indexOf(a) - order.indexOf(b)); }
 const ACTIONS = ['projects', 'new', 'import', 'folder', 'export', 'options', 'get', 'build', 'add', 'rename', 'delete', 'wide', 'log', 'read'], may = Object.fromEntries(some(set.actions, ACTIONS).map(a => [a, true]));
 const OPTIONS = ['name', 'delete', 'stock', 'hosted', 'v32c', 'optimize', 'cc', 'cxx', 'bas', 'lua', 'cs', 'as', 'opt', 'vi'], shown = some(set.options, OPTIONS), FIXED = settings('fixed'), DEFAULTS = settings('defaults');
+const LOCAL = 'local' in set ? V32LOCAL.make(tr) : null; let localIs = {};
+if (LOCAL && shown.includes('name')) shown.splice(shown.indexOf('name'), 1);      // a project is called as its folder is
 const PART = k => V32IDE_PARTS.includes(k);              // what `make ide` was asked to put in
 const EDITORS = some(set.editors, ['pixels', 'tiles', 'tone', 'wave']).filter(PART);
 const LOCKED = (set.readonly || '').split(',').map(s => s.trim()).filter(Boolean).map(p => new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i')), locked = f => LOCKED.some(r => r.test(f));
@@ -52,6 +54,7 @@ box.innerHTML = `
   <button data-id="rom" title="${tr('The built cartridge, as a file')}" disabled>${tr('Get .v32')}</button>
   <button data-id="build" title="Ctrl+B">${tr('Build')}</button>
   <button data-id="run" class="main" title="${tr('Ctrl+Enter: build it, and run it with your breakpoints')}">${tr('Run')}</button>
+  <button data-id="window" title="${tr('Ctrl+Shift+Enter: build it, and run it in v32emu’s own window, with your controllers and memory cards')}" hidden>${tr('Run in window')}</button>
   <select data-id="language" ${set.lang ? 'hidden' : ''} title="${tr('Language')}" aria-label="${tr('Language')}">${V32LANG.options()}</select>
 </header>
 <main>
@@ -105,6 +108,20 @@ const kept = {
   drop: (n, f) => store('files', 'readwrite', s => s.delete(f === undefined ? range(drawer, n) : [drawer, n, f])),
   forget: n => store('projects', 'readwrite', s => s.delete([drawer, n]))
 };
+if (LOCAL) {
+  const at = n => ({ local: true, name: n, queryPermission: async () => 'granted' });      // in place of a folder that the browser gives
+  let places = {};
+  Object.assign(kept, {
+    async projects() { const l = await LOCAL.projects(); places = Object.fromEntries(l); return l.map(p => p[0]); },
+    project: async n => ({ ...await LOCAL.about(n), folder: at(n) }),
+    keep: (n, v) => { const { folder: _, ...rest } = v; return LOCAL.about(n, rest); },
+    files: async () => ({}),
+    put: (n, f, data) => LOCAL.put(n, f, data, 'any'),
+    drop: async (n, f) => { if (f !== undefined) await LOCAL.drop(n, f); },
+    forget: n => LOCAL.forget(n),
+    place: n => places[n] || ''
+  });
+}
 
 // ---- dialogs: ask('title', html, 'OK') -> the form's values, or null ----
 function ask(title, inside, yes = 'OK', danger) {
@@ -141,7 +158,14 @@ addEventListener('beforeunload', e => { if (dirty.size) { save(); e.preventDefau
 // ---- a folder of the visitor's disk (Chrome, Edge) ----
 // Any file may be one that the program is built from (level.lev), so all are read but what a build makes and what is no use here
 const skip = /^(\.|node_modules$|obj$|bin$|build$)/, useless = /~$|\.(v32|exe|dll|so|dylib|o|obj|zip|7z|rar|gz|tar|memc|psd|xcf|blend|mov|avi|mkv|webm|pdf)$/i, TOO_MUCH = 64 << 20;
+const MOST_FILES = 5000, MOST_BYTES = 512 << 20;
 async function readFolder(dir, to = '', out = {}) {
+  if (dir.local) {
+    const l = (await LOCAL.list(dir.name)).filter(([p, size]) => !useless.test(p) && size <= TOO_MUCH), all = l.reduce((s, f) => s + f[1], 0);
+    if (l.length > MOST_FILES || all > MOST_BYTES) throw new Error(tr('{0} files, {1} MB: too much for one project. Choose the folder of the program itself', l.length, Math.round(all / (1 << 20))));
+    await several(l, async ([p, , time]) => { out[p] = files[p] && times[p] === time ? files[p] : await LOCAL.get(dir.name, p); times[p] = time; });
+    return out;
+  }
   for await (const h of dir.values()) {
     if (skip.test(h.name)) continue;
     if (h.kind === 'directory') { await readFolder(h, to + h.name + '/', out); continue; }
@@ -153,12 +177,26 @@ async function readFolder(dir, to = '', out = {}) {
   }
   return out;
 }
+const several = async (list, f) => { let i = 0; await Promise.all(Array.from({ length: 4 }, async () => { while (i < list.length) await f(list[i++]); })); };      // four at a time
 async function place(p, make) {
   let d = folder; const parts = p.split('/'), last = parts.pop();
   for (const s of parts) d = await d.getDirectoryHandle(s, { create: make });
   return [d, last];
 }
 async function toDisk(p) {
+  if (folder.local) {
+    const of = folder.name; let r = await LOCAL.put(of, p, files[p], times[p]);
+    if (r.other !== undefined) {                       // another program has written it meanwhile
+      if ($('ask').open) throw new Error(tr('{0} has changed on the disk', p));
+      const v = await ask(tr('{0} has changed on the disk', p), `<p>${tr('Another program has written it while you were changing it here.')}</p><fieldset><label class="row"><input type="radio" name="which" value="mine" checked> ${tr('Keep what is here')}</label><label class="row"><input type="radio" name="which" value="theirs"> ${tr('Take what is on the disk')}</label></fieldset>`, 'OK');
+      if (!v) throw new Error(tr('{0} has changed on the disk', p));
+      if (v.which === 'theirs') { dirty.delete(p); times[p] = null; if (folder && folder.name === of) await pull(); return; }
+      r = await LOCAL.put(of, p, files[p], r.other);
+      if (r.other !== undefined) throw new Error(tr('{0} has changed on the disk', p));
+    }
+    if (folder && folder.name === of) times[p] = r.time;
+    return;
+  }
   const [d, n] = await place(p, true), h = await d.getFileHandle(n, { create: true }), w = await h.createWritable();
   await w.write(files[p]); await w.close();
   times[p] = (await h.getFile()).lastModified;
@@ -216,8 +254,32 @@ function regionsChanged(t, name) {                     // NAME.regions is what t
   if (fresh) listFiles();
 }
 
+// The same for a folder that v32emu watches: it says when something has changed, perhaps while somebody types here. Only what really differs is touched
+let pulling = Promise.resolve();
+const pull = () => pulling = pulling.then(pullNow).catch(e => { $('saved').textContent = e.message; });
+async function pullNow() {
+  const of = folder; if (!of || !of.local) return;
+  await settled();
+  const l = (await LOCAL.list(of.name)).filter(([p, size]) => !useless.test(p) && size <= TOO_MUCH), there = new Set(l.map(f => f[0])), fresh = new Set();
+  let other = false;
+  await several(l.filter(([p, , time]) => times[p] !== time), async ([p, , time]) => {
+    const was = files[p]; if (dirty.has(p)) return;
+    const data = await LOCAL.get(of.name, p);
+    if (folder !== of || dirty.has(p) || files[p] !== was) return;      // being changed here: saving will find out
+    times[p] = time;
+    if (was && was.length === data.length && was.every((b, i) => b === data[i])) return;
+    if (!was) other = true;
+    files[p] = data; fresh.add(p);
+  });
+  if (folder !== of) return;
+  for (const p in files) if (!there.has(p) && times[p] && !dirty.has(p)) { delete files[p]; delete times[p]; editor.forget(p); other = true; if (file === p) file = null; }
+  for (const p of fresh) if (p !== file) editor.forget(p);
+  if (other) listFiles();
+  if (!file) showFile(first()); else if (fresh.has(file) || opened && fresh.has(stem(file) + '.regions')) { if (asText) showFile(file, true); else if (opened) show(file); }
+}
 async function fromDisk() {                            // what another editor has changed in the meantime
   if (!folder) return;
+  if (folder.local) { await settled(); await save(); return pull(); }
   await settled(); await save();
   const now = await readFolder(folder), before = files;
   files = now;
@@ -241,7 +303,9 @@ async function openProject(n) {
     try { files = await readFolder(folder); } catch (e) { tell(tr('Cannot read the folder'), e.message); }
   } else files = await kept.files(n);
   try { localStorage.setItem('v32ide:' + drawer, n); } catch (e) {}
-  await listProjects(); listFiles(); showFile(files[about.file] ? about.file : first());
+  if (LOCAL) LOCAL.watch(n, pull, (lost, why) => { $('saved').textContent = lost ? why : ''; $('saved').classList.toggle('lost', lost); if (!lost && dirty.size) save(); });
+  await listProjects(); if (LOCAL) $('projects').title = kept.place(n);
+  listFiles(); showFile(files[about.file] ? about.file : first());
 }
 const first = () => { const l = Object.keys(files).sort(); return l.find(f => /^(main|program)\.(c|cs|cpp|bas|lua|asm)$/i.test(nameOf(f))) || l.find(f => /\.(c|cs|cpp|cc|cxx|bas|lua|p8|asm)$/i.test(f)) || l.find(isText) || l[0] || null; };
 async function listProjects() {
@@ -286,6 +350,7 @@ const go = (f, line, col) => { const real = files[f] ? f : Object.keys(files).fi
 async function create(n, what, more = {}) {
   n = usable(n).replace(/\//g, '-') || 'project';
   const taken = await kept.projects(); let free = n; for (let i = 2; taken.includes(free); i++) free = `${n}-${i}`;
+  if (LOCAL) free = await LOCAL.fresh(n.replace(/^\.+/, '') || 'project');      // a new folder
   await kept.keep(free, { breaks: {}, ...more, options: { ...DEFAULTS, ...more.options } });
   for (const f in what) await kept.put(free, f, typeof what[f] === 'string' ? bytes(what[f]) : what[f]);
   await openProject(free);
@@ -308,7 +373,7 @@ async function addFile(p, data) {
   if (files[p] && (!data.length || locked(p))) return showFile(p);
   files[p] = data; dirty.add(p); editor.forget(p); await save(); listFiles(); showFile(p);
 }
-async function dropFile(p) { if (folder) { const [d, n] = await place(p, false); await d.removeEntry(n); } else await kept.drop(name, p); delete files[p]; dirty.delete(p); }
+async function dropFile(p) { if (folder && folder.local) { await kept.drop(name, p); delete times[p]; } else if (folder) { const [d, n] = await place(p, false); await d.removeEntry(n); } else await kept.drop(name, p); delete files[p]; dirty.delete(p); }
 on('rename', async () => {
   const was = file, v = await ask(tr('Rename'), `<label>${tr('Name')} <input name="name" value="${esc(was)}" required></label>`, tr('Rename')), to = v && usable(v.name);
   if (!to || to === was) return;
@@ -344,7 +409,8 @@ async function take(list) {                            // zips become projects, 
 box.addEventListener('dragover', e => { if (!e.target.closest('.machine')) e.preventDefault(); });
 box.addEventListener('drop', e => { if (e.target.closest('.machine') || !e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); if (may.import) dropped(e.dataTransfer).catch(x => tell(tr('Not imported'), x.message)); }, true);
 $('folder').hidden = !may.folder;
-if (window.showDirectoryPicker) {
+if (LOCAL) on('folder', async () => { try { const n = await LOCAL.choose(); if (n) await openProject(n); } catch (e) { tell(tr('Folder not open'), e.message); } });
+else if (window.showDirectoryPicker) {
   on('folder', async () => {
     let h; try { h = await showDirectoryPicker({ mode: 'readwrite' }); } catch (e) { return; }
     const taken = await kept.projects();
@@ -554,6 +620,16 @@ async function run() {
   await sync(true);
 }
 on('run', run);
+// In the window of the v32emu that serves this page: the cartridge, and for its debugger the maps and the sources
+async function runInWindow() {
+  const r = await build();
+  if (!r || !r.ok) return;
+  if (emulator()) emulator().pause(true);               // one of the two at a time, or both would be heard
+  const extra = { ...r.debug };
+  for (const f in files) if (isText(f)) extra[nameOf(f)] = files[f];
+  try { await LOCAL.run([[r.base + '.v32', r.rom], ...Object.entries(extra).filter(([f]) => f[0] !== '.')]); $('result').textContent = tr('Built, and running in v32emu’s window'); } catch (e) { tell(tr('Not started'), e.message); }
+}
+if (LOCAL) on('window', runInWindow);
 // The editor's breakpoints to the debugger's list. It takes commands only while stopped, so a running program is stopped for a moment
 let syncing = Promise.resolve();
 const sync = after => syncing = syncing.then(() => syncNow(after)).catch(e => console.warn(e));
@@ -611,12 +687,16 @@ function startEmulator() {
   editor = V32EDITOR.make($('editor'), {
     changed, breaksChanged(lines) { if (lines.length) breaks()[file] = lines; else delete breaks()[file]; remember(); if (emulator() && last && last.ok) sync(false); },
     words: words = f => [...(/\.(asm|inc)$/i.test(f) ? known : /\.(lua|p8)$/i.test(f) ? luaWords : /\.cs$/i.test(f) ? csWords : /\.(bas|bi)$/i.test(f) ? basWords : /\.(cpp|cc|cxx|hpp|hh|hxx)$/i.test(f) ? [...headers, ...cxxWords] : headers), ...names(f)],
-    keys: { 'Mod-Enter': run, 'Mod-b': build, 'Mod-s': () => { save(); }, F1: () => { look(); }, F9: debugKey('b'), F10: debugKey('x'), 'Shift-F10': debugKey('z'), 'Ctrl-F10': debugKey('g') }
+    keys: { ...(LOCAL ? { 'Mod-Shift-Enter': () => { localIs.window ? runInWindow() : run(); } } : {}), 'Mod-Enter': run, 'Mod-b': build, 'Mod-s': () => { save(); }, F1: () => { look(); }, F9: debugKey('b'), F10: debugKey('x'), 'Shift-F10': debugKey('z'), 'Ctrl-F10': debugKey('g') }
   });
-  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.defaultPrevented && (e.key === 'Enter' || e.key === 'b' && !(viNow && !e.metaKey && e.target.closest('.editor'))) && !e.target.closest('.machine, dialog')) { e.preventDefault(); e.key === 'b' ? build() : run(); } });
+  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.defaultPrevented && (e.key === 'Enter' || e.key === 'b' && !(viNow && !e.metaKey && e.target.closest('.editor'))) && !e.target.closest('.machine, dialog')) { e.preventDefault(); e.key === 'b' ? build() : e.shiftKey && LOCAL && localIs.window ? runInWindow() : run(); } });
   if (viWanted()) vi(true);
   startWorker(); request({ headers: true }).then(h => { if (h.c) { headers = h.c; luaWords = h.lua; csWords = h.cs; cxxWords = h.cxx; basWords = h.bas; } });
   try { db = await open(); } catch (e) { return tell(tr('Nothing can be kept here'), tr('This browser does not let the page store files ({0}). A private window may be the reason.', e && e.message)); }
+  if (LOCAL) {
+    try { localIs = await LOCAL.start(); } catch (e) { $('saved').textContent = e.message; $('saved').classList.add('lost'); return tell(tr('No folders'), e.message); }
+    $('window').hidden = !localIs.window || !may.build; $('new').title = tr('A new project, as a folder in {0}', localIs.made);
+  }
   // a page for an assignment: data-project="NAME" data-files="main.c,ball.png", beside the page; copied into the browser the first time
   if (set.project && set.files && !(await kept.projects()).includes(set.project)) {
     const got = {}, missing = [];
@@ -630,7 +710,7 @@ function startEmulator() {
   }
   if (!name) {
     const l = await kept.projects(); let recent; try { recent = localStorage.getItem('v32ide:' + drawer); } catch (e) {}
-    if (l.length) await openProject(set.project && l.includes(set.project) ? set.project : l.includes(recent) ? recent : l[0]); else if (!(PART('reader') && set.open && await firstExample())) await begin();
+    if (l.length) await openProject(set.project && l.includes(set.project) ? set.project : LOCAL && localIs.asked ? l[0] : l.includes(recent) ? recent : l[0]); else if (!(PART('reader') && set.open && await firstExample())) await begin();
 if (wrongs.length) tell(tr('This page has a mistake'), wrongs.join('\n'));
   }
   // #read=v32cc/07-graphics.md opens the tutorials there, #open=v32cc/examples/hello/hello.c a program of theirs; data-read="PAGE" on the page's <div> the tutorials for a new visitor

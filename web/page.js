@@ -319,8 +319,10 @@ window.v32emu = {
     for (const f of Module.FS.readdir('/trace')) if (f !== 'out' && f[0] !== '.') Module.FS.unlink('/trace/' + f);
     for (const f in extra) Module.FS.writeFile('/trace/' + f.replace(/.*\//, ''), extra[f]);
     again = null; loads++;
+    this.pause(false);
     return open(name, bytes);
   },
+  pause: yes => { if (ready) call('v32web_pause', null, +yes); },
   debug: {
     changed: null,                                      // called with the state when it changes: 0 off, 1 running, 2 stopped
     state: () => ready ? call('v32web_debug_state', 'number') : 0,

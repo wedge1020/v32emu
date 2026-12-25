@@ -580,5 +580,19 @@
  "Look for it on GitHub": "Buscarlo en GitHub",
  "there is no library.json in it": "no contiene ningún library.json",
  "The browser does not let this page copy.": "El navegador no deja copiar a esta página.",
- "Loading…": "Cargando…"
+ "Loading…": "Cargando…",
+ "v32emu is not running any more: start it again": "v32emu ya no está en marcha: arráncalo otra vez",
+ "v32emu was started again: use the address that it shows now": "v32emu se arrancó de nuevo: usa la dirección que muestra ahora",
+ "This page opens with the address that v32emu --ide shows": "Esta página se abre con la dirección que muestra v32emu --ide",
+ "Ctrl+Shift+Enter: build it, and run it in v32emu’s own window, with your controllers and memory cards": "Ctrl+Mayús+Intro: compilarlo y ejecutarlo en la ventana de v32emu, con tus mandos y tarjetas de memoria",
+ "Run in window": "Ejecutar en ventana",
+ "{0} files, {1} MB: too much for one project. Choose the folder of the program itself": "{0} archivos, {1} MB: demasiado para un proyecto. Elige la carpeta del propio programa",
+ "{0} has changed on the disk": "{0} ha cambiado en el disco",
+ "Another program has written it while you were changing it here.": "Otro programa lo escribió mientras lo cambiabas aquí.",
+ "Keep what is here": "Conservar lo que hay aquí",
+ "Take what is on the disk": "Tomar lo que hay en el disco",
+ "Built, and running in v32emu’s window": "Compilado, y en marcha en la ventana de v32emu",
+ "Not started": "No arrancado",
+ "No folders": "Sin carpetas",
+ "A new project, as a folder in {0}": "Un proyecto nuevo, como carpeta en {0}"
 }

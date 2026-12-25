@@ -2,7 +2,7 @@
   color-scheme: dark; height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: var(--ground); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
 .v32ide * { box-sizing: border-box; }
 .v32ide [hidden] { display: none !important; }
-.v32ide .dim { color: var(--dim); }
+.v32ide .dim { color: var(--dim); } .v32ide header .lost { color: var(--red); }
 .v32ide .gap { flex: 1; }
 .v32ide header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .v32ide button, .v32ide select, .v32ide dialog input:not([type=radio], [type=checkbox]) { font: inherit; color: var(--text); background: #1d2731; border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; }

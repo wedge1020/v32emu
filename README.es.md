@@ -9,7 +9,7 @@ La consola en sí es `v32core`, la biblioteca del directorio `core/` de v32sim, 
 
 **Estado: fases 1 a 7 del plan.** Ejecuta cartuchos de forma nativa y en un navegador, con el teclado y el ratón de v32io,
 los dispositivos de almacenamiento y serie de v32dev y el depurador de v32sim. Un **IDE** se ejecuta en el navegador, para C, C++, C#, BASIC, Lua y ensamblador, con v32opt y editores de texturas, mapas de baldosas, música y sonidos:
-[docs/IDE.es.md](docs/IDE.es.md). El programa y las páginas hablan inglés, español y francés. El IDE puede mostrar los tutoriales de v32ref junto al programa. Falta por ahora: el IDE en el programa de escritorio. En «Probado» se indica qué se ha ejecutado y dónde.
+[docs/IDE.es.md](docs/IDE.es.md). El programa y las páginas hablan inglés, español y francés. El IDE puede mostrar los tutoriales de v32ref junto al programa. **`v32emu --ide`** abre el mismo IDE desde el programa de escritorio, sobre carpetas de tu disco. En «Probado» se indica qué se ha ejecutado y dónde.
 
 **[El tutorial](tutorial/README.es.md)** lo explica todo desde los cimientos: compilarlo, alojarlo para una clase, cómo funcionan por dentro la parte web y el IDE, y cómo añadirle un lenguaje.
 
@@ -62,6 +62,8 @@ las páginas de `make web` y `make ide` si están ahí. `PREFIX=`, `DESTDIR=` y 
 ```
 v32emu [-B BIOS.v32] [-M CARD.memc] [options] [GAME.v32]
 
+  --ide [CARPETA...]    el IDE en el navegador, con estas carpetas como proyectos (docs/IDE.es.md). --no-browser solo muestra su dirección,
+                        --ide-port=N usa ese puerto (por defecto 23232), --ide-files=DIR tiene ide.js y embed.js
   --panel               arranca con el panel de depuración abierto
   --lang=en|es|fr       el idioma del programa (por defecto: $V32EMU_LANG; si no, el del sistema)
   --features=LIST       solo estas de open,restart,panel,random,trace,fullscreen,devices,debugger,menu; o -panel,-trace: todas menos esas
@@ -104,6 +106,7 @@ Ctrl+Alt+Esc). Se maneja con las flechas e Intro, con el ratón o con un mando. 
 | Imagen y sonido | pantalla completa, tamaño, suavizado, volumen |
 | Opciones | CPU y GPU sobre la imagen, idioma, BIOS (otra reinicia la consola, con el mismo cartucho), panel de depuración y depurador, números aleatorios fijos, la coma flotante de este equipo, V32TRACE |
 | Guardar una imagen de la pantalla | 640 x 360, como la dibuja la consola |
+| El IDE, en el navegador | lo abre ([docs/IDE.es.md](docs/IDE.es.md#en-tu-propio-equipo-v32emu---ide)); si después cierras la ventana, sigue en marcha |
 
 Los ajustes se conservan, salvo los que hacen distinta una ejecución (números aleatorios, coma flotante, traza, dispositivos v32io, otra tarjeta): esos duran hasta que v32emu termina. Lo que diga la línea de órdenes manda y no se conserva.
 `--features=-menu` deja fuera el menú, y entonces Esc sale.
@@ -118,6 +121,7 @@ Están en `~/.local/v32emu/` (en Windows, `%APPDATA%\v32tools\v32emu\`), o en `$
 | `~/.local/v32emu/cards/GAME.memc` | la tarjeta de memoria de `GAME.v32`, creada vacía la primera vez, y escrita mientras se juega, al final de cada fotograma en el que el juego haya guardado |
 | `~/.local/v32emu/states/GAME-N.state` | la ranura N |
 | `~/.local/v32emu/screenshots/`, `.../traces/` | las imágenes y las grabaciones de V32TRACE |
+| `~/.local/v32emu/projects/`, `.../ide/` | lo que crea el IDE (`--ide`): proyectos nuevos; sus opciones y puntos de interrupción, la lista de proyectos, el último cartucho ejecutado en la ventana |
 | `~/.local/v32emu/settings` | la BIOS, los mandos físicos y todo lo demás que guarda el menú: líneas `name=value` que también se pueden escribir a mano; los comentarios (`#`) se conservan |
 
 No se escribe nada en la carpeta desde la que se inicia v32emu. `/usr/local/Vircon32/v32tools/v32emu/settings` (`PREFIX`), si lo creas, tiene las mismas líneas para todos los usuarios del equipo; las propias de cada uno van primero. Un mando físico que SDL no conozca
@@ -237,6 +241,7 @@ lo crea `tests/baseline.sh V32SIM_BINARY DIR` a partir de dos juegos.
 - `tests/reader_page.py`, `tests/site_page.py`: los tutoriales en el IDE, todas sus páginas, y las teclas de vi; las páginas web de v32ref
 - `tests/library.js`: todos los ejemplos de v32ref compilados por el compilador del IDE, y comparados con los cartuchos de las herramientas nativas
 - `tests/ide_page.py`: el IDE en Chromium: escritura, errores, puntos de interrupción, proyectos, carpetas
+- `tests/local_page.py`: `v32emu --ide`: quién puede usarlo, carpetas en el disco, cambios de otros programas, ejecución en la ventana (Chromium, Xvfb)
 - `tests/compare.sh`: dos juegos con entrada programada: capturas de pantalla, sonido, toda la RAM, tarjeta de memoria, carga por fotograma
 
 ### Probado (2026-12-24)

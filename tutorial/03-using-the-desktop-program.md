@@ -102,6 +102,7 @@ line is discarded in that case: drop the BIOS, then the cartridge.
 | `--fixed-rng[=N]` | the same random numbers (seed `N`, default 1) and clock in every run |
 | `--host-math` | float instructions as this computer does them |
 | `--turbo` | up to 500000 cycles a frame, twice what the console has ([turbo](#turbo)) |
+| `--ide [FOLDER...]` | the IDE in your browser, with these folders as projects ([docs/IDE.md](../docs/IDE.md#on-your-own-computer-v32emu---ide)). With it: `--no-browser`, `--ide-port=N`, `--ide-files=DIR` |
 | `--version` | print the version and end |
 | `--v32kbd[=PORT]` | a v32io keyboard on gamepad port `PORT`, 0 to 3, default 2 |
 | `--v32mouse[=PORT]` | a v32io mouse on port `PORT`, default 3 |
@@ -229,6 +230,7 @@ or the folder named by the environment variable `V32EMU_HOME`. It is made when n
 | `~/.local/v32emu/states/` | save states |
 | `~/.local/v32emu/screenshots/` | pictures saved from the menu (`.png`; `.bmp` with an SDL older than 3.4) |
 | `~/.local/v32emu/traces/` | V32TRACE recordings |
+| `~/.local/v32emu/projects/`, `.../ide/` | what the IDE (`--ide`) makes: new projects; their options and breakpoints, the list of projects, the cartridge last run in the window |
 | `~/.local/v32emu/settings` | the BIOS, and what was set in the menu |
 | `~/.local/v32emu/gamecontrollerdb.txt` | only if you put it there: [controllers](#gamepads) that SDL does not know |
 

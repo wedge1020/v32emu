@@ -65,7 +65,7 @@ if 'tone' in has or 'wave' in has: scripts += [part('sound: decoders and V32SYNT
 sizes['Spanish'] = sizes['French'] = 0
 for l, n in (('es', 'Spanish'), ('fr', 'French')):
     if l in has: s = languages(l); s = s[s.rindex('V32LANG.add('):]; sizes[n] = len(s.encode()) + quoted(s)
-shell = [part('the page itself', text(here, f)) for f in ('tmx.js', 'build.js', 'templates.js', 'ide.js')]
+shell = [part('the page itself', text(here, f)) for f in ('tmx.js', 'build.js', 'templates.js', 'local.js', 'ide.js')]
 sizes['the page itself'] += sum(quoted(text(here, f)) for f in ('tmx.js', 'build.js', 'worker.js'))
 js = '''/*! The IDE of v32emu. Copyright (c) 2026 Matthew Haas, BSD 3-clause license. Contains %s with their headers and libraries, sound decoders by David
  * Reid (dr_libs) and Sean Barrett (stb_vorbis), both public domain,
@@ -77,7 +77,7 @@ const V32IDE_WORKER = %s.replace('@SOUND@', V32IDE_SOUND);
 %s
 %s
 ''' % (', '.join({'v32cxx': 'v32c++', 'v32basic': 'V32BASIC'}.get(t[0], t[0]) for t in mine.values()), part('text editor: CodeMirror', text(here, 'editor.js')), json.dumps(''.join(css)), json.dumps(langs), json.dumps(has), json.dumps(sound),
-       json.dumps(worker), lang + '\n'.join(shell[:2] + scripts + shell[2:3]), shell[3])
+       json.dumps(worker), lang + '\n'.join(shell[:2] + scripts + shell[2:4]), shell[4])
 page = '''<!DOCTYPE html>
 <html lang="en">
 <head>

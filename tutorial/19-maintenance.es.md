@@ -54,6 +54,7 @@ Los nombres de las pruebas se explican en [Las pruebas](#las-pruebas). "Pruebas 
 | `host/devices.c`, `host/headless.c` | `make` y `build` | `make test`, `make test WEB=1` |
 | `host/main.c`, `console.c`, `panel.c`, `trace.c` | `make` y `build` | a mano en una ventana y en una página; `tests/page.py`, `tests/menu/menu.py` |
 | `host/menu.c`, `host/files.c` | `make` | `tests/menu/menu.py` |
+| `host/serve.c`, `ide/local.js` | `make` y `build` | `tests/local_page.py` |
 | un texto de `host/*.c` | `make` y `build` | `make langcheck`; añádelo a `host/lang.c` |
 | `web/page.js`, `web/page.css` | `build` (no se compila nada) | `tests/page.py`, `tests/cards_page.py` |
 | `tools/v32page.py` | `build` | genera una página y ábrela |
@@ -331,6 +332,7 @@ export V32CS=$V32_TOOLS_SRC/v32cs V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/s
 | `python3 tests/tone_page.py` | `build/ide/v32sound.js` | 34 s |
 | `python3 tests/wave_page.py` | numpy, los sonidos, v32cs | 49 s |
 | `python3 tests/ide_page.py build/web` | | 48 s |
+| `python3 tests/local_page.py build/native/v32emu ../v32sim/bios/StubBios.v32` | Xvfb, ImageMagick, xwininfo, python-xlib | 60 s |
 | `python3 tests/page.py build/web ROMS ../v32io BENCH` | cartuchos hechos como describen las primeras líneas del script | 94 s |
 | `python3 tests/tiles_page.py build/web` | Pillow | 15 s |
 | `python3 tests/panes_page.py build/web` | Pillow | 20 s |

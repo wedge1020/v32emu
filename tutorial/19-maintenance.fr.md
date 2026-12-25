@@ -52,6 +52,7 @@ Les noms des tests sont expliqués sous [Les tests](#les-tests). « Tests de l�
 | `host/devices.c`, `host/headless.c` | `make` et `build` | `make test`, `make test WEB=1` |
 | `host/main.c`, `console.c`, `panel.c`, `trace.c` | `make` et `build` | à la main dans une fenêtre et une page ; `tests/page.py`, `tests/menu/menu.py` |
 | `host/menu.c`, `host/files.c` | `make` | `tests/menu/menu.py` |
+| `host/serve.c`, `ide/local.js` | `make` et `build` | `tests/local_page.py` |
 | un texte dans `host/*.c` | `make` et `build` | `make langcheck` ; ajoutez-le à `host/lang.c` |
 | `web/page.js`, `web/page.css` | `build` (sans rien compiler) | `tests/page.py`, `tests/cards_page.py` |
 | `tools/v32page.py` | `build` | écrivez une page et ouvrez-la |
@@ -297,6 +298,7 @@ export V32CS=$V32_TOOLS_SRC/v32cs V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/s
 | `python3 tests/tone_page.py` | `build/ide/v32sound.js` | 34 s |
 | `python3 tests/wave_page.py` | numpy, les sons, v32cs | 49 s |
 | `python3 tests/ide_page.py build/web` | | 48 s |
+| `python3 tests/local_page.py build/native/v32emu ../v32sim/bios/StubBios.v32` | Xvfb, ImageMagick, xwininfo, python-xlib | 60 s |
 | `python3 tests/tiles_page.py build/web` | Pillow | 15 s |
 | `python3 tests/panes_page.py build/web` | Pillow | 20 s |
 | `python3 tests/reader_page.py build/web ../v32ref` | un arbre de v32ref | |

@@ -9,7 +9,7 @@ La console elle-même est `v32core`, la bibliothèque qui se trouve dans le `cor
 
 **État : les phases 1 à 7 du plan.** Il joue des cartouches en natif et dans un navigateur, avec le clavier et la souris de v32io,
 les périphériques de stockage et série de v32dev, et le débogueur de v32sim. Un **IDE** s’exécute dans le navigateur, pour le C, le C++, le C#, le BASIC, le Lua et l’assembleur, avec v32opt et des éditeurs de textures, de cartes de tuiles, de musique et de sons :
-[docs/IDE.fr.md](docs/IDE.fr.md). Le programme et les pages parlent anglais, espagnol et français. L’IDE peut afficher les tutoriels de v32ref à côté du programme. Manque encore : l’IDE dans le programme de bureau. Voyez « Ce qui a été testé » pour savoir ce qui a été exécuté et où.
+[docs/IDE.fr.md](docs/IDE.fr.md). Le programme et les pages parlent anglais, espagnol et français. L’IDE peut afficher les tutoriels de v32ref à côté du programme. **`v32emu --ide`** ouvre le même IDE depuis le programme de bureau, sur des dossiers de votre disque. Voyez « Ce qui a été testé » pour savoir ce qui a été exécuté et où.
 
 **[Le tutoriel](tutorial/README.fr.md)** explique tout depuis le début : la compilation, l’hébergement pour une classe, le fonctionnement interne de la partie web et de l’IDE, et la façon d’y ajouter un langage.
 
@@ -62,6 +62,8 @@ les pages de `make web` et de `make ide` si elles sont là. `PREFIX=`, `DESTDIR=
 ```
 v32emu [-B BIOS.v32] [-M CARD.memc] [options] [GAME.v32]
 
+  --ide [DOSSIER...]    l’IDE dans le navigateur, avec ces dossiers comme projets (docs/IDE.fr.md). --no-browser montre seulement son adresse,
+                        --ide-port=N prend ce port (23232 par défaut), --ide-files=DIR contient ide.js et embed.js
   --panel               démarrer avec le panneau de débogage ouvert
   --lang=en|es|fr       la langue du programme (par défaut : $V32EMU_LANG, sinon celle du système)
   --features=LIST       seulement celles-ci parmi open,restart,panel,random,trace,fullscreen,devices,debugger,menu ; ou -panel,-trace : toutes sauf celles-là
@@ -104,6 +106,7 @@ c’est Ctrl+Alt+Échap). Il se manie avec les flèches et Entrée, à la souris
 | Image et son | plein écran, taille, lissage, volume |
 | Options | CPU et GPU sur l’image, langue, BIOS (un autre redémarre la console, avec la même cartouche), panneau de débogage et débogueur, nombres aléatoires fixes, calcul flottant de cet ordinateur, V32TRACE |
 | Enregistrer une image de l’écran | 640 x 360, telle que la console la dessine |
+| L’IDE, dans le navigateur | l’ouvre ([docs/IDE.fr.md](docs/IDE.fr.md#sur-votre-propre-ordinateur--v32emu---ide)) ; fermer ensuite la fenêtre le laisse en marche |
 
 Les réglages sont conservés, sauf ceux qui rendent une exécution différente (nombres aléatoires, calcul flottant, trace, périphériques v32io, autre carte) : ceux-là durent jusqu’à la fin de v32emu. Ce que dit la ligne de commande passe avant et n’est pas conservé.
 `--features=-menu` retire le menu, et Échap quitte.
@@ -118,6 +121,7 @@ Ils sont dans `~/.local/v32emu/` (sous Windows `%APPDATA%\v32tools\v32emu\`), ou
 | `~/.local/v32emu/cards/GAME.memc` | la carte mémoire de `GAME.v32`, créée vide la première fois, et écrite pendant qu’on joue, à la fin de chaque trame au cours de laquelle le jeu y a sauvegardé |
 | `~/.local/v32emu/states/GAME-N.state` | l’emplacement N |
 | `~/.local/v32emu/screenshots/`, `.../traces/` | les images, et les enregistrements V32TRACE |
+| `~/.local/v32emu/projects/`, `.../ide/` | ce que crée l’IDE (`--ide`) : les nouveaux projets ; leurs options et points d’arrêt, la liste des projets, la dernière cartouche exécutée en fenêtre |
 | `~/.local/v32emu/settings` | le BIOS, les contrôleurs et tout ce que le menu conserve : des lignes `name=value`, que l’on peut aussi écrire à la main ; les commentaires (`#`) restent |
 
 Rien n’est écrit dans le dossier d’où v32emu est lancé. `/usr/local/Vircon32/v32tools/v32emu/settings` (`PREFIX`), si vous le créez, contient les mêmes lignes pour tous les utilisateurs de l’ordinateur ; celles de chacun passent d’abord. Un contrôleur que SDL ne connaît pas
@@ -237,6 +241,7 @@ par `tests/baseline.sh V32SIM_BINARY DIR` à partir de deux jeux.
 - `tests/reader_page.py`, `tests/site_page.py` : les tutoriels dans l’IDE, chacune de leurs pages, et les touches de vi ; les pages web de v32ref
 - `tests/library.js` : chaque exemple de v32ref compilé par le compilateur de l’IDE, et comparé aux cartouches des outils natifs
 - `tests/ide_page.py` : l’IDE dans Chromium : écriture, erreurs, points d’arrêt, projets, dossiers
+- `tests/local_page.py` : `v32emu --ide` : qui peut s’en servir, dossiers sur le disque, changements d’autres programmes, exécution en fenêtre (Chromium, Xvfb)
 - `tests/compare.sh` : deux jeux avec des entrées scriptées : captures d’écran, son, toute la RAM, carte mémoire, charge par trame
 
 ### Ce qui a été testé (2026-12-24)

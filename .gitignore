@@ -4,3 +4,4 @@ tests/build/
 *.patch
 *.memc
 /v32sim/
+/webfiles/

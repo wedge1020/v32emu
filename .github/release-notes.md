@@ -5,6 +5,7 @@
 - **The desktop program**: a menu, controllers that keep their gamepad, save states, a memory card for each cartridge, CPU and GPU load over the picture, turbo, v32io's keyboard, mouse, storage and serial devices, a debug panel, and v32sim's debugger with breakpoints and source lines.
 - **The emulator as a web page**, for one cartridge or for any, in one file or from a server.
 - **An IDE in the browser** for C, C++, C#, BASIC, Lua and assembly, with v32opt, editors for textures, tile maps, music and sounds, breakpoints, and optional vi keys. Nothing runs on the server.
+- **The same IDE from the desktop program**, without a network: `v32emu --ide FOLDER`, or "The IDE, in the browser" in its menu. It works on folders of your disk in every browser, and runs what you build in v32emu's own window too.
 - **The tutorials of [v32ref](https://github.com/wedge1020/v32ref) beside the editor**, with 425 example programs that open as projects.
 - English, Spanish and French.
 
