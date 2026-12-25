@@ -5,9 +5,12 @@
 #   make headless | web-headless     only the test program, which needs no SDL
 #   make install | sysinstall        for you alone, or for everyone: see there
 #   make test V32SIM=... ORACLE=...  see tests/
-# SDL3:    found by pkg-config, or SDL3=/its/install/prefix ; for the web SDL3_WEB=/prefix
+#   make sdl3-web                    once, before the first `make web`: SDL3 compiled to WebAssembly, into SDL3_WEB (needs Emscripten, CMake, curl)
+# SDL3:    found by pkg-config, or SDL3=/its/install/prefix. That one is for this computer; the web needs its own, SDL3_WEB=/prefix (~/sdl3-web)
 # V32SIM is a v32sim source tree (20261224 or later): the git submodule v32sim/ if it is there, else ../v32sim.
-V32SIM  ?= $(if $(wildcard v32sim/core),v32sim,../v32sim)
+# the other tools' trees are looked for beside this one, as ../NAME or ../NAME.git
+beside  = $(if $(wildcard ../$(1)/.),../$(1),$(if $(wildcard ../$(1).git/.),../$(1).git,../$(1)))
+V32SIM  ?= $(if $(wildcard v32sim/core),v32sim,$(call beside,v32sim))
 OPT     ?= -O2
 EMCC    ?= emcc
 EMAR    ?= $(EMCC:%emcc=%emar)
@@ -17,7 +20,8 @@ VROOT   ?= $(PREFIX)/Vircon32/v32tools
 USRLIB  ?= $(HOME)/.local/lib/v32emu
 ARCH    ?= $(shell uname -m)
 SDL3    ?=
-SDL3_WEB ?=
+SDL3_WEB ?= $(HOME)/sdl3-web
+SDLWEBLIB = $(SDL3_WEB)/lib/libSDL3.a
 
 # From v32sim, built there as libraries: the console (core/), the v32io and v32dev devices (devices/), and the debugger, with
 # the V32TRACE recorder and, for v32emu-headless, scripted input, screenshots and the WAV writer (src/).
@@ -82,8 +86,14 @@ $(W)/v32emu-headless.js: $(HEAD:%=$(W)/%) $(DEVS:%=$(W)/%) $(W)/$(CORE) | web/no
 PAGEL   = $(EMCC) $(WEBL) -sENVIRONMENT=web -lidbfs.js -sFORCE_FILESYSTEM -sEXPORTED_RUNTIME_METHODS=FS,IDBFS,ccall,HEAPU8,addRunDependency,removeRunDependency \
 	    -sEXPORTED_FUNCTIONS=_main,_malloc,_free
 PAGEO   = $(APP:%=$(W)/%) $(DEVS:%=$(W)/%) $(W)/$(CORE)
-$(W)/single.js: $(PAGEO)
-	$(PAGEL) -sSINGLE_FILE -o $@ $^ $(SDL3_WEB)/lib/libSDL3.a
+$(W)/single.js: $(PAGEO) $(SDLWEBLIB)
+	$(PAGEL) -sSINGLE_FILE -o $@ $^
+$(SDLWEBLIB):
+	@echo "make web: no SDL3 for WebAssembly at $@."; echo "The one that Homebrew or the system has is for this computer, not for the browser. Once: make sdl3-web$(if $(filter $(HOME)/sdl3-web,$(SDL3_WEB)),, SDL3_WEB=$(SDL3_WEB))"; exit 2
+# SDL_SOURCE=DIR: from there, not from the network
+sdl3-web:
+	EMCMAKE="$(EMCC:%emcc=%emcmake)" sh tools/sdl3-web.sh "$(SDL_SOURCE)" "$(SDL3_WEB)"
+.PHONY: sdl3-web
 $(W)/embed.js: web/embed.sh host/version.h web/page.js web/page.css tools/lang.py lang/lang.js $(wildcard lang/page.*) $(W)/single.js $(V32SIM)/bios/StubBios.v32
 	sh web/embed.sh $(W)/single.js $(V32SIM)/bios/StubBios.v32 > $@
 $(W)/index.html: web/index.html | $(W)
@@ -106,18 +116,18 @@ WITHOUT ?=
 IDEOUT ?= $(W)
 V32REF ?=
 LIBRARY ?= $(if $(V32REF),library/)
-V32CC  ?= ../v32cc
-V32AS  ?= ../v32as
+V32CC  ?= $(call beside,v32cc)
+V32AS  ?= $(call beside,v32as)
 I       = build/ide
 TOOLF   = -O2 -w -sMODULARIZE -sINVOKE_RUN=0 -sEXIT_RUNTIME -sEXPORTED_RUNTIME_METHODS=FS,callMain -sALLOW_MEMORY_GROWTH -sENVIRONMENT=worker,node -sSTACK_SIZE=4MB -sINITIAL_MEMORY=32MB
-V32LUA ?= ../v32lua
-V32CS  ?= ../v32cs
-V32CXX ?= ../v32cxx
-V32BASIC ?= ../V32BASIC
-V32OPT ?= ../v32opt
+V32LUA ?= $(call beside,v32lua)
+V32CS  ?= $(call beside,v32cs)
+V32CXX ?= $(call beside,v32cxx)
+V32BASIC ?= $(call beside,V32BASIC)
+V32OPT ?= $(call beside,v32opt)
 # MEDIAtoVIRCON, for the rarer kinds of sounds and pictures: build/web/media.js, about 1.4 MB, which a page loads only when a project needs it.
 # Optional. FFMPEG_WEB: what tools/ffmpeg-web.sh made
-MEDIACONV  ?= ../MEDIAtoVIRCON
+MEDIACONV  ?= $(call beside,MEDIAtoVIRCON)
 FFMPEG_WEB ?=
 ide: $(IDEOUT)/ide.js $(if $(V32REF),$(IDEOUT)/library/library.json)
 $(IDEOUT)/library/library.json: FORCE | $(IDEOUT)
@@ -203,7 +213,7 @@ $(eval $(call rules,$(W),$$(EMCC),$(WEBC)))
 
 $(N)/main.o $(N)/panel.o $(N)/console.o $(N)/trace.o $(N)/files.o $(N)/menu.o $(N)/serve.o: $(N)/%.o: host/%.c $(DEPH) | $(N)
 	$(CC) $(CFLAGS_) -DVIRCON32_ROOT='"$(VIRCON32)"' -DV32EMU_DATA='"$(SHARED)"' -Wall -Wno-pointer-sign $(INC) $(SDLC) -c $< -o $@
-$(W)/main.o $(W)/panel.o $(W)/console.o $(W)/trace.o: $(W)/%.o: host/%.c $(DEPH) | $(W)
+$(W)/main.o $(W)/panel.o $(W)/console.o $(W)/trace.o: $(W)/%.o: host/%.c $(DEPH) $(SDLWEBLIB) | $(W)
 	$(EMCC) $(WEBC) -Wall -Wno-pointer-sign $(INC) -I$(SDL3_WEB)/include -c $< -o $@
 
 # the test scripts, on the native build and (WEB=1) the WebAssembly one. V32SIM_BUILT: a v32sim tree with bin/v32sim;

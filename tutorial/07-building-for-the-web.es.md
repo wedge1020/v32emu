@@ -80,7 +80,9 @@ El SDL3 que tiene tu sistema es código nativo. El enlazado necesita uno compila
 tools/sdl3-web.sh ~/src/SDL3 ~/sdl3-web        # fuentes de SDL, prefijo de instalación
 ```
 
-El script son cuatro órdenes:
+O deja que traiga él mismo las fuentes de SDL: `make sdl3-web` ejecuta el mismo script hacia `~/sdl3-web`, que es donde mira `make web` si no se da `SDL3_WEB`.
+
+En lo esencial, el script son cuatro órdenes:
 
 ```sh
 B=$(mktemp -d); trap 'rm -rf "$B"' EXIT
