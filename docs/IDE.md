@@ -217,7 +217,7 @@ and `%tone`, and what is heard is what `v32tone render` makes; on the console th
 - A song is a **piano roll** or the **MML** text of its channels. In the roll, click to add a note, drag to move it, drag its end for its length. A channel with repeats or
   other things that have no place in a roll is written out first, after asking.
 - Only the lines that change are written; comments and spacing stay. **Text** opens the file as text, a click in the list brings the editor back.
-- **Import MIDI** makes songs of a `.mid` file, **Save as WAV** renders one.
+- **Import MIDI** makes a song of a `.mid` file, **Save as WAV** renders one. A song plays 8 notes at once; the editor says when a MIDI file has more, and comments in the file say what is left out of each channel.
 
 ## Recorded sounds
 

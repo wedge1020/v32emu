@@ -82,6 +82,11 @@ forme simple des mêmes notes. Seules les lignes qui changent sont réécrites 
 les instruments. **Exporter en WAV** produit une fois le morceau choisi, dans un fichier stéréo 16 bits à 44100 Hz, dans le projet.
 **Texte** ouvre le fichier `.tone` dans l’éditeur de texte ; un clic sur le fichier dans la liste ramène l’éditeur de musique.
 
+Chaque canal MIDI reçoit son propre instrument et, tant que les 8 canaux d’un morceau suffisent, un canal à lui : d’abord la batterie et la
+basse, puis les plus chargés. Là où plus de 8 notes sonnent à la fois, les notes intérieures des accords et les petites percussions sont
+omises en premier ; l’éditeur le dit, et des commentaires au-dessus du morceau comptent les notes de chaque canal MIDI. Certains fichiers faits
+pour Windows 3.x contiennent deux fois le même morceau, sur les canaux 1 à 10 et 13 à 16 ; le second est omis.
+
 ## L’éditeur de sons
 
 Un clic sur un fichier `.wav`, `.ogg`, `.mp3`, `.flac`, `.aiff` ou un autre fichier son l’ouvre ; **+** avec un nom en `.wav` crée un dixième de

@@ -218,7 +218,7 @@ et `%tone`, et ce qu’on entend est ce que produit `v32tone render` ; sur la c
 - Un morceau est un **piano roll** ou le texte **MML** de ses canaux. Dans le piano roll, cliquez pour ajouter une note, faites-la glisser pour la déplacer, faites glisser sa fin pour sa durée. Un canal avec des répétitions ou
   d’autres éléments qui n’ont pas leur place dans un piano roll est d’abord développé, après vous l’avoir demandé.
 - Seules les lignes qui changent sont écrites ; les commentaires et les espacements restent. **Texte** ouvre le fichier sous forme de texte, un clic dans la liste ramène l’éditeur.
-- **Importer MIDI** fait des morceaux à partir d’un fichier `.mid`, **Exporter en WAV** en synthétise un.
+- **Importer MIDI** fait un morceau à partir d’un fichier `.mid`, **Exporter en WAV** en synthétise un. Un morceau joue 8 notes à la fois ; l’éditeur prévient quand un fichier MIDI en a davantage, et des commentaires dans le fichier disent ce qui manque de chaque canal.
 
 ## Sons enregistrés
 

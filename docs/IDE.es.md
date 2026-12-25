@@ -218,7 +218,7 @@ y `%tone`, y lo que se oye es lo que produce `v32tone render`; en la consola las
 - Una canción es un **piano roll** o el texto **MML** de sus canales. En el piano roll, haz clic para añadir una nota, arrástrala para moverla, arrastra su extremo para fijar su duración. Un canal con repeticiones u
   otras cosas que no caben en un piano roll se escribe primero desarrollado, tras preguntar.
 - Solo se escriben las líneas que cambian; los comentarios y el espaciado se conservan. **Texto** abre el archivo como texto; un clic en la lista recupera el editor.
-- **Importar MIDI** crea canciones a partir de un archivo `.mid`, **Guardar WAV** convierte una en sonido.
+- **Importar MIDI** crea una canción a partir de un archivo `.mid`, **Guardar WAV** convierte una en sonido. Una canción toca 8 notas a la vez; el editor avisa cuando un archivo MIDI tiene más, y los comentarios del archivo dicen qué falta de cada canal.
 
 ## Sonidos grabados
 
