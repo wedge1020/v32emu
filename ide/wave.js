@@ -343,7 +343,7 @@ function make(parent, on = {}) {
   function info() {
     const f = S.from, put = (k, v) => { $(k).textContent = v; };
     if (!S.data) { for (const k of ['from', 'length', 'size', 'peak']) put(k, ''); return; }
-    let what = !f ? tr('New recording') : `${f.kind}${f.rate ? `, ${f.rate} Hz` : ''}, ${f.channels === 1 ? tr('mono') : f.channels === 2 ? tr('stereo') : tr('{0} channels', f.channels)}`;
+    let what = !f ? tr('New recording') : `${/\.vsnd$/i.test(S.name) ? 'VSND' : f.kind}${f.rate ? `, ${f.rate} Hz` : ''}, ${f.channels === 1 ? tr('mono') : f.channels === 2 ? tr('stereo') : tr('{0} channels', f.channels)}`;
     if (f && !S.exact) what = S.edited && !S.convert ? tr('{0}, now 44100 Hz 16-bit stereo', what) : /\.wav$/i.test(S.name) ? tr('{0}, becomes 44100 Hz 16-bit stereo with the first edit', what) : what;
     put('from', what);
     put('length', tr('{0} s, {1} samples', (S.n / RATE).toFixed(3), S.n));
@@ -514,7 +514,7 @@ function make(parent, on = {}) {
 
   // ---- opening ----
   function open(name, data, from, exact) {
-    Object.assign(S, { name, data, n: data ? data.length / 2 : 0, levels: [], undo: [], redo: [], from, exact, convert: !!data && !/\.wav$/i.test(name), edited: false, anchor: 0, head: 0, view: 0, whole: true });
+    Object.assign(S, { name, data, n: data ? data.length / 2 : 0, levels: [], undo: [], redo: [], from, exact, convert: !!data && !/\.(wav|vsnd)$/i.test(name), edited: false, anchor: 0, head: 0, view: 0, whole: true });
     if (data) build();
     say(''); hideAsk(); code.hidden = true; message.hidden = !!data; select(0);
   }

@@ -258,7 +258,7 @@ règle : avec `data-fixed='{"optimize":""}'`, il n’y a pas d’optimiseur, qu
 | Nom | Dans la boîte | Montrée pour | Ce qu’elle fait aux lignes de commande |
 |---|---|---|---|
 | `name` | texte | tous | renomme le projet ; aucun effet sur la compilation |
-| `delete` | case | tous | supprime le projet (pas les fichiers d’un dossier ouvert) |
+| `delete` | case | tous | supprime le projet (pas les fichiers d’un dossier ouvert) ; sans elle, pas de **Projets…** non plus |
 | `stock` | case | C | `v32cc --stock-mode`, et seulement `main.c` ou le premier fichier `.c`, avec ce qu’il inclut |
 | `hosted` | case | C | `v32cc --hosted` |
 | `v32c` | case | C, si compilé avec `cpp` | le C passe d’abord par `v32c++` ; `stock` et `hosted` ne sont alors pas employés |

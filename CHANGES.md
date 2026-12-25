@@ -1,5 +1,10 @@
 # Changes
 
+## 20261225-dev, seventh build
+- **IDE: Projects…** lists all projects and deletes the ticked ones together; it knows which came from the tutorials, and which of those were changed. Folders on the disk only leave the list.
+- IDE: the **+** of a group offers only its own kinds of file; the one beside Files still has them all.
+- **IDE: `.vtex` and `.vsnd` files** open in the texture and the sound editor, and are saved as what they are. They go into the cartridge byte for byte, as before.
+
 ## 20261225-dev, sixth build
 - **IDE: + lists the kinds of file**: the page's languages, a C header, a picture, a tile map, music, a recording, a text, and "Other". It offers a free name in the folder where the project has such files. A typed name works as before.
 - **IDE: a MIDI file no longer needs a `.tone` file first**: "Music from a MIDI file" under +, or a `.mid` dropped on the page or chosen with Import. It gets a `.tone` file of its own or joins one that is there.

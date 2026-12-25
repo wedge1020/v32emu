@@ -276,6 +276,8 @@ Voici le début d’une seconde d’un son à 440 Hz, tel que le constructeur l�
 5633322d56534e4444ac000000000000
 b500b500690169011d021d02 ...
 ```
+Un fichier `.vsnd` du projet va dans la cartouche tel quel. L’éditeur de sons l’ouvre et l’enregistre de nouveau en `.vsnd`.
+
 
 `0x0000ac44` vaut 44100. La première paire est silencieuse, la suivante vaut 181 des deux côtés. Il n’y a aucune information de boucle dans le fichier : les points
 de boucle sont réglés par le programme, à travers les ports du processeur sonore.

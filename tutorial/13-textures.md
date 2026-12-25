@@ -327,7 +327,7 @@ after the program, in the order of the ROM definition.
 
 ### Other picture formats
 
-The editor edits PNG only. The builder also takes JPEG, GIF, BMP, WebP, TGA, TIFF, PCX and the Netpbm, XPM and ICO family as
+The editor edits PNG, and `.vtex` files, which it writes as `.vtex` again; the builder takes those as they are. The builder also takes JPEG, GIF, BMP, WebP, TGA, TIFF, PCX and the Netpbm, XPM and ICO family as
 textures. For those, `texture()` calls **MEDIAtoVIRCON** compiled to WebAssembly (a compiled form of C that the browser can
 run; [chapter 6](06-emscripten.md)), from the optional `media.js` that a page loads when a project first needs it. Without
 that file, `drawn()` asks the browser to decode the picture (`createImageBitmap` with premultiplication and color conversion

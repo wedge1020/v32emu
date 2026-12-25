@@ -67,13 +67,17 @@ y quitar mientras el programa se ejecuta; se detiene un instante.
 **Los proyectos** se guardan en el navegador a medida que escribes. **Exportar** da un `.zip`, **Importar…** (o soltar archivos sobre la página) toma uno, o archivos
 sueltos. El almacenamiento de un navegador se pierde al «borrar los datos del sitio», y es otro en cada equipo: exporta lo que importe, o usa una carpeta.
 
+**Proyectos…** los muestra todos, para hacer limpieza: márcalos, o deja que **Ejemplos** marque los que vienen de los tutoriales y **Ejemplos sin cambios** solo los que siguen como vinieron, y después **Borrar**. Un proyecto que es una carpeta de tu disco solo sale de la lista; la carpeta se queda.
+
 **Los archivos** se crean con **+**, que muestra los tipos: una fuente en cada lenguaje de la página, una cabecera de C, una imagen, un mapa de baldosas, música, una grabación, un texto, y **Otro**, donde decide el nombre. Un nombre escrito con su terminación elige el tipo por sí mismo. Lo que acaba en **…**
 toma un archivo de tu equipo: una imagen, un sonido, o un archivo MIDI, que se convierte en un archivo `.tone`. Un nombre con carpeta (`gfx/ship.png`) lo pone en ella; las carpetas aparecen
 y desaparecen con los archivos que contienen. **Renombrar** mueve un archivo del mismo modo.
 
-La lista está en grupos: **Programa** (fuentes, cabeceras), **Gráficos** (imágenes, regiones, mapas de baldosas), **Sonido**, **Datos** (todo lo demás) y **Archivos del proyecto** (archivos de construcción, una definición de ROM, textos). Se guía por el tipo de archivo, no por las carpetas, y no mueve nada. Los tres primeros están siempre, cada uno con su propio **+**; un clic en el nombre pliega el grupo.
+La lista está en grupos: **Programa** (fuentes, cabeceras), **Gráficos** (imágenes, regiones, mapas de baldosas), **Sonido**, **Datos** (todo lo demás) y **Archivos del proyecto** (archivos de construcción, una definición de ROM, textos). Se guía por el tipo de archivo, no por las carpetas, y no mueve nada. Los tres primeros están siempre, cada uno con su propio **+**, solo para sus tipos; un clic en el nombre pliega el grupo.
 
 Un archivo `.mid` que se suelta sobre la página o se elige con **Importar** se convierte en música: en un archivo `.tone` propio o, si lo pides, como una canción más de uno que ya está.
+
+Un archivo `.vtex` o `.vsnd`, la forma propia de la consola para una textura y un sonido, se carga como cualquier otro: con **+**, con **Importar** o soltándolo. `#texture SHIP "ship.vtex"` y `#sound HIT "hit.vsnd"` lo ponen en el cartucho byte por byte. Un clic lo abre en el editor de texturas o en el de sonidos, que lo guardan como lo que es.
 
 **Abrir carpeta…** (Chrome, Edge) trabaja en cambio sobre una carpeta de tu equipo: los archivos se leen de ella y se guardan en ella, y lo que otro
 editor haya cambiado entretanto se lee antes de cada compilación. Se omiten los nombres que empiezan por punto y las carpetas llamadas `obj`, `bin`, `build` y

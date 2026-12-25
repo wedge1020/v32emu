@@ -327,7 +327,7 @@ après le programme, dans l’ordre de la définition de ROM.
 
 ### Les autres formats d’image
 
-L’éditeur ne modifie que le PNG. Le constructeur accepte aussi comme textures le JPEG, le GIF, le BMP, le WebP, le TGA, le TIFF, le PCX et les familles Netpbm, XPM et
+L’éditeur modifie le PNG, et les fichiers `.vtex`, qu’il réécrit en `.vtex` ; le constructeur les prend tels quels. Le constructeur accepte aussi comme textures le JPEG, le GIF, le BMP, le WebP, le TGA, le TIFF, le PCX et les familles Netpbm, XPM et
 ICO. Pour ceux-là, `texture()` appelle **MEDIAtoVIRCON** compilé en WebAssembly (une forme compilée du C que le navigateur peut
 exécuter ; [chapitre 6](06-emscripten.fr.md)), depuis le `media.js` facultatif qu’une page charge quand un projet en a besoin pour la première fois. Sans
 ce fichier, `drawn()` demande au navigateur de décoder l’image (`createImageBitmap` avec la prémultiplication et la conversion de couleurs

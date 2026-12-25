@@ -191,7 +191,7 @@ La lista muestra los archivos en grupos. Los nombres de las carpetas no influyen
 | **Datos** | todo lo demás: niveles y tablas propios |
 | **Archivos del proyecto** | `Makefile`, scripts de construcción, una definición de ROM en XML, textos |
 
-Los tres primeros están también en un proyecto vacío, cada uno con su propio **+**, que empieza por sus tipos. Un clic en el nombre de un grupo lo pliega.
+Los tres primeros están también en un proyecto vacío, cada uno con su propio **+**, que ofrece solo lo que le corresponde, y en Programa también **Otro**. Un clic en el nombre de un grupo lo pliega.
 
 Toma un proyecto organizado así:
 
@@ -415,6 +415,8 @@ Todos los demás archivos se leen, tengan la extensión que tengan, porque un pr
 La prueba automática del IDE ejercita Abrir carpeta con el sistema de archivos privado del navegador haciendo las veces de una carpeta del disco, e Importar carpeta con la interfaz eliminada. El cuadro de diálogo real de carpetas no se probó para este capítulo. Hay usuarios que informan de que el IDE funciona en Windows, y en macOS en Safari y Chrome; su autor ha probado Chromium y Firefox en Linux.
 
 ## El almacenamiento y sus límites
+
+Para deshacerte de los proyectos que ya no necesitas, pulsa **Proyectos…**: los muestra todos, dice cuáles vienen de los tutoriales y si los has cambiado, y borra los que marques. De uno en uno se puede también en **Opciones…**.
 
 Sin una carpeta abierta, los proyectos viven en **IndexedDB**, una base de datos de clave y valor que el navegador guarda en el disco del visitante, dentro del perfil del navegador. Lo que separa los datos de un sitio de los de otro es el **origen**: esquema, host y puerto de la dirección de la página. Compáralo con el directorio personal de un usuario de Unix que los demás usuarios no pueden leer, con esta diferencia: no hay permisos más finos que ese. Toda página de un origen puede abrir todas las bases de datos del origen.
 
