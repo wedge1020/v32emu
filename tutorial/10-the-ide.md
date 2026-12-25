@@ -67,7 +67,7 @@ make -C ../v32cc
 make ide SDL3_WEB=$HOME/sdl3-web
 ```
 
-`SDL3_WEB` is the prefix of the web build of SDL3 (chapter [7](07-building-for-the-web.md)). With trees elsewhere, or under other names, name them:
+`SDL3_WEB` is the prefix of the web build of SDL3 (chapter [7](07-building-for-the-web.md)). Without it, `~/sdl3-web`. The other trees are looked for as `../NAME` and `../NAME.git`; if they are elsewhere, name them:
 
 ```sh
 make ide SDL3_WEB=$HOME/sdl3-web V32CC=/src/v32cc V32AS=/src/v32as V32LUA=/src/v32lua \

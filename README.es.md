@@ -35,8 +35,8 @@ make install                # o solo para ti: ~/bin y ~/.local/lib/v32emu/
 make test                   # una prueba corta que no necesita nada más
 make dist                   # un zip como el de las publicaciones
 
-tools/sdl3-web.sh SDL_SOURCE PREFIX                  # una vez: SDL3 para la web, con Emscripten
-make web EMCC=emcc SDL3_WEB=PREFIX                   # build/web/
+make sdl3-web               # una vez: SDL3 para la web, con Emscripten, en ~/sdl3-web (SDL3_WEB=PREFIJO: en otro sitio). La SDL3 de Homebrew o del sistema no sirve para esto
+make web                    # build/web/
 ```
 
 `build/web/v32emu.html` es el emulador entero en un solo archivo, que se puede abrir desde el disco. `index.html` y `embed.js` son para un

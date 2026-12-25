@@ -37,14 +37,14 @@ static SDL_Texture     *screen;
 static SDL_AudioStream *audio;
 static bool  running, paused, panel, smooth;
 static bool  muted;
-static char *bios_path, *cart_path, *card_path;
+static SDL_UNUSED char *bios_path, *cart_path, *card_path;     // UNUSED: in a page
 static char  cart_name[1024];                      // of the cartridge that is in, "" = none
 static char  notice[256], bios_name[256], bios_in[1024];      // bios_in: the file, "" = none
 static bool  host_math;
-static bool  turbo;                                // twice the console's instructions a frame. Not kept: a game that needs it does not run well on a real one
+static SDL_UNUSED bool turbo;                                // twice the console's instructions a frame. Not kept: a game that needs it does not run well on a real one
 static Uint64 notice_until;
 static host_load host;
-static int  corner, last_corner = 1;               // where CPU and GPU are shown: 0 nowhere, 1 top left, 2 top right, 3 bottom left, 4 bottom right
+static SDL_UNUSED int corner, last_corner = 1;               // where CPU and GPU are shown: 0 nowhere, 1 top left, 2 top right, 3 bottom left, 4 bottom right
 
 // What the user may do; a page or --features=LIST can leave things out. The names are the page's too.
 static const char *const feature_name[] = { "open", "restart", "panel", "random", "trace", "fullscreen", "devices", "debugger", "menu" };
@@ -470,8 +470,8 @@ static bool insert(const char *name, const void *data, size_t size)
     return restart();
 }
 
-static bool put_away;                              // the IDE is at work and this program has no window to show for now
-static bool from_ide;                              // the cartridge that is going in was built by the IDE: not one for the list of those played last
+static SDL_UNUSED bool put_away;                              // the IDE is at work and this program has no window to show for now
+static SDL_UNUSED bool from_ide;                              // the cartridge that is going in was built by the IDE: not one for the list of those played last
 static bool insert_file(const char *path)
 {
     size_t size;

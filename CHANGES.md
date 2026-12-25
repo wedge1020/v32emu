@@ -1,5 +1,10 @@
 # Changes
 
+## 20261225-dev, fourth build
+- **`make sdl3-web`** fetches SDL3 and compiles it for WebAssembly, once, into `~/sdl3-web`; `make web` and `make ide` look there when `SDL3_WEB` is not given, and say what to do if it is not there (before: a linker error about `/lib/libSDL3.a`).
+- The other tools' trees are found as `../NAME.git` too, not only as `../NAME`.
+- No warnings about unused variables in the web build with newer Emscriptens.
+
 ## 20261225-dev, third build
 - **The IDE from the desktop program: `v32emu --ide [FOLDER...]`**, or "The IDE, in the browser" in the menu. v32emu serves it to your own browser, without a network. Every project is a folder on the disk, in Firefox and Safari too; what git or another
   editor changes is seen at once, and a file changed in both places is asked about. **Run in window** (Ctrl+Shift+Enter) starts the cartridge in v32emu's own window, with its controllers, memory cards and debugger.

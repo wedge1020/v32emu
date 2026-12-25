@@ -67,7 +67,7 @@ make -C ../v32cc
 make ide SDL3_WEB=$HOME/sdl3-web
 ```
 
-`SDL3_WEB` est le préfixe de la compilation web de SDL3 (chapitre [7](07-building-for-the-web.fr.md)). Si les arbres sont ailleurs, ou sous d’autres noms, nommez-les :
+`SDL3_WEB` est le préfixe de la compilation web de SDL3 (chapitre [7](07-building-for-the-web.fr.md)). Sans elle, `~/sdl3-web`. Les autres arbres sont cherchés sous `../NOM` et `../NOM.git` ; s’ils sont ailleurs, nommez-les :
 
 ```sh
 make ide SDL3_WEB=$HOME/sdl3-web V32CC=/src/v32cc V32AS=/src/v32as V32LUA=/src/v32lua \

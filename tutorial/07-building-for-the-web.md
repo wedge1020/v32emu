@@ -80,7 +80,9 @@ The SDL3 your system has is native code. The link needs one compiled to WebAssem
 tools/sdl3-web.sh ~/src/SDL3 ~/sdl3-web        # SDL source, install prefix
 ```
 
-The script is four commands:
+Or let it fetch SDL's source itself: `make sdl3-web` runs the same script into `~/sdl3-web`, which is where `make web` looks when `SDL3_WEB` is not given.
+
+At its heart the script is four commands:
 
 ```sh
 B=$(mktemp -d); trap 'rm -rf "$B"' EXIT

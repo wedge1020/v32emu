@@ -16,7 +16,7 @@ Every part that is not written in this repository, where it comes from, and whic
 | `make dist` | a zip of the programs, as the releases have it | what `make` has made, zip |
 | `make dist-web` | a zip of the web pages | what `make web ide` has made, zip |
 | `make web-headless` | `v32emu-headless.js` for Node | Emscripten, v32sim |
-| `make web` | the emulator's pages | also SDL3 built for the web |
+| `make web` | the emulator's pages | also SDL3 built for the web: `make sdl3-web`, once |
 | `make ide` | the IDE's pages | also the source trees of the languages that go in (`LANGS=`), and v32opt unless `V32OPT=` |
 | `make ide V32REF=../v32ref` | also [the tutorials](#the-tutorials-in-the-ide), in `library/` | v32ref 20261224 or later |
 | `make ide FFMPEG_WEB=... MEDIACONV=...` | also `media.js`: rare picture and sound files | FFmpeg built for the web, MEDIAtoVIRCON |

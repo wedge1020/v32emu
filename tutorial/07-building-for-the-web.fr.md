@@ -80,7 +80,9 @@ La SDL3 que possède votre système est du code natif. L’édition de liens en 
 tools/sdl3-web.sh ~/src/SDL3 ~/sdl3-web        # sources de SDL, préfixe d'installation
 ```
 
-Le script, ce sont quatre commandes :
+Ou laissez-le chercher lui-même les sources de SDL : `make sdl3-web` exécute le même script vers `~/sdl3-web`, où `make web` regarde quand `SDL3_WEB` n’est pas donné.
+
+L’essentiel du script, ce sont quatre commandes :
 
 ```sh
 B=$(mktemp -d); trap 'rm -rf "$B"' EXIT
