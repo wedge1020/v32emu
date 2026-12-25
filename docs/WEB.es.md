@@ -64,7 +64,8 @@ Atributos del elemento `data-v32emu`:
 | `data-whole` | el emulador llena la página y pone su título (`data-title="..."` lo elige) |
 | `data-keyboard="N"`, `data-mouse="N"` | el teclado es un v32kbd, el ratón un v32mouse (v32io), en el mando N, de 1 a 4 (sin número: 3 y 4) |
 | `data-dev-0="SPEC"` a `data-dev-3` | qué hay en ese canal de v32dev: ver abajo |
-| `data-play[="TEXT"]` | primero un botón Jugar (u otro texto). Los navegadores mantienen la página en silencio hasta que el visitante hace clic, así que de este modo se oye la BIOS |
+| `data-play[="TEXT"]` | primero un botón Jugar (u otro texto). Los navegadores mantienen la página en silencio hasta que el visitante hace clic, así que de este modo se oye la BIOS. Encima están el logotipo V32 y el título del cartucho (o `data-title`), y en la esquina la versión de v32emu |
+| `data-picture="FILE"` | con `data-play`: una imagen del juego, atenuada detrás del botón. Llena la pantalla (16:9 encaja exactamente); sin ella, o si no se encuentra, el fondo es liso |
 | `data-debug="FILES"` | lo que lee el depurador, junto a la página, separado por comas: `game.vbin.debug,game.asm.debug,game.c` |
 | `data-storage="NAME"` | dónde se guardan las tarjetas y la BIOS: las páginas con el mismo nombre las comparten. Sin él, cada carpeta tiene las suyas |
 | `data-options` | la dirección también puede fijar todo esto: `index.html?cart=game.v32&features=-panel`. No lo pongas en páginas cuyos ajustes deban quedarse como están |

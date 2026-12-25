@@ -84,7 +84,7 @@ PAGEL   = $(EMCC) $(WEBL) -sENVIRONMENT=web -lidbfs.js -sFORCE_FILESYSTEM -sEXPO
 PAGEO   = $(APP:%=$(W)/%) $(DEVS:%=$(W)/%) $(W)/$(CORE)
 $(W)/single.js: $(PAGEO)
 	$(PAGEL) -sSINGLE_FILE -o $@ $^ $(SDL3_WEB)/lib/libSDL3.a
-$(W)/embed.js: web/embed.sh web/page.js web/page.css tools/lang.py lang/lang.js $(wildcard lang/page.*) $(W)/single.js $(V32SIM)/bios/StubBios.v32
+$(W)/embed.js: web/embed.sh host/version.h web/page.js web/page.css tools/lang.py lang/lang.js $(wildcard lang/page.*) $(W)/single.js $(V32SIM)/bios/StubBios.v32
 	sh web/embed.sh $(W)/single.js $(V32SIM)/bios/StubBios.v32 > $@
 $(W)/index.html: web/index.html | $(W)
 	cp $< $@

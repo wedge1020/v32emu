@@ -152,7 +152,8 @@ réservés par HTML à l’usage propre d’une page : ce sont les options de l
 | `data-keyboard="N"`, `data-mouse="N"` | le clavier est un v32kbd, la souris un v32mouse, sur la manette N, de 1 à 4 (sans numéro : 3 et 4) |
 | `data-dev-0="SPEC"` à `data-dev-3` | ce qu’il y a sur ce canal v32dev : `storage:FILE[,bytes][,ro][,sector=N]`, `storage:NAME,create=SECTORS`, `serial:host`, `serial:echo` |
 | `data-debug="FILES"` | les fichiers que lit le débogueur, à côté de la page, séparés par des virgules |
-| `data-play[="TEXT"]` | d’abord un bouton Jouer |
+| `data-play[="TEXT"]` | d’abord un bouton Jouer, avec le logo V32, le titre et la version de v32emu |
+| `data-picture="FILE"` | avec `data-play` : une image du jeu, estompée derrière le bouton |
 | `data-storage="NAME"` | où sont conservés les cartes, les disques et le BIOS : les pages de même nom les partagent. Sans lui, chaque dossier a les siens |
 | `data-whole` | l’émulateur remplit la page et fixe le titre de la page |
 | `data-title="TEXT"` | ce titre |
@@ -268,7 +269,7 @@ l’adresse `https://` complète.
 
 Les autres options définissent les attributs de mêmes noms : `--features LIST` (écrivez `--features=-panel,-trace` avec le `=`,
 sinon le `-` est pris pour une option), `--bios`, `--card`, `--keyboard N`, `--mouse N`, `--dev N=SPEC` (le fichier d’un
-`storage:` va là où va la cartouche), `--fixed-rng N`, `--play`, `--title`, `--lang`, et `-o PAGE.html`.
+`storage:` va là où va la cartouche), `--fixed-rng N`, `--play`, `--picture FILE`, `--title`, `--lang`, et `-o PAGE.html`.
 `--embed FILE` désigne le `embed.js` à mettre à l’intérieur quand il n’est ni à côté du script ni dans `../build/web`.
 
 `--debug` rassemble `NAME.*.debug`, `.vars` et `.sym` et tous les fichiers `.c`, `.h`, `.asm` et `.lua` du répertoire même de la
