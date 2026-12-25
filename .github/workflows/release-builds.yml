@@ -110,6 +110,7 @@ jobs:
           pip install --break-system-packages playwright pillow
           python3 -m playwright install --with-deps chromium
           python3 tests/ide_page.py build/web
+          python3 tests/files_page.py build/web
           python3 tests/panes_page.py build/web
           python3 tests/tiles_page.py build/web
           python3 tests/reader_page.py build/web ../v32ref

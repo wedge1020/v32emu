@@ -28,6 +28,7 @@ statique. Pour ce chapitre, macOS, Windows et les BSD n’ont pas été essayés
   - [Les objets de l’hôte et l’édition de liens](#les-objets-de-lhôte-et-lédition-de-liens)
   - [Options de compilation et déterminisme](#options-de-compilation-et-déterminisme)
   - [Ce qui est recompilé](#ce-qui-est-recompilé)
+- [Avec CMake](#avec-cmake)
 - [Installer](#installer)
   - [Ce qui va où](#ce-qui-va-où)
   - [Un paquet](#un-paquet)
@@ -215,6 +216,31 @@ Variables que vous pouvez définir sur la ligne de commande :
 | `DESTDIR` | vide | un répertoire placé devant les emplacements de `sysinstall` |
 | `VROOT`, `USRLIB` | `PREFIX/Vircon32/v32tools`, `~/.local/lib/v32emu` | où vont les données (voir plus bas) |
 | `SDL3_WEB`, `EMCC`, `EMAR`, `NODE` | vide, `emcc`, à côté d’`emcc`, `node` | compilation pour le web |
+
+## Avec CMake
+
+Le Makefile est la compilation que décrit ce tutoriel. Pour un environnement ou un empaqueteur qui attend CMake, il y a aussi un `CMakeLists.txt`, pour les deux programmes. Il lui faut la même chose : v32sim à côté de ce dossier et SDL3, qu’il cherche dans le système ; `-DCMAKE_PREFIX_PATH` en nomme une faite par [`tools/sdl3-native.sh`](#compiler-sdl3-depuis-les-sources).
+
+```console
+$ cmake -S . -B build/cmake -DCMAKE_PREFIX_PATH=$HOME/sdl3
+...
+-- v32sim: /home/you/v32sim
+-- SDL3: 3.4.22
+-- Build type: Release
+-- Install prefix: /usr/local
+--  * programs -> bin: v32emu-headless;v32emu
+--  * data     -> Vircon32/v32tools/v32emu
+$ cmake --build build/cmake -j4
+...
+[100%] Built target v32emu
+$ ctest --test-dir build/cmake
+1/2 Test #1: smoke ............................   Passed    0.15 sec
+2/2 Test #2: start ............................   Passed    4.10 sec
+$ build/cmake/v32emu CARTRIDGE.v32
+$ cmake --install build/cmake --prefix ~/.local
+```
+
+Sans SDL3, il le dit et ne compile que `v32emu-headless`. Un dossier de compilation garde ses réglages : effacez `build/cmake` pour recommencer. Les pages web et le paquet publié restent l’affaire du Makefile, et les cibles du même nom l’appellent : `cmake --build build/cmake --target ide`. Les autres options sont dans [docs/BUILD.fr.md](../docs/BUILD.fr.md#cmake).
 
 ## Installer
 

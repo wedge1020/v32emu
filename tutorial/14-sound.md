@@ -78,6 +78,7 @@ The roll edits notes, and MML can say more than a roll can show: repeats `[...]4
 you edit such a channel in the roll, the editor asks before it **writes it out**, which means replacing the channel's text by a
 plain form of the same notes. Only the lines that change are rewritten; comments and spacing stay.
 
+A `.mid` file needs no `.tone` file first: **+** has *Music from a MIDI file…*, and one that is dropped on the page or chosen with **Import…** becomes music as well.
 **Import MIDI** turns a `.mid` file into songs and instruments (at most 64 instruments in a file). Expect to tune volumes and
 instruments afterwards. **Save as WAV** renders the chosen song once, to a 16-bit stereo file at 44100 Hz, into the project.
 **Text** opens the `.tone` file in the text editor; a click on the file in the list brings the music editor back.

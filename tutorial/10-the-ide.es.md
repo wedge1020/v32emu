@@ -17,6 +17,8 @@ Este capítulo lo construye a partir de los fuentes de los proyectos de las herr
 - [Ejecutar, un error](#ejecutar-un-error)
 - [Un punto de interrupción](#un-punto-de-interrupción)
 - [Un proyecto de varios archivos](#un-proyecto-de-varios-archivos)
+- [Desde cero: una imagen, un archivo MIDI, un programa](#desde-cero-una-imagen-un-archivo-midi-un-programa)
+- [En tu propio equipo: v32emu --ide](#en-tu-propio-equipo-v32emu---ide)
 - [Cómo decide el IDE qué es un proyecto](#cómo-decide-el-ide-qué-es-un-proyecto)
 - [Opciones](#opciones)
 - [Qué se lee de los archivos de construcción](#qué-se-lee-de-los-archivos-de-construcción)
@@ -177,7 +179,19 @@ Las teclas también funcionan en el editor. Los puntos de interrupción se puede
 
 ## Un proyecto de varios archivos
 
-El **+** que hay junto a *Archivos* crea un archivo; el nombre puede contener una carpeta, como `src/square.c`. Las carpetas aparecen y desaparecen con los archivos que contienen, y **Renombrar** mueve un archivo de una a otra. Un nombre terminado en `.png` crea una imagen vacía y abre el editor de texturas; `.tmx`, un mapa de baldosas vacío ([capítulo 20](20-tile-maps.es.md)); `.tone`, una pequeña canción; `.wav`, una grabación en silencio.
+El **+** que hay junto a *Archivos* muestra los tipos de archivo que hay: una fuente en cada lenguaje de la página, una cabecera de C, una imagen, un mapa de baldosas ([capítulo 20](20-tile-maps.es.md)), música, una grabación, un texto, y **Otro**, cuyo nombre dice qué es. El nombre puede contener una carpeta, como `src/square.c`. Las carpetas aparecen y desaparecen con los archivos que contienen, y **Renombrar** mueve un archivo de una a otra. Si escribes un nombre completo, el tipo sigue a su terminación, así que basta con `gfx/ship.png` e Intro. Las entradas que acaban en **…** toman en cambio un archivo de tu equipo: una imagen, un sonido, o un archivo MIDI, que se convierte en música.
+
+La lista muestra los archivos en grupos. Los nombres de las carpetas no influyen, y en el disco no cambia nada:
+
+| Grupo | Qué contiene |
+|---|---|
+| **Programa** | fuentes y cabeceras, también lo que escribe el editor de texturas (`ship_regions.h`, en gris) |
+| **Gráficos** | imágenes, sus `.regions`, mapas de baldosas |
+| **Sonido** | `.tone`, grabaciones, archivos MIDI |
+| **Datos** | todo lo demás: niveles y tablas propios |
+| **Archivos del proyecto** | `Makefile`, scripts de construcción, una definición de ROM en XML, textos |
+
+Los tres primeros están también en un proyecto vacío, cada uno con su propio **+**, que empieza por sus tipos. Un clic en el nombre de un grupo lo pliega.
 
 Toma un proyecto organizado así:
 
@@ -202,6 +216,75 @@ Un archivo soltado solo (no un zip) se añade al proyecto actual con su propio n
 
 > [!NOTE]
 > El depurador conoce los archivos fuente por su nombre sin la carpeta. No puede distinguir dos archivos llamados `util.c` que estén en carpetas distintas.
+
+## Desde cero: una imagen, un archivo MIDI, un programa
+
+Un proyecto no tiene que empezar por una plantilla. **Nuevo…**, el nombre `ship`, y para empezar, nada. Después:
+
+1. El **+** de **Gráficos**. *Imagen* ya está elegido; escribe `gfx/ship` y pulsa Intro. `gfx/ship.png` se abre en el editor de texturas, con 64 x 64 píxeles: dibuja algo ([capítulo 13](13-textures.es.md)).
+2. El **+** de **Sonido**, *Música de un archivo MIDI…*, **Elegir…**, y un archivo `.mid` tuyo; aquí es `CANYON.MID`, que venía con Windows 3.1. Se convierte en `CANYON.tone` y se abre en el editor de música, que lo toca. Soltar el `.mid` sobre la página, o **Importar…**, hace lo mismo. Cuando el proyecto ya tiene un archivo `.tone`, se pregunta si la pieza va a un archivo nuevo o a ese, como una canción más.
+3. El **+** de **Programa**, *C*, Intro. La primera fuente se llama `main.c`. Su texto:
+
+```c
+#include "video.h"
+#include "time.h"
+
+#title "Ship"
+#texture SHIP "gfx/ship.png"
+#tone tunes "CANYON.tone"
+
+void main( void )
+{
+    define_region_topleft( 0, 0, 63, 63 );     // region 0 of texture 0
+    synth_play( tunes_main );
+
+    while( 1 )
+    {
+        clear_screen( color_blue );
+        select_texture( SHIP );
+        select_region( 0 );
+        draw_region_at( 288, 148 );
+        synth_update();
+        end_frame();
+    }
+}
+```
+
+Una canción que viene de MIDI se llama `main`; `#tone tunes` hace de ella `tunes_main`. **Ejecutar**:
+
+```text
+v32cc -g -Wall main.c -o obj/ship.asm --rom-xml obj/ship.xml --rom-xml-ext --no-build-scripts
+v32as -g obj/ship.asm -o obj/ship.vbin --no-build-scripts
+ship.v32: 10702 words of program, 1 texture, 9 sounds, 82 KB, in 0.3 s
+```
+
+## En tu propio equipo: v32emu --ide
+
+El programa de escritorio lleva dentro el mismo IDE, para trabajar con tus propios archivos con git y otros editores al lado. No hacen falta ni servidor web ni red. Después de `make && make web ide && make install`, o con un paquete publicado:
+
+```console
+$ mkdir game && cd game && git init -q
+$ cp ../v32ref/v32cc/examples/hello/hello.c main.c
+$ git add . && git commit -qm "hello"
+$ v32emu --ide .
+The IDE is at http://127.0.0.1:23232/#key=...
+```
+
+El navegador se abre con el proyecto `game`: la carpeta misma, no una copia. Funciona igual en Chrome, Firefox y Safari, que no todos pueden abrir una carpeta por sí mismos.
+
+1. **Ejecutar**. El programa arranca en la página.
+2. Deja v32emu en marcha y cambia el archivo en otro terminal. En menos de un segundo el editor muestra el rojo:
+
+   ```console
+   $ sed -i.bak 's/color_blue/color_red/' main.c && rm main.c.bak
+   ```
+
+3. Cambia el texto `HELLO, WORLD` en el IDE. Se guarda mientras escribes, y `git diff` muestra los dos cambios.
+4. **Ejecutar en ventana**, o Ctrl+Mayús+Intro. El cartucho arranca en la propia ventana de v32emu, con los mandos, las tarjetas de memoria y el menú del [capítulo 3](03-using-the-desktop-program.es.md). Allí Ctrl+2 duplica su tamaño, y Ctrl+F pasa a pantalla completa y vuelve. Cambia algo y púlsalo otra vez: el cartucho nuevo va a la misma ventana.
+5. Pon un punto de interrupción en la línea del `print_at`. Vale para **Ejecutar**, en la página. En la ventana, F9 abre el depurador, donde `break` pone uno ([capítulo 15](15-the-debugger.es.md)).
+6. Ctrl+C en el terminal lo termina. El siguiente `v32emu --ide`, sin carpeta, abre el último proyecto usado.
+
+Si tú y otro programa cambiáis el mismo archivo a la vez, el IDE pregunta cuál conservar. **Abrir carpeta…** añade más carpetas; los proyectos nuevos tienen la suya en `~/.local/v32emu/projects/`. El menú de la ventana también lleva al IDE: **El IDE, en el navegador**. Las opciones están en [docs/IDE.es.md](../docs/IDE.es.md#en-tu-propio-equipo-v32emu---ide).
 
 ## Cómo decide el IDE qué es un proyecto
 

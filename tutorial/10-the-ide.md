@@ -17,6 +17,8 @@ This chapter builds it from the tool projects' sources and then works through it
 - [Run, an error](#run-an-error)
 - [A breakpoint](#a-breakpoint)
 - [A project of several files](#a-project-of-several-files)
+- [From nothing: a picture, a MIDI file, a program](#from-nothing-a-picture-a-midi-file-a-program)
+- [On your own computer: v32emu --ide](#on-your-own-computer-v32emu---ide)
 - [How the IDE decides what a project is](#how-the-ide-decides-what-a-project-is)
 - [Options](#options)
 - [What is read from build files](#what-is-read-from-build-files)
@@ -177,7 +179,19 @@ The keys work in the editor too. Breakpoints can be set and removed while the pr
 
 ## A project of several files
 
-**+** beside *Files* makes a file; the name may contain a folder, such as `src/square.c`. Folders come and go with the files in them, and **Rename** moves a file from one to another. A name ending in `.png` makes an empty picture and opens the texture editor, `.tmx` an empty tile map ([chapter 20](20-tile-maps.md)), `.tone` a small song, `.wav` a silent recording.
+**+** beside *Files* lists the kinds of file there are: a source in each language of the page, a C header, a picture, a tile map ([chapter 20](20-tile-maps.md)), music, a recording, a text, and **Other**, whose name says what it is. The name may contain a folder, such as `src/square.c`. Folders come and go with the files in them, and **Rename** moves a file from one to another. If you type a whole name, the kind follows its ending, so `gfx/ship.png` and Enter is enough. The entries that end in **…** take a file of your computer instead: a picture, a sound, or a MIDI file, which becomes music.
+
+The list shows the files in groups. The names of the folders play no part in it, and nothing on the disk changes:
+
+| Group | What is in it |
+|---|---|
+| **Program** | sources and headers, also what the texture editor writes (`ship_regions.h`, in grey) |
+| **Graphics** | pictures, their `.regions`, tile maps |
+| **Sound** | `.tone`, recordings, MIDI files |
+| **Data** | everything else: levels and tables of your own |
+| **Project files** | `Makefile`, build scripts, a ROM definition in XML, texts |
+
+The first three are there in an empty project too, each with a **+** of its own that begins with its kinds. A click on a group's name folds it.
 
 Take a project laid out like this:
 
@@ -202,6 +216,75 @@ A file dropped by itself (not a zip) is added to the current project under its o
 
 > [!NOTE]
 > The debugger knows source files by their name without the folder. Two files called `util.c` in different folders cannot be told apart in it.
+
+## From nothing: a picture, a MIDI file, a program
+
+A project need not begin with a template. **New…**, the name `ship`, *Begin with*: nothing. Then:
+
+1. **+** beside **Graphics**. *Picture* is chosen already; type `gfx/ship` and press Enter. `gfx/ship.png` opens in the texture editor, 64 x 64 pixels: draw something ([chapter 13](13-textures.md)).
+2. **+** beside **Sound**, *Music from a MIDI file…*, **Choose…**, and a `.mid` file of yours; here it is `CANYON.MID`, which came with Windows 3.1. It becomes `CANYON.tone` and opens in the music editor, where **Play** plays it. Dropping the `.mid` on the page, or **Import…**, does the same. Once the project has a `.tone` file, you are asked whether the tune goes into a new file or into that one, as one more song.
+3. **+** beside **Program**, *C*, Enter. The first source is called `main.c`. Its text:
+
+```c
+#include "video.h"
+#include "time.h"
+
+#title "Ship"
+#texture SHIP "gfx/ship.png"
+#tone tunes "CANYON.tone"
+
+void main( void )
+{
+    define_region_topleft( 0, 0, 63, 63 );     // region 0 of texture 0
+    synth_play( tunes_main );
+
+    while( 1 )
+    {
+        clear_screen( color_blue );
+        select_texture( SHIP );
+        select_region( 0 );
+        draw_region_at( 288, 148 );
+        synth_update();
+        end_frame();
+    }
+}
+```
+
+A song that comes from MIDI is called `main`; `#tone tunes` makes that `tunes_main`. **Run**:
+
+```text
+v32cc -g -Wall main.c -o obj/ship.asm --rom-xml obj/ship.xml --rom-xml-ext --no-build-scripts
+v32as -g obj/ship.asm -o obj/ship.vbin --no-build-scripts
+ship.v32: 10702 words of program, 1 texture, 9 sounds, 82 KB, in 0.3 s
+```
+
+## On your own computer: v32emu --ide
+
+The desktop program has the same IDE inside, for work on files of your own with git and other editors beside it. No web server and no network are needed. After `make && make web ide && make install`, or with a release package:
+
+```console
+$ mkdir game && cd game && git init -q
+$ cp ../v32ref/v32cc/examples/hello/hello.c main.c
+$ git add . && git commit -qm "hello"
+$ v32emu --ide .
+The IDE is at http://127.0.0.1:23232/#key=...
+```
+
+The browser opens with the project `game`: the folder itself, not a copy. It works the same in Chrome, Firefox and Safari, which cannot all open a folder by themselves.
+
+1. **Run**. The program starts in the page.
+2. Leave v32emu running, and change the file in a second terminal. Within a second the editor shows red:
+
+   ```console
+   $ sed -i.bak 's/color_blue/color_red/' main.c && rm main.c.bak
+   ```
+
+3. Change the text `HELLO, WORLD` in the IDE. It is saved as you type, and `git diff` shows both changes.
+4. **Run in window**, or Ctrl+Shift+Enter. The cartridge starts in v32emu's own window, with the controllers, memory cards and menu of [chapter 3](03-using-the-desktop-program.md). There Ctrl+2 doubles its size and Ctrl+F is full screen and back. Change something and press it again: the new cartridge goes into the same window.
+5. Set a breakpoint on the `print_at` line. It holds for **Run**, in the page. In the window F9 opens the debugger, where `break` sets one ([chapter 15](15-the-debugger.md)).
+6. Ctrl+C in the terminal ends it. The next `v32emu --ide`, without a folder, opens the project used last.
+
+If you and another program change the same file at the same time, the IDE asks which one to keep. **Open folder…** adds more folders; new projects get theirs in `~/.local/v32emu/projects/`. The menu of the window has the IDE as well: **The IDE, in the browser**. The options are in [docs/IDE.md](../docs/IDE.md#on-your-own-computer-v32emu---ide).
 
 ## How the IDE decides what a project is
 

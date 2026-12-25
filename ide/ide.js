@@ -45,7 +45,7 @@ box.innerHTML = `
   <button data-id="read" aria-pressed="false" title="${tr('The tutorials, beside your program')}">${tr('Tutorials')}</button>
   <select data-id="projects" aria-label="${tr('Project')}"></select>
   <button data-id="new" title="${tr('A new project')}">${tr('New…')}</button>
-  <button data-id="import" title="${tr('Files, or a .zip with a project')}">${tr('Import…')}</button>
+  <button data-id="import" title="${tr('Files of this computer: sources, pictures, sounds, MIDI; or a .zip with a project')}">${tr('Import…')}</button>
   <button data-id="folder" title="${tr('Work on a folder of this computer: files are read from it and saved to it')}" hidden>${tr('Open folder…')}</button>
   <button data-id="zip" title="${tr('The whole project as a .zip')}">${tr('Export')}</button>
   <button data-id="options" title="${tr('How it is built; rename or delete the project')}">${tr('Options…')}</button>
@@ -311,20 +311,49 @@ const first = () => { const l = Object.keys(files).sort(); return l.find(f => /^
 async function listProjects() {
   const l = await kept.projects(); $('projects').innerHTML = l.map(n => `<option>${esc(n)}</option>`).join(''); $('projects').value = name;
 }
+// Which part of a game a file is. The first three are always there where files can be made, each with a + of its own: they say what there can be
+const picture = /^(png|jpe?g|gif|bmp|webp|tga|tiff?|pcx|p[pgb]m|xpm|ico|tmx|tsx|regions|vtex|vmap)$/, sound = /^(tone|midi?|wav|ogg|mp3|flac|aiff?|opus|m4a|aac|wma|au|voc|vsnd)$/;
+const groupOf = f => {
+  const x = extension(f);
+  if (kindOf(f) || /^(h|hpp|hh|hxx|inc)$/.test(x)) return 'program';
+  if (picture.test(x)) return 'graphics';
+  if (sound.test(x)) return 'sound';
+  return /^(xml|mk|bat|cmd|sh|py|md|txt|pdf|html?|yml|yaml)$/.test(x) || /^(makefile|readme|license|copying|authors|changes|changelog|cmakelists\.txt)$/i.test(nameOf(f)) ? 'project' : 'data';
+};
+const GROUPS = [['program', tr('Program')], ['graphics', tr('Graphics')], ['sound', tr('Sound')], ['data', tr('Data')], ['project', tr('Project files')]];
+let closed = []; try { closed = JSON.parse(localStorage.getItem('v32ide-closed')) || []; } catch (e) {}
+const made = f => /_regions\.(h|lua|inc|cs)$/.test(f) && files[f.replace(/_regions\.\w+$/, '.regions')];      // by the texture editor
 function listFiles() {
-  const l = Object.keys(files).sort((a, b) => a.includes('/') - b.includes('/') || (a < b ? -1 : 1));
-  $('files').innerHTML = l.map(f => `<li><button data-file="${esc(f)}" title="${esc(f)}">${f.includes('/') ? `<span class="dim">${esc(f.replace(/[^/]*$/, ''))}</span>` : ''}${esc(nameOf(f))}</button></li>`).join('');
+  const l = Object.keys(files).sort((a, b) => a.includes('/') - b.includes('/') || (a < b ? -1 : 1)), can = { program: may.add, graphics: may.add && TYPES().some(t => t.group === 'graphics'), sound: may.add && TYPES().some(t => t.group === 'sound') };
+  $('files').innerHTML = GROUPS.map(([g, title]) => {
+    const of = l.filter(f => groupOf(f) === g), shut = closed.includes(g);
+    return of.length || can[g] ? `<li class="group"><div class="head"><button data-group="${g}" aria-expanded="${!shut}">${title}${shut && of.length ? ` <span class="dim">${of.length}</span>` : ''}</button>${may.add ? `<button data-add="${g}" title="${tr('New here: {0}', title)}" aria-label="${tr('New here: {0}', title)}">+</button>` : ''}</div>
+      <ul ${shut ? 'hidden' : ''}>${of.map(f => `<li><button data-file="${esc(f)}" title="${esc(f)}${made(f) ? '\n' + tr('Written by the texture editor') : ''}">${f.includes('/') ? `<span class="dim">${esc(f.replace(/[^/]*$/, ''))}</span>` : ''}${made(f) ? `<span class="dim">${esc(nameOf(f))}</span>` : esc(nameOf(f))}</button></li>`).join('')}</ul></li>` : '';
+  }).join('');
   mark();
 }
 function mark() {
-  for (const b of $('files').querySelectorAll('button')) {
+  for (const b of $('files').querySelectorAll('[data-file]')) {
     b.setAttribute('aria-current', b.dataset.file === file);
     const bad = last && last.messages.filter(m => m.file === b.dataset.file);
     b.className = bad && bad.some(m => m.kind === 'error') ? 'error' : bad && bad.length ? 'warning' : '';
   }
 }
-$('files').onclick = e => { const b = e.target.closest('[data-file]'); if (b) showFile(b.dataset.file); };
+function fold(g) {                                      // open or closed, whichever it is not
+  closed = closed.includes(g) ? closed.filter(x => x !== g) : [...closed, g];
+  try { localStorage.setItem('v32ide-closed', JSON.stringify(closed)); } catch (e) {}
+  listFiles();
+}
+$('files').onclick = e => {
+  const b = e.target.closest('button'), d = b && b.dataset; if (!b) return;
+  if (d.file) showFile(d.file);
+  else if (d.add) newFile(d.add);
+  else if (d.group) {
+    fold(d.group); $('files').querySelector(`[data-group=${d.group}]`).focus();
+  }
+};
 function showFile(f, plain = false) {
+  if (f && closed.includes(groupOf(f))) { fold(groupOf(f)); }
   if (file && isText(file) && dirty.has(file)) save();
   file = f; $('file').textContent = f || ''; $('rename').hidden = !f || !may.rename || locked(f); $('remove').hidden = !f || !may.delete || locked(f); $('file').title = f && locked(f) ? tr('This file cannot be changed on this page') : ''; $('file').classList.toggle('locked', !!f && locked(f));
   const special = f && studioOf(f) && !(plain && isText(f)), readable = f && isText(f) && !special;
@@ -334,8 +363,12 @@ function showFile(f, plain = false) {
   $('view').innerHTML = '';
   if (readable) { editor.show(f, text(files[f]), breaks()[f]); editor.lock(locked(f)); paint(); }
   else if (f && /\.(png|jpe?g|gif|bmp|webp)$/i.test(f)) { const i = new Image(), u = URL.createObjectURL(new Blob([files[f]])); i.alt = f; i.style.maxWidth = '100%'; i.onload = () => URL.revokeObjectURL(u); i.src = u; $('view').append(i, ...(/\.png$/i.test(f) ? [] : [el(`<p class="dim">${tr('The texture editor opens .png files. This one is built as it is.')}</p>`)])); }
+  else if (f && /\.midi?$/i.test(f) && EDITORS.includes('tone')) {
+    const p = el(`<p>${tr('A MIDI file. The music editor makes notes of it that a program can play, in a .tone file.')}</p>`), b = el(`<button class="main">${tr('Make music of it')}</button>`); $('view').append(p, ...(may.add ? [b] : []));
+    b.onclick = () => midi(nameOf(f), files[f], folderOf(f));
+  }
   else if (f && !special) $('view').append(el(`<p class="dim">${tr('{0} KB. There is nothing to show for this kind of file.', (files[f].length / 1024).toFixed(1))}</p>`));
-  else if (!f) $('view').append(el(`<p class="dim">${tr('This project has no files yet. + makes one, and files can be dropped here.')}</p>`));
+  else if (!f) $('view').append(el(`<p class="dim">${tr('This project has no files yet. + makes one: a program, a picture, a tile map, music, a sound. Files can be dropped here too.')}</p>`));
   if (f && about.file !== f) { about.file = f; remember(); }
   mark();
 }
@@ -368,7 +401,72 @@ on('new', async () => {
 });
 $('projects').onchange = e => openProject(e.target.value);
 const begin = async () => { const [k] = beginnings(); try { await create(k && /\.zip$/i.test(k) ? stem(nameOf(k)) : 'hello', k ? await template(k).files() : {}); } catch (e) { tell(tr('Not created'), e.message); await create('hello', {}); } };
-on('add', async () => { const v = await ask(tr('New file'), `<label>${tr('Name')} <input name="name" value="" placeholder="${esc(['enemy.' + (LANGUAGES[0] || 'c'), 'gfx/ship.png', 'tunes.tone'].join(', '))}…" required></label><p class="dim">${tr('.png makes a picture, .tmx a tile map, .tone music and effects as notes, .wav a recording. gfx/ship.png puts it into a folder gfx, which is made if it is not there.')}</p>`, tr('Create')); const p = v && usable(v.name); if (!p) return; if (barred(p)) return tell(tr('Not created'), tr('Programs on this page are written in {0}.', titles())); if (/\.tmx$/i.test(p) && !files[p]) addFile(p, bytes(V32TMX.blank(40, 23, 16, 16))); else if (/\.png$/i.test(p) && !files[p] && PART('pixels')) addFile(p, await V32PIXELS.encode({ width: 64, height: 64, data: new Uint8Array(64 * 64 * 4) })); else if (/\.tone$/i.test(p) && !files[p] && PART('tone')) addFile(p, bytes(V32TONE.blank())); else if (/\.wav$/i.test(p) && !files[p] && PART('wave')) addFile(p, V32AUDIO.wav(new Int16Array(8820))); else addFile(p, new Uint8Array(0)); });
+// What + offers: the kinds of file, by group. ext: '' = whatever the name says; pick: from a file of this computer, of these kinds
+const TYPES = () => {
+  const now = files && Object.keys(files).length ? language() : LANGUAGES[0], languages = [...LANGUAGES].sort((a, b) => (b === now) - (a === now)), editor = k => EDITORS.includes(k);
+  return [
+    ...languages.flatMap(k => [{ group: 'program', ext: k, name: Object.keys(files).some(kindOf) ? 'more' : 'main', what: V32BUILD.title(k).replace(/^./, c => c.toUpperCase()) }, ...(k === 'c' || k === 'cpp' && !LANGUAGES.includes('c') ? [{ group: 'program', ext: 'h', name: 'more', what: tr('C header'), dim: tr('for #include') }] : [])]),
+    ...(editor('pixels') ? [{ group: 'graphics', ext: 'png', name: 'picture', what: tr('Picture'), dim: tr('sprites, tiles, a background') }] : []),
+    ...(editor('tiles') ? [{ group: 'graphics', ext: 'tmx', name: 'level', what: tr('Tile map'), dim: tr('a level made of tiles') }] : []),
+    { group: 'graphics', id: 'pick-graphics', pick: '.png,.jpg,.jpeg,.gif,.bmp,.webp,.tmx,.tsx,.regions,.vtex', what: tr('From a file…'), dim: 'PNG, Tiled' },
+    ...(editor('tone') ? [{ group: 'sound', ext: 'tone', name: 'music', what: tr('Music and effects'), dim: tr('as notes, for V32SYNTH') }, { group: 'sound', id: 'pick-midi', pick: '.mid,.midi,audio/midi', what: tr('Music from a MIDI file…'), dim: '' }] : []),
+    ...(editor('wave') ? [{ group: 'sound', ext: 'wav', name: 'sound', what: tr('Recording'), dim: tr('from the microphone') }] : []),
+    { group: 'sound', id: 'pick-sound', pick: '.wav,.mp3,.ogg,.flac,.aiff,.aif,.opus,.m4a,.vsnd,audio/*', what: tr('From a sound file…'), dim: 'WAV, MP3, Ogg, FLAC' },
+    { group: 'other', ext: 'txt', name: 'notes', what: tr('Text'), dim: '' },
+    { group: 'other', id: 'other', ext: '', name: '', what: tr('Other'), dim: tr('its name says what it is: level1.dat, Makefile') },
+    { group: 'other', id: 'pick-any', pick: '', what: tr('From a file…'), dim: tr('of any kind') }
+  ].map(t => ({ id: t.ext, ...t })).filter(t => !t.pick && t.pick !== '' || may.import);
+};
+const bare = /^(makefile|readme|license|copying)$/i;
+const freeName = p => { let n = p; for (let i = 2; files[n]; i++) n = p.replace(/(\.[^./]*)?$/, x => `-${i}${x}`); return n; };
+const usualFolder = x => { const c = {}; for (const f in files) if (extension(f) === x) c[folderOf(f)] = (c[folderOf(f)] || 0) + 1; return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || ''; };      // where the project has its others of this kind
+const empty = async p => /\.tmx$/i.test(p) ? bytes(V32TMX.blank(40, 23, 16, 16)) : /\.png$/i.test(p) && PART('pixels') ? V32PIXELS.encode({ width: 64, height: 64, data: new Uint8Array(64 * 64 * 4) })
+  : /\.tone$/i.test(p) && PART('tone') ? bytes(V32TONE.blank()) : /\.wav$/i.test(p) && PART('wave') ? V32AUDIO.wav(new Int16Array(8820)) : new Uint8Array(0);
+async function newFile(group) {
+  const types = TYPES(), titles_ = { program: tr('Program'), graphics: tr('Graphics'), sound: tr('Sound'), other: tr('Other files') }, first = types.find(t => t.group === group) || (group === 'data' || group === 'project' ? types.find(t => t.id === 'other') : types[0]);
+  const answer = ask(tr('New file'), `<div class="kinds">${Object.entries(titles_).map(([g, title]) => { const l = types.filter(t => t.group === g); return l.length ? `<fieldset data-kinds="${g}"><legend>${title}</legend>${l.map(t => `<label class="row"><input type="radio" name="type" value="${t.id}" ${t === first ? 'checked' : ''}> <span>${esc(t.what)}${t.ext ? ` <span class="dim">.${t.ext}</span>` : ''}${t.dim ? `<small class="dim">${esc(t.dim)}</small>` : ''}</span></label>`).join('')}</fieldset>` : ''; }).join('')}</div>
+    <label data-named>${tr('Name')} <input name="name" value="" required></label><p class="dim" data-named>${tr('gfx/ship.png puts it into a folder gfx, which is made if it is not there.')}</p>`, tr('Create'));
+  const form = $('ask').querySelector('form'), field = form.elements.name, type = () => types.find(t => t.id === form.elements.type.value), yes = form.querySelector('[value=yes]');
+  let own = false;                                      // has a name been typed?
+  const chosenType = () => {
+    const t = type(), named = !('pick' in t);
+    for (const e of form.querySelectorAll('[data-named]')) e.hidden = !named;
+    field.disabled = !named; yes.textContent = named ? tr('Create') : tr('Choose…');
+    if (!named) return;
+    if (!own) field.value = t.name ? freeName(`${usualFolder(t.ext)}${t.name}.${t.ext}`) : ''; else if (t.ext && field.value) field.value = stem(field.value) + '.' + t.ext;
+  };
+  const select = () => { field.focus(); field.setSelectionRange(folderOf(field.value).length, stem(field.value).length); };
+  let byKey = false; form.querySelector('.kinds').onkeydown = () => { byKey = true; }; form.querySelector('.kinds').onpointerdown = () => { byKey = false; };      // the arrows go on through the list
+  form.classList.add('new'); chosenType();
+  form.onchange = e => { if (e.target.name === 'type') { chosenType(); if (!field.disabled && matchMedia('(pointer: fine)').matches && !byKey) select(); } };
+  field.oninput = () => {                               // the name knows better
+    own = !!field.value; const x = extension(field.value), t = bare.test(nameOf(field.value)) ? types.find(t => t.id === 'other') : x && (types.find(t => t.ext === x) || types.find(t => t.id === 'other'));
+    if (t) form.elements.type.value = t.id;
+  };
+  if (field.disabled) form.querySelector('[name=type]:checked').focus(); else select();
+  const v = await answer; form.classList.remove('new'); form.onchange = null;
+  if (!v) return;
+  const t = types.find(t => t.id === v.type);
+  if ('pick' in t) { $('pick').accept = t.pick; $('pick').click(); return; }
+  let p = usable(v.name || ''); if (!p) return;
+  if (t.ext && !nameOf(p).includes('.') && !bare.test(nameOf(p))) p += '.' + t.ext;
+  if (barred(p)) return tell(tr('Not created'), tr('Programs on this page are written in {0}.', titles()));
+  await addFile(p, files[p] ? new Uint8Array(0) : await empty(p));
+}
+on('add', () => newFile());
+// A MIDI file as music: into a .tone file of its own, or into one that is there
+async function midi(from, data, where) {
+  const there = Object.keys(files).filter(f => /\.tone$/i.test(f) && !locked(f)), own = freeName((where || usualFolder('tone')) + stem(from).replace(/[^\w.-]+/g, '_') + '.tone'); let to = own;
+  if (there.length) {
+    const v = await ask(tr('Music from {0}', from), `<fieldset><legend>${tr('Into')}</legend>${[own, ...there].map((f, i) => `<label class="row"><input type="radio" name="to" value="${esc(f)}" ${i ? '' : 'checked'}> <span>${esc(f)}${i ? `<small class="dim">${tr('as one more song')}</small>` : `<small class="dim">${tr('a new file')}</small>`}</span></label>`).join('')}</fieldset>`, tr('Import')); if (!v) return;
+    to = v.to;
+  }
+  const before = file, fresh = to === own;
+  if (fresh) await addFile(to, new Uint8Array(0)); else showFile(to);
+  await settled();
+  const wrong = await studio('tone').importMidi(new File([data], from));
+  if (wrong && fresh) { studio('tone').hide(); opened = null; await dropFile(to); editor.forget(to); file = null; listFiles(); showFile(files[before] ? before : first()); tell(tr('Not imported'), wrong); }
+}
 async function addFile(p, data) {
   if (files[p] && (!data.length || locked(p))) return showFile(p);
   files[p] = data; dirty.add(p); editor.forget(p); await save(); listFiles(); showFile(p);
@@ -384,7 +482,7 @@ on('rename', async () => {
   file = null; await dropFile(was); editor.forget(was); await addFile(to, data);
 });
 on('remove', async () => { const f = file; if (locked(f)) return; if (await ask(tr('Delete {0}?', f), `<p>${folder ? tr('It is deleted from the folder on your disk.') : tr('There is no way back, except from an export.')}</p>`, tr('Delete'), true)) { await settled(); if (opened) studio(opened.k).hide(); opened = null; await dropFile(f); editor.forget(f); file = null; listFiles(); showFile(first()); } });
-on('import', () => $('pick').click());
+on('import', () => { $('pick').accept = ''; $('pick').click(); });
 $('pick').onchange = e => { take([...e.target.files]); e.target.value = ''; };
 // A folder that is dropped becomes a project, as a zip does
 async function readEntry(entry, to = '', out = {}) {
@@ -403,6 +501,7 @@ async function take(list) {                            // zips become projects, 
   for (const f of list) {
     const data = new Uint8Array(await f.arrayBuffer());
     if (/\.zip$/i.test(f.name)) { try { await create(stem(f.name), await unzip(data)); } catch (e) { tell(tr('Not imported'), `${f.name}: ${e.message}`); } }
+    else if (/\.midi?$/i.test(f.name) && EDITORS.includes('tone')) await midi(f.name, data);
     else await addFile(usable(f.name), data);
   }
 }

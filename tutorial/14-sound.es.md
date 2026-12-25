@@ -78,6 +78,7 @@ El rollo edita notas, y MML puede decir más de lo que un rollo puede mostrar: r
 que editas en el rollo un canal así, el editor pregunta antes de **reescribirlo**, lo que significa sustituir el texto del canal por una
 forma sencilla de las mismas notas. Solo se reescriben las líneas que cambian; los comentarios y el espaciado se conservan.
 
+Un archivo `.mid` no necesita que haya antes un `.tone`: **+** tiene *Música de un archivo MIDI…*, y uno que se suelta sobre la página o se elige con **Importar…** también se convierte en música.
 **Importar MIDI** convierte un archivo `.mid` en canciones e instrumentos (como máximo 64 instrumentos en un archivo). Cuenta con tener que afinar después
 los volúmenes y los instrumentos. **Guardar WAV** genera una vez la canción elegida, en un archivo estéreo de 16 bits a 44100 Hz, dentro del proyecto.
 **Texto** abre el archivo `.tone` en el editor de texto; un clic en el archivo de la lista devuelve el editor de música.

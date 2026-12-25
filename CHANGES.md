@@ -1,5 +1,11 @@
 # Changes
 
+## 20261225-dev, sixth build
+- **IDE: + lists the kinds of file**: the page's languages, a C header, a picture, a tile map, music, a recording, a text, and "Other". It offers a free name in the folder where the project has such files. A typed name works as before.
+- **IDE: a MIDI file no longer needs a `.tone` file first**: "Music from a MIDI file" under +, or a `.mid` dropped on the page or chosen with Import. It gets a `.tone` file of its own or joins one that is there.
+- **IDE: the files are in groups**: Program, Graphics, Sound, Data, Project files. The first three are there in an empty project too, each with its own +. Groups fold.
+- Tutorial: a project from nothing with a picture and a MIDI file, and `v32emu --ide` step by step (chapter 10); the build with CMake (chapter 2); `make release-build` (chapter 19). New test: `tests/files_page.py`.
+
 ## 20261225-dev, fifth build
 - **Ctrl+1, Ctrl+2, Ctrl+3 (to 9)** set the size of the window, **Ctrl+F** is full screen and back to the size before, as in the stock emulator (Ctrl+Alt with a v32kbd in use).
 - **`make ide` builds v32as and v32cc itself** if they stand beside this folder. `BUILD_TOOLS=` : not.
