@@ -50,6 +50,8 @@ ifneq ($(WIN),)
 EXE      = .exe
 WINDRES ?= $(if $(filter %gcc,$(CC)),$(CC:%gcc=%windres),windres)
 WINL     = -static -lws2_32 -lpthread
+# linked statically, so what SDL3 itself needs has to be named too, also with MSYS2's own SDL3 package
+PCSTATIC = --static
 WINR     = $(N)/v32emu.res.o
 endif
 # where the program looks for the stock emulator's BIOS, and for what everyone on the computer shares

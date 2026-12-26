@@ -93,6 +93,8 @@ sh tools/sdl3-native.sh SDL_SOURCE PREFIX -DCMAKE_C_COMPILER=gcc
 make CC=gcc SDL3=PREFIX
 ```
 
+SDL3 can also be MSYS2's own package, which saves the second line: `pacman -S mingw-w64-ucrt-x86_64-sdl3`, then `make CC=gcc`. It is linked in as well.
+
 From another system, with the mingw-w64 cross-compiler:
 
 ```

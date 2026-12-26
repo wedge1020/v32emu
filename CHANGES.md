@@ -5,6 +5,7 @@
 - **IDE: a viewer for `.v32`, `.vbin`, `.vtex`, `.vsnd` and `.vmap`**, after the tools `v32ls` and `v32cat`: the sections, every header field, words or bytes in colors, instructions with names and source lines; offsets from the start of the file, of the section, or as in the console's
   memory. `ide/bytes.js`; left out by `WITHOUT=bytes`. `data-options`, `data-defaults` and `data-fixed` know it as `products`. New test: `tests/bytes_page.py`.
 - **`make archive` and `make clean` remove the older archives**: `../v32emu-project-` with eight digits. Others stay.
+- **Windows: `make CC=gcc` links with MSYS2's own SDL3 package** (`mingw-w64-ucrt-x86_64-sdl3`); it stopped at undefined references such as `CoCreateInstance`, and needed `PCSTATIC=--static`. CMake takes the static SDL3 there too, so that `v32emu.exe` needs no `SDL3.dll`.
 
 ## 20261225-dev, seventh build
 - **IDE: Projects…** lists all projects and deletes the ticked ones together; it knows which came from the tutorials, and which of those were changed. Folders on the disk only leave the list.
