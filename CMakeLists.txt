@@ -86,7 +86,7 @@ if(NOT V32SIM)
 endif()
 if(NOT EXISTS "${V32SIM}/core/v32core.h")
     message(FATAL_ERROR
-        "v32emu: v32sim's sources (20261224 or later, with core/) are needed. "
+        "v32emu: v32sim's sources (20261226 or later, with core/) are needed. "
         "Clone them beside this folder (tools/fetch.sh v32sim), or name them: -DV32SIM_DIR=DIR")
 endif()
 

@@ -20,7 +20,7 @@ BIOS de l’émulateur d’origine s’il est là. `v32emu-VERSION-web.zip` est 
 
 ## Compilation
 
-Il faut un arbre de sources de v32sim, version 20261224 ou ultérieure : dans `v32sim/` (un sous-module git convient bien), à côté, ou avec `V32SIM=DIR`.
+Il faut un arbre de sources de v32sim, version 20261226 ou ultérieure : dans `v32sim/` (un sous-module git convient bien), à côté, ou avec `V32SIM=DIR`.
 
 ```
 git submodule add https://github.com/wedge1020/v32sim      # une fois, dans le dépôt

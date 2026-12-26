@@ -705,5 +705,7 @@
  "Show this line of the source": "Muestra esta línea del código fuente",
  "{0} missing": "faltan {0}",
  "{0} section": "{0} sección",
- "{0} sections": "{0} secciones"
+ "{0} sections": "{0} secciones",
+ "This compressed cartridge cannot be read: {0}": "Este cartucho comprimido no se puede leer: {0}",
+ "Compressed cartridge: {0} KB in the file, {1} KB in the console, shown here": "Cartucho comprimido: {0} KB en el archivo, {1} KB en la consola, que es lo que se ve aquí"
 }

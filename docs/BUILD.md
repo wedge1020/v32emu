@@ -21,7 +21,7 @@ Every part that is not written in this repository, where it comes from, and whic
 | `make web-headless` | `v32emu-headless.js` for Node | Emscripten, v32sim |
 | `make web` | the emulator's pages | also SDL3 built for the web: `make sdl3-web`, once |
 | `make ide` | the IDE's pages | also the source trees of the languages that go in (`LANGS=`), and v32opt unless `V32OPT=` |
-| `make ide V32REF=../v32ref` | also [the tutorials](#the-tutorials-in-the-ide), in `library/` | v32ref 20261224 or later |
+| `make ide V32REF=../v32ref` | also [the tutorials](#the-tutorials-in-the-ide), in `library/` | v32ref 20261226 or later |
 | `make ide FFMPEG_WEB=... MEDIACONV=...` | also `media.js`: rare picture and sound files | FFmpeg built for the web, MEDIAtoVIRCON |
 | `make install`, `make sysinstall` | copies | what `make` has made, v32sim (for its StubBios) |
 | `tools/editor.sh` | `ide/editor.js` and `ide/vi.js`, which are in the repository already | Node with npm, and the network |
@@ -51,7 +51,7 @@ Every part that is not written in this repository, where it comes from, and whic
 | | version tried | license | where it ends up | in this repository? |
 |---|---|---|---|---|
 | [SDL3](https://libsdl.org) | 3.4.22; 3.2 has what is used | zlib | `v32emu` (window, drawing, sound, controllers, files, the small font); the pages, as a static library made by `tools/sdl3-web.sh` | no |
-| v32sim's `core/`, `devices/`, `src/`: the console, the v32io and v32dev devices, the debugger, V32TRACE, save states | 20261224 or later | BSD 3-clause | everything | no: beside it, or as the submodule `v32sim/` |
+| v32sim's `core/`, `devices/`, `src/`: the console, the v32io and v32dev devices, the debugger, V32TRACE, save states | 20261226 or later | BSD 3-clause | everything | no: beside it, or as the submodule `v32sim/` |
 | in it: sinf, cosf, logf, powf of Arm's [optimized-routines](https://github.com/ARM-software/optimized-routines) | v24.05 | MIT | everything | in v32sim, `core/math/` |
 | in it: acosf, atan2f, atanf of Sun's fdlibm, NetBSD's copy | | Sun's permissive license | everything | in v32sim, `core/math/` |
 | in it: StubBios, with the texture and sound of Vircon32's StandardBios | | BSD 3-clause (Carra) | the pages; beside an installed `v32emu` | in v32sim, `bios/` |
@@ -172,11 +172,11 @@ What is made with Emscripten and Python stays the Makefile's. The targets `web`,
 
 ## The tutorials in the IDE
 
-`make ide V32REF=../v32ref` runs v32ref's `tools/library.py` and puts the pages, pictures and examples into `library/` beside `ide.html`. It takes v32ref 20261224 or later. They are v32ref's files, not part of `ide.js`; see [IDE.md](IDE.md#reading-beside-the-program).
+`make ide V32REF=../v32ref` runs v32ref's `tools/library.py` and puts the pages, pictures and examples into `library/` beside `ide.html`. It takes v32ref 20261226 or later. They are v32ref's files, not part of `ide.js`; see [IDE.md](IDE.md#reading-beside-the-program).
 
 ## The v32 tools in the IDE
 
-Their sources are compiled to WebAssembly by `make ide`, those of the languages in `LANGS`. The trees stand beside v32emu, or are named: `V32CC=DIR` and so on. Take 20261224 or later of each.
+Their sources are compiled to WebAssembly by `make ide`, those of the languages in `LANGS`. The trees stand beside v32emu, or are named: `V32CC=DIR` and so on. Take 20261226 or later of each.
 
 | tree | what is used | must be built before? |
 |---|---|---|

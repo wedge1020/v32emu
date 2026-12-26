@@ -20,7 +20,7 @@ BIOS if that is there. `v32emu-VERSION-web.zip` is a folder for a web server, wi
 
 ## Build
 
-It needs a v32sim source tree, 20261224 or later: in `v32sim/` (a git submodule does well), beside it, or `V32SIM=DIR`.
+It needs a v32sim source tree, 20261226 or later: in `v32sim/` (a git submodule does well), beside it, or `V32SIM=DIR`.
 
 ```
 git submodule add https://github.com/wedge1020/v32sim      # once, in the repository

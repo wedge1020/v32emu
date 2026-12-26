@@ -51,7 +51,7 @@ Cada parte que no está escrita en este repositorio, de dónde viene y qué orde
 | | versión probada | licencia | dónde acaba | ¿en este repositorio? |
 |---|---|---|---|---|
 | [SDL3](https://libsdl.org) | 3.4.22; la 3.2 tiene lo que se usa | zlib | `v32emu` (ventana, dibujo, sonido, mandos, archivos, la fuente pequeña); las páginas, como biblioteca estática que produce `tools/sdl3-web.sh` | no |
-| `core/`, `devices/`, `src/` de v32sim: la consola, los dispositivos v32io y v32dev, el depurador, V32TRACE, los estados guardados | 20261224 o posterior | BSD de 3 cláusulas | todo | no: al lado, o como el submódulo `v32sim/` |
+| `core/`, `devices/`, `src/` de v32sim: la consola, los dispositivos v32io y v32dev, el depurador, V32TRACE, los estados guardados | 20261226 o posterior | BSD de 3 cláusulas | todo | no: al lado, o como el submódulo `v32sim/` |
 | dentro: sinf, cosf, logf, powf de [optimized-routines](https://github.com/ARM-software/optimized-routines) de Arm | v24.05 | MIT | todo | en v32sim, `core/math/` |
 | dentro: acosf, atan2f, atanf del fdlibm de Sun, copia de NetBSD | | la licencia permisiva de Sun | todo | en v32sim, `core/math/` |
 | dentro: StubBios, con la textura y el sonido de la StandardBios de Vircon32 | | BSD de 3 cláusulas (Carra) | las páginas; junto a un `v32emu` instalado | en v32sim, `bios/` |

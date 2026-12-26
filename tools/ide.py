@@ -61,7 +61,7 @@ for p, files in own.items():
     # the tile map and sound editors look like the texture and music editors, whose style sheets they use
     for f in files:
         if p in has or (f, True) in (('pixels.css', 'tiles' in has), ('tone.css', 'wave' in has)): (css if f.endswith('.css') else scripts).append(part(PARTS[p], text(here, f)))
-if 'tone' in has or 'wave' in has: scripts += [part('sound: decoders and V32SYNTH', s) for s in (text(tools, 'v32sound.js'), text(here, 'audio.js'))]
+if 'tone' in has or 'wave' in has or 'bytes' in has: scripts += [part('sound: decoders and V32SYNTH', s) for s in (text(tools, 'v32sound.js'), text(here, 'audio.js'))]
 sizes['Spanish'] = sizes['French'] = 0
 for l, n in (('es', 'Spanish'), ('fr', 'French')):
     if l in has: s = languages(l); s = s[s.rindex('V32LANG.add('):]; sizes[n] = len(s.encode()) + quoted(s)

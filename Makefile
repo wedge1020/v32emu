@@ -7,7 +7,7 @@
 #   make test V32SIM=... ORACLE=...  see tests/
 #   make sdl3-web                    once, before the first `make web`: SDL3 compiled to WebAssembly, into SDL3_WEB (needs Emscripten, CMake, curl)
 # SDL3:    found by pkg-config, or SDL3=/its/install/prefix. That one is for this computer; the web needs its own, SDL3_WEB=/prefix (~/sdl3-web)
-# V32SIM is a v32sim source tree (20261224 or later): the git submodule v32sim/ if it is there, else ../v32sim.
+# V32SIM is a v32sim source tree (20261226 or later): the git submodule v32sim/ if it is there, else ../v32sim.
 # the other tools' trees are looked for beside this one, as ../NAME, ../NAME.git or ../NAME-project
 beside  = $(patsubst %/.,%,$(firstword $(wildcard ../$(1)/. ../$(1).git/. ../$(1)-project/.) ../$(1)))
 V32SIM  ?= $(if $(wildcard v32sim/core),v32sim,$(call beside,v32sim))
@@ -187,9 +187,9 @@ $(I)/v32opt.js: $(wildcard $(V32OPT)/src/*.c $(V32OPT)/src/peephole/*.c $(V32OPT
 $(I)/v32media.js: $(wildcard $(MEDIACONV)/src/*.c $(MEDIACONV)/inc/*.h) | $(I)
 	$(EMCC) -std=gnu11 -I$(MEDIACONV)/inc -I$(FFMPEG_WEB)/include $(TOOLF) -sEXPORT_NAME=V32MEDIA -o $@ $(MEDIACONV)/src/*.c -L$(FFMPEG_WEB)/lib -lavformat -lavcodec -lswscale -lswresample -lavutil -lm
 # sound: decoders, and V32SYNTH from v32lua
-$(I)/v32sound.js: ide/audio/audio.c $(wildcard ide/audio/*) $(V32LUA)/src/v32synth.c | $(I)
-	$(EMCC) -O3 -w -ffp-contract=off -Iide/audio -I$(V32LUA)/inc -sMODULARIZE -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=2GB -sENVIRONMENT=web,worker,node -sFILESYSTEM=0 -sSTACK_SIZE=1MB \
-	    -sEXPORT_NAME=V32SOUND -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8,UTF8ToString -o $@ ide/audio/audio.c $(V32LUA)/src/v32synth.c -lm
+$(I)/v32sound.js: ide/audio/audio.c $(wildcard ide/audio/*) $(V32LUA)/src/v32synth.c $(V32SIM)/core/pack.c $(V32SIM)/core/vorbis.c $(V32SIM)/core/v32pack.h | $(I)
+	$(EMCC) -O3 -w -ffp-contract=off -Iide/audio -I$(V32SIM)/core -I$(V32LUA)/inc -sMODULARIZE -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=2GB -sENVIRONMENT=web,worker,node -sFILESYSTEM=0 -sSTACK_SIZE=1MB \
+	    -sEXPORT_NAME=V32SOUND -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8,UTF8ToString -o $@ ide/audio/audio.c $(V32SIM)/core/pack.c $(V32LUA)/src/v32synth.c -lm
 CLIKE = $(filter c cpp cs bas,$(LANGS))
 $(I)/sdk.made: $(if $(CLIKE),$(V32CC)/bin/lib/libc.v32a $(wildcard $(V32CC)/inc/* $(V32CC)/inc/*/*)) $(wildcard $(V32AS)/lib/*) $(if $(filter lua,$(LANGS)),$(V32LUA)/doc/API.md $(wildcard $(V32LUA)/lib/*)) \
     $(if $(filter cs,$(LANGS)),$(wildcard $(V32CS)/lib/v32cs/*)) $(if $(filter cpp,$(LANGS)),$(wildcard $(V32CXX)/v32/* $(V32CXX)/libc/*)) $(if $(filter bas,$(LANGS)),$(wildcard $(V32BASIC)/lib/V32BASIC/*)) \

@@ -359,10 +359,14 @@ function listProducts() {
   return `<li class="group"><div class="head"><button data-group="products" aria-expanded="${!shut}">${tr('Build products')}${shut && l.length ? ` <span class="dim">${l.length}</span>` : ''}</button></div>
     <ul ${shut ? 'hidden' : ''}>${l.length ? l.map(f => `<li><button data-product="${esc(f)}" title="${esc(f)}\n${tr('{0} KB', (all[f].length / 1024).toFixed(1))}">${f.includes('/') ? `<span class="dim">${esc(folderOf(f))}</span>` : ''}${esc(nameOf(f))}</button></li>`).join('') : `<li class="none dim">${last ? tr('The last build made none.') : tr('Build makes them.')}</li>`}</ul></li>`;
 }
-let viewer = null;
+let viewer = null, wanted = null;
+const say_packed = (f, data, r) => { $('file').title = r.error ? tr('This compressed cartridge cannot be read: {0}', r.error) : tr('Compressed cartridge: {0} KB in the file, {1} KB in the console, shown here', (data.length / 1024).toFixed(1), (r.rom.length / 1024).toFixed(1)); };
 function showBytes(f, data, more) {                     // a file word by word: see bytes.js
   viewer = viewer || V32BYTES.make($('bytes'), { go: (f, line) => go(f, line), has: f => !!files[f] || Object.keys(files).some(x => same(x, f)) });
-  $('view').hidden = true; $('bytes').hidden = false; viewer.show(f, data, more);
+  $('view').hidden = true; $('bytes').hidden = false;
+  if (!V32AUDIO.packed(data)) { wanted = null; return viewer.show(f, data, more); }
+  wanted = data; viewer.hide();                          // a compressed cartridge: as it is in the console
+  sounds().then(a => { const r = a.unpack(data); if (wanted !== data) return; wanted = null; viewer.show(f, r.rom || data, more); say_packed(f, data, r); }).catch(() => { if (wanted === data) viewer.show(f, data, more); });
 }
 function showProduct(f, line, col) {
   const data = products()[f]; if (!data) return false;

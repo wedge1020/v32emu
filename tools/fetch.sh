@@ -9,7 +9,7 @@ while getopts b:d: o; do case $o in b) branch=$OPTARG ;; d) to=$OPTARG ;; *) sed
 shift $((OPTIND - 1))
 # where each says its version, and the oldest that will do
 needs() { case $1 in
-    v32sim) echo inc/version.h 20261224 ;; v32as) echo inc/v32as.h 20261224 ;; v32cc) echo inc/v32cc.h 20261224 ;; v32lua) echo inc/v32lua.h 20261225 ;;
+    v32sim) echo inc/version.h 20261226 ;; v32as) echo inc/v32as.h 20261224 ;; v32cc) echo inc/v32cc.h 20261224 ;; v32lua) echo inc/v32lua.h 20261225 ;;
     v32cxx) echo inc/v32cxx.h 20261226 ;; v32opt) echo inc/v32opt.h 20261219 ;; v32ref) echo VERSION 20261224 ;; esac; }
 choose() {                                             # -> main or dev, for auto
     [ -n "$(needs "$1")" ] || { echo main; return; }

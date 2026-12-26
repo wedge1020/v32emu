@@ -22,6 +22,7 @@
 #undef L
 #undef C
 #undef R
+#include "vorbis.c"                                  // v32sim/core: Vorbis sounds of a compressed cartridge, with this decoder
 #include "v32synth.h"
 
 static char    *text;                                  // JSON or a message
@@ -173,6 +174,17 @@ EMSCRIPTEN_KEEPALIVE int audio_decode(const uint8_t *data, int size)
     free(f);
     if (!ok) { out(n > 0 ? "the sound is too long, or its sample rate (%d) makes no sense" : "there is no sound in this file", rate); return -1; }
     return (int)pairs;
+}
+
+// A compressed cartridge (v32sim/core/pack.c) as the ordinary one: its size, or -1 and audio_text(). It is at audio_samples()
+EMSCRIPTEN_KEEPALIVE int rom_expand(const uint8_t *data, int size)
+{
+    const char *why; size_t n;
+    begin(); free(samples);
+    samples = (int16_t *)v32pack_expand(data, (size_t)size, &n, &why);
+    if (samples && n < 0x7FFFFFFF) return (int)n;
+    out("%s", samples ? "it is too large" : why);
+    return -1;
 }
 
 // ---- .tone files ----

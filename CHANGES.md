@@ -1,6 +1,8 @@
 # Changes
 
 ## 20261226-dev
+- **Compressed cartridges, a trial** (with v32sim 20261226-dev, which has the tool `v32pack` and `docs/PACKED-ROM.md`): v32emu, its page and the IDE take them like any other. With Vorbis music V32Racer is 23.6 MB instead of 271, ARCAVITA 19.6 instead of 240, and the page starts them after seconds. The player grows by about 43 KB (gzip). The picture stands still while a cartridge is expanded: up to 2.6 s for these two.
+- **IDE: the viewer shows a compressed `.v32` as the cartridge it was made from**; what the file takes is in the file name's tooltip. New test: `tests/packed_page.py`.
 - **IDE: what a build makes can be shown** (Options, off by default): the assembly, the binary, converted pictures and sounds, tile map layers, the ROM definition and the cartridge, in a group of their own below the files. Also what a failed build made before it failed.
 - **IDE: a viewer for `.v32`, `.vbin`, `.vtex`, `.vsnd` and `.vmap`**, after the tools `v32ls` and `v32cat`: the sections, every header field, words or bytes in colors, instructions with names and source lines; offsets from the start of the file, of the section, or as in the console's
   memory. `ide/bytes.js`; left out by `WITHOUT=bytes`. `data-options`, `data-defaults` and `data-fixed` know it as `products`. New test: `tests/bytes_page.py`.

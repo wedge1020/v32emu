@@ -51,7 +51,7 @@ Tout ce qui n’est pas écrit dans ce dépôt : d’où cela vient, et quelle 
 | | version essayée | licence | où elle se retrouve | dans ce dépôt ? |
 |---|---|---|---|---|
 | [SDL3](https://libsdl.org) | 3.4.22 ; la 3.2 a ce qui est utilisé | zlib | `v32emu` (fenêtre, dessin, son, contrôleurs, fichiers, la petite police) ; les pages, sous forme de bibliothèque statique produite par `tools/sdl3-web.sh` | non |
-| les `core/`, `devices/`, `src/` de v32sim : la console, les périphériques v32io et v32dev, le débogueur, V32TRACE, les états sauvegardés | 20261224 ou ultérieure | BSD à 3 clauses | partout | non : à côté, ou comme sous-module `v32sim/` |
+| les `core/`, `devices/`, `src/` de v32sim : la console, les périphériques v32io et v32dev, le débogueur, V32TRACE, les états sauvegardés | 20261226 ou ultérieure | BSD à 3 clauses | partout | non : à côté, ou comme sous-module `v32sim/` |
 | dedans : sinf, cosf, logf, powf de la bibliothèque [optimized-routines](https://github.com/ARM-software/optimized-routines) d’Arm | v24.05 | MIT | partout | dans v32sim, `core/math/` |
 | dedans : acosf, atan2f, atanf de fdlibm de Sun, dans la copie de NetBSD | | licence permissive de Sun | partout | dans v32sim, `core/math/` |
 | dedans : StubBios, avec la texture et le son de la StandardBios de Vircon32 | | BSD à 3 clauses (Carra) | les pages ; à côté d’un `v32emu` installé | dans v32sim, `bios/` |
