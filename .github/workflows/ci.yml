@@ -42,7 +42,7 @@ jobs:
         run: make test CC=${{ matrix.cc }}
       - name: The program with its window
         if: matrix.windows
-        run: make CC=gcc WINL="-lws2_32 -lpthread"
+        run: make CC=gcc
   cmake:
     name: CMake
     runs-on: ubuntu-latest
