@@ -139,7 +139,7 @@ The debugger is v32sim's own code and answers in English, as do most messages ab
 | S, A | buttons X, Y |
 | Q, W | buttons L, R |
 | `` ` `` (left of `1`) | debug panel on and off |
-| F2 | restart (power off and on) |
+| F2, Ctrl+R | restart (power off and on) |
 | F3 | [CPU and GPU over the picture](#cpu-and-gpu-over-the-picture) on and off |
 | F6 | fixed random numbers on and off |
 | F7, F8 | recording on and off; set a marker |
@@ -171,7 +171,7 @@ Esc, or the Back button of a controller (Guide too), stops the game and opens a 
 | main page | does |
 |---|---|
 | **Go on playing** | closes the menu (**Close the menu** without a cartridge) |
-| **Restart (F2)** | power off and on |
+| **Restart (F2, Ctrl+R)** | power off and on |
 | **Cartridge** | a page: load one, take it out, those played last |
 | **Memory card** | a page: [which card is in](#memory-cards) |
 | **Save the state**, **Load the state** | [nine slots](#save-states) for each cartridge; Left and Right choose the slot |
@@ -425,7 +425,7 @@ Under them is a table:
 The average tells you the normal cost, p95 what a bad moment looks like, and the peak whether there ever was a spike, such as
 loading a level. A program can average 20 % and still stutter because its peak is 100 %.
 
-Under the table: the number of frames measured; **missed WAIT**, frames that ran out of cycles before the program executed
+Under the table: the number of frames measured; **start-up frames**, those before the program's first `WAIT`, when it sets itself up at 100 %: they are left out of everything above; **missed WAIT**, frames that ran out of cycles before the program executed
 `WAIT`, so its logic took more than 1/60 second; **dropped draws**, frames in which the GPU's budget ran out and draw
 commands were discarded; the frames in which the CPU and GPU peaks happened; the frame number and the host's frame rate; how much
 sound waits to be heard and how often it was interrupted (**gaps**); and the number of screen clears and texture changes in the last frame.

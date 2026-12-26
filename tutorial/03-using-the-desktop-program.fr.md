@@ -141,7 +141,7 @@ Le débogueur est le code même de v32sim et répond en anglais, comme la plupar
 | S, A | boutons X, Y |
 | Q, W | boutons L, R |
 | `` ` `` (à gauche du `1`) | ouvre et ferme le panneau de débogage |
-| F2 | redémarrer (éteindre puis rallumer) |
+| F2, Ctrl+R | redémarrer (éteindre puis rallumer) |
 | F3 | afficher ou masquer [CPU et GPU sur l’image](#cpu-et-gpu-sur-limage) |
 | F6 | active et désactive les nombres aléatoires figés |
 | F7, F8 | active et désactive l’enregistrement ; place un marqueur |
@@ -173,7 +173,7 @@ liste de fichiers.
 | page principale | effet |
 |---|---|
 | **Continuer à jouer** | ferme le menu (**Fermer le menu** sans cartouche) |
-| **Redémarrer (F2)** | éteindre puis rallumer |
+| **Redémarrer (F2, Ctrl+R)** | éteindre puis rallumer |
 | **Cartouche** | une page : en charger une, la retirer, les dernières jouées |
 | **Carte mémoire** | une page : [quelle carte est en place](#cartes-mémoire) |
 | **Enregistrer l’état**, **Charger l’état** | [neuf emplacements](#les-sauvegardes-détat) pour chaque cartouche ; Gauche et Droite choisissent l’emplacement |
@@ -431,7 +431,7 @@ Sous eux se trouve un tableau :
 La moyenne vous donne le coût normal, p95 à quoi ressemble un mauvais moment, et le maximum s’il y a jamais eu un pic, comme le
 chargement d’un niveau. Un programme peut être à 20 % en moyenne et quand même saccader parce que son maximum est à 100 %.
 
-Sous le tableau : le nombre de trames mesurées ; les **WAIT manqués**, les trames qui ont épuisé leurs cycles avant que le programme n’exécute
+Sous le tableau : le nombre de trames mesurées ; les **trames de départ**, avant le premier `WAIT` du programme, quand il se prépare à 100 % : elles sont exclues de tout ce qui précède ; les **WAIT manqués**, les trames qui ont épuisé leurs cycles avant que le programme n’exécute
 `WAIT`, leur logique a donc pris plus de 1/60 de seconde ; les **dessins perdus**, les trames dans lesquelles le budget du GPU s’est épuisé et où des commandes
 de dessin ont été abandonnées ; les trames dans lesquelles se sont produits les maxima du CPU et du GPU ; le numéro de trame et la fréquence d’images de l’hôte ; la
 quantité de son en attente et le nombre de fois où il a été interrompu (**coupures**) ; et le nombre d’effacements d’écran et de changements de texture dans la dernière trame.

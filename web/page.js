@@ -44,7 +44,7 @@ ${has('pad') ? `<div class="pad" aria-label="${tr('On-screen gamepad')}">
 <nav>
   ${button('open', 'cart', tr('Open…'), tr('A cartridge or BIOS; with a V32TRACE meta and labels file if you like'))}
   ${button('reload', 'reload', tr('Reload'), tr('Read the cartridge again and start it: after a new build'))}
-  ${button('restart', 'restart', tr('Restart'), 'F2')}
+  ${button('restart', 'restart', tr('Restart'), 'F2, Ctrl+R')}
   ${button('panel', 'panel', tr('Debug panel'), tr('` (the key left of 1)'))}
   ${button('fullscreen', 'full', tr('Full screen'))}
   ${button('sound', 'mute', tr('Mute'))}

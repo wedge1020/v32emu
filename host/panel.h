@@ -7,7 +7,7 @@ typedef struct { double ms, fps, sound; } host_load;    // time spent emulating 
 void panel_frame(double ms);            // a frame has been emulated, in this many milliseconds
 bool panel_gap(void);                   // the sound was interrupted; false: before the cartridge began, not counted
 #define TURBO_CYCLES (2 * V32_MAXCYC)   // instructions a frame may have with turbo
-void panel_restart(void);               // the averages and peaks start again
+void panel_restart(void);               // the averages and peaks start again, at the program's first WAIT
 void panel_draw(SDL_Renderer *ren, bool paused, host_load load);
 void panel_corner(SDL_Renderer *ren, host_load load, int corner, int top, int bottom);   // CPU and GPU in short, over the picture: 1 top left, 2 top right,
                                         // 3 bottom left, 4 bottom right, this far from the edge

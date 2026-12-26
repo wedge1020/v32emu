@@ -141,7 +141,7 @@ El depurador es el propio código de v32sim y responde en inglés, como la mayor
 | S, A | botones X, Y |
 | Q, W | botones L, R |
 | `` ` `` (a la izquierda del `1`) | mostrar y ocultar el panel de depuración |
-| F2 | reiniciar (apagar y encender) |
+| F2, Ctrl+R | reiniciar (apagar y encender) |
 | F3 | mostrar u ocultar [CPU y GPU sobre la imagen](#cpu-y-gpu-sobre-la-imagen) |
 | F6 | activar y desactivar los números aleatorios fijos |
 | F7, F8 | activar y desactivar la grabación; poner un marcador |
@@ -173,7 +173,7 @@ Esc, o el botón Back de un mando físico (también Guide), detiene el juego y a
 | página principal | qué hace |
 |---|---|
 | **Seguir jugando** | cierra el menú (**Cerrar el menú** si no hay cartucho) |
-| **Reiniciar (F2)** | apagar y encender |
+| **Reiniciar (F2, Ctrl+R)** | apagar y encender |
 | **Cartucho** | una página: cargar uno, sacarlo, los últimos |
 | **Tarjeta de memoria** | una página: [qué tarjeta está puesta](#tarjetas-de-memoria) |
 | **Guardar el estado**, **Cargar el estado** | [nueve ranuras](#estados-guardados) por cartucho; Izquierda y Derecha eligen la ranura |
@@ -429,7 +429,7 @@ Debajo hay una tabla (entre paréntesis, los rótulos que muestra el programa en
 La media te dice el coste normal, p95 qué aspecto tiene un mal momento, y el máximo si hubo alguna vez un pico, como
 al cargar un nivel. Un programa puede tener una media del 20 % y aun así dar tirones porque su máximo es del 100 %.
 
-Bajo la tabla: el número de fotogramas medidos; los **WAIT perdidos** (*missed WAIT*), fotogramas que se quedaron sin ciclos antes de que el programa ejecutara
+Bajo la tabla: el número de fotogramas medidos; los **fotogramas de arranque** (*start-up frames*), anteriores al primer `WAIT` del programa, cuando se prepara al 100 %: no cuentan en nada de lo de arriba; los **WAIT perdidos** (*missed WAIT*), fotogramas que se quedaron sin ciclos antes de que el programa ejecutara
 `WAIT`, es decir, su lógica tardó más de 1/60 de segundo; los **dibujos omitidos** (*dropped draws*), fotogramas en los que se agotó el presupuesto de la GPU y se descartaron órdenes
 de dibujo; los fotogramas en los que se dieron los picos de CPU y GPU; el número de fotograma y la frecuencia de fotogramas del anfitrión; cuánto
 sonido espera a oírse y cuántas veces se interrumpió (**cortes**); y el número de borrados de pantalla y cambios de textura del último fotograma.

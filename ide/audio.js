@@ -50,8 +50,8 @@ function wav(samples) {
   const out = new Uint8Array(v.buffer); out.set(new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength), 44);
   return out;
 }
-// format 1.1 and its mark, "PCK1" (v32sim's docs/PACKED-ROM.md)
-const packed = b => b.length >= 128 && /^V32-(CART|BIOS)$/.test(String.fromCharCode(...b.subarray(0, 8))) && b[12] === 1 && String.fromCharCode(...b.subarray(120, 124)) === 'PCK1';
+// format 1.1 and its mark, "PCK2" ("PCK1" in the first trial) (v32sim's docs/PACKED-ROM.md)
+const packed = b => b.length >= 128 && /^V32-(CART|BIOS)$/.test(String.fromCharCode(...b.subarray(0, 8))) && b[12] === 1 && String.fromCharCode(...b.subarray(120, 123)) === 'PCK';
 return { make, wav, packed };
 })();
 if (typeof module !== 'undefined') module.exports = V32AUDIO;

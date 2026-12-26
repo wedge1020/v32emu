@@ -1231,7 +1231,7 @@ static void main_build(void)
     int cart = cart_name[0] ? 0 : MENU_OFF;
     SDL_snprintf(v, sizeof v, T("slot %d"), slot);
     menu_add(GO_ON, 0, cart_name[0] ? T("Go on playing") : T("Close the menu"), "");
-    if (features & F_RESTART) menu_add(RESTART, running ? 0 : MENU_OFF, T("Restart (F2)"), "");
+    if (features & F_RESTART) menu_add(RESTART, running ? 0 : MENU_OFF, T("Restart (F2, Ctrl+R)"), "");
     if (features & F_OPEN) menu_add(CARTRIDGE, MENU_MORE, T("Cartridge"), cart_name[0] ? name_of(cart_name) : "-");
     if (features & F_OPEN) menu_add(CARD, MENU_MORE, T("Memory card"), card_in[0] ? name_of(card_in) : "-");
     menu_add(SAVE, cart | MENU_TURN, T("Save the state"), v);
@@ -1495,6 +1495,10 @@ SDL_AppResult SDL_AppEvent(void *state, SDL_Event *e)
         if (stopped || chord || !typing) {
             const char *c = k == SDLK_F9 ? "b" : k == SDLK_F10 ? e->key.mod & SDL_KMOD_SHIFT ? "z" : e->key.mod & SDL_KMOD_CTRL && !chord ? "g" : "x" : NULL;
             if (c && !(e->key.repeat && *c == 'b')) { v32web_command(*c); break; }
+            if (k == SDLK_R && (e->key.mod & SDL_KMOD_CTRL) && !(e->key.mod & (SDL_KMOD_SHIFT | SDL_KMOD_GUI)) && (chord || !(e->key.mod & SDL_KMOD_ALT))) {
+                if (!e->key.repeat) v32web_command('r');         // with a v32kbd Ctrl+Alt+R. A browser that keeps Ctrl+R for itself loads the page again
+                break;
+            }
         }
 #ifndef __EMSCRIPTEN__
         if ((stopped || chord || !typing) && (features & F_FULLSCREEN) && size_key(&e->key)) break;       // in a browser these are the browser's

@@ -18,15 +18,18 @@ static int      row;
 static uint8_t  cpu_past[HISTORY], gpu_past[HISTORY];
 static int      past;
 
-// Averages, 95th percentiles and peaks since the cartridge started (or R)
+// Averages, 95th percentiles and peaks since the program's first WAIT (or R). What it does before that, unpacking its data for instance, takes all
+// cycles there are, for one frame or for seventy, and would make every peak 100 %. A program that never waits is measured after START_UP frames
+#define START_UP 300
 enum { CYCLES, PIXELS, DRAWS, SOUNDS, COST, FIGURES };
 #define BINS 1000
 typedef struct { double sum, peak, full; uint32_t peak_frame, bin[BINS + 1]; } figure;     // full: what the last bin stands for
 static figure   fig[FIGURES];
-static uint32_t measured, late, dropping;
+static uint32_t measured, late, dropping, starting;
+static bool     begun;
 static int      gaps;
 
-void panel_restart(void)
+static void measure_anew(void)
 {
     const double full[FIGURES] = { v32_frame_cycles(), V32_MAXPIX, 10000, 16, 50 };
     SDL_memset(fig, 0, sizeof fig);
@@ -34,6 +37,8 @@ void panel_restart(void)
     measured = late = dropping = 0;
     gaps = 0;
 }
+
+void panel_restart(void) { measure_anew(); starting = 0; begun = false; }
 
 bool panel_gap(void) { gaps += measured > 0; return measured > 0; }
 
@@ -47,6 +52,11 @@ void panel_frame(double ms)
     v32_regs r;
     v32_get_regs(&r);
     if (!measured && r.pc >> 28 != 2) return;          // not the BIOS's logo
+    if (!begun) {
+        starting++;
+        begun = s.waited || starting >= START_UP;
+        return;
+    }
     double now[FIGURES] = { s.cycles, s.pixels, s.draws, s.sounds, ms };
     measured++;
     late += !s.waited;
@@ -184,6 +194,7 @@ static void load(host_load host)
     line(T("host ms"), host.ms, &fig[COST], 1, 2, fig[COST].peak > 16.6 ? HOT : TEXT);
     row++;
     SAY(TEXT, T("frames measured %10u  (R: anew)"), (unsigned)measured);
+    SAY(TEXT, T("start-up frames %10u  (left out)"), (unsigned)starting);
     SAY(late ? HOT : TEXT, T("missed WAIT     %10u  %5.1f%%"), (unsigned)late, measured ? 100.0 * late / measured : 0);
     SAY(dropping ? HOT : TEXT, T("dropped draws   %10u  %5.1f%%"), (unsigned)dropping, measured ? 100.0 * dropping / measured : 0);
     SAY(TEXT, T("CPU peak in frame %8u"), (unsigned)fig[CYCLES].peak_frame);
@@ -253,7 +264,7 @@ bool panel_key(SDL_Keycode k)
         address = base[((address >> 28) + 1) & 3];
         return true;
     }
-    if (page == LOAD && k == SDLK_R) { panel_restart(); return true; }
+    if (page == LOAD && k == SDLK_R) { measure_anew(); return true; }
     if (page == PORTS && step) { ports_top = SDL_clamp(ports_top + step * 10, 0, 30); return true; }
     return false;
 }

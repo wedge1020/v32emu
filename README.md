@@ -93,7 +93,7 @@ file and load it back). The browser page starts with StubBios, and remembers ano
 | A, B | X, Z | X, Y | S, A |
 | L, R | Q, W | | |
 
-Controllers take gamepads 1 to 4 in the order found; the menu gives each its own gamepad, and v32emu remembers it. F2 restarts, **F3 shows CPU and GPU load over the picture** (not in a browser), F6 to F8 are described below, F11 or Ctrl+F is full screen and back, Ctrl+1, Ctrl+2, Ctrl+3 (to 9) make the window so many times the console's 640 x 360, **Esc opens the menu** (not in a browser, whose page has its buttons).
+Controllers take gamepads 1 to 4 in the order found; the menu gives each its own gamepad, and v32emu remembers it. F2 or Ctrl+R restarts, **F3 shows CPU and GPU load over the picture** (not in a browser), F6 to F8 are described below, F11 or Ctrl+F is full screen and back, Ctrl+1, Ctrl+2, Ctrl+3 (to 9) make the window so many times the console's 640 x 360, **Esc opens the menu** (not in a browser, whose page has its buttons).
 
 ## The menu
 

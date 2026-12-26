@@ -93,7 +93,7 @@ archivo y volver a cargarla). La página del navegador arranca con StubBios, y r
 | A, B | X, Z | X, Y | S, A |
 | L, R | Q, W | | |
 
-Los mandos físicos toman los mandos 1 a 4 en el orden en que se encuentran; el menú le da a cada uno el suyo, y v32emu lo recuerda. F2 reinicia, **F3 muestra la carga de CPU y GPU sobre la imagen** (no en un navegador), F6 a F8 se describen más abajo, F11 o Ctrl+F es pantalla completa y vuelta, Ctrl+1, Ctrl+2, Ctrl+3 (hasta 9) dan a la ventana tantas veces los 640 x 360 de la consola, **Esc abre el menú** (no en un navegador, cuya página tiene sus botones).
+Los mandos físicos toman los mandos 1 a 4 en el orden en que se encuentran; el menú le da a cada uno el suyo, y v32emu lo recuerda. F2 o Ctrl+R reinicia, **F3 muestra la carga de CPU y GPU sobre la imagen** (no en un navegador), F6 a F8 se describen más abajo, F11 o Ctrl+F es pantalla completa y vuelta, Ctrl+1, Ctrl+2, Ctrl+3 (hasta 9) dan a la ventana tantas veces los 640 x 360 de la consola, **Esc abre el menú** (no en un navegador, cuya página tiene sus botones).
 
 ## El menú
 
