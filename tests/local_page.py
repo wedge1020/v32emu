@@ -110,6 +110,13 @@ try:
         d = display.Display(D); w = d.create_resource_object('window', int(window(), 16)); w.send_event(protocol.event.ClientMessage(window=w, client_type=d.intern_atom('WM_PROTOCOLS'), data=(32, [d.intern_atom('WM_DELETE_WINDOW'), X.CurrentTime, 0, 0, 0]))); d.sync()
         check('the window can be closed, and the IDE goes on', until(lambda: not window()) and e.p.poll() is None and a('GET', '/api/projects')[0] == 200)
         by('window').click(); check('... and comes back', until(window))
+        def size(): g = display.Display(D).create_resource_object('window', int(window(), 16)).get_geometry(); return g.width, g.height
+        def console(): w, h = size(); return h > w * .6            # the debugger's lines below the picture
+        time.sleep(1); check('without breakpoints no debugger', not console() and not os.path.exists(HOME + '/.local/v32emu/ide/run/game_one/game_one.breakpoints'))
+        g = p.locator('.cm-lineNumbers .cm-gutterElement', has_text='9').last.bounding_box(); p.mouse.click(g['x'] - 8, g['y'] + g['height'] / 2); time.sleep(.5)
+        by('window').click(); check('a breakpoint of the editor holds there', until(lambda: console()) and (read(HOME + '/.local/v32emu/ide/run/game_one/game_one.breakpoints') or '') == 'main.c:9\n', (size(), read(HOME + '/.local/v32emu/ide/run/game_one/game_one.breakpoints')))
+        time.sleep(3); subprocess.run(['import', '-window', window(), (pictures or T) + '/local-break.png'], env={**os.environ, 'DISPLAY': D})
+        p.mouse.click(g['x'] - 8, g['y'] + g['height'] / 2); time.sleep(.5); by('window').click(); check('... and without it the debugger is gone', until(lambda: not console()), size())
 
         by('projects').select_option('two'); check('the other project', until(lambda: 'color_red' in text()))
         p.evaluate('window.v32ide.editor.go(9)'); by('options').click()

@@ -231,6 +231,7 @@ by `tests/baseline.sh V32SIM_BINARY DIR` from two games.
 - `tests/ide_lua.js`: v32lua's tests and demos, compiled by the IDE and natively: the same assembly and `.vbin`
 - `tests/ide_cs.js`: the same for v32cs
 - `tests/ide_cxx.js`: v32c++'s demos and tests, V32BASIC's samples and tests, likewise
+- `tests/ide_libs.js`: C beside C++, objects (`.v32o`) and libraries (`.v32a`) of both compilers, run in the headless emulator
 - `tests/ide_paths.js`: which picture or sound a build file converts into which `.vtex` or `.vsnd`, equal names in several folders, tile maps, v32opt
 - `tests/tiles_page.py`: the tile map editor, v32opt with a breakpoint, and what a page can decide, in Chromium
 - `tests/panes_page.py`: the borders between the panes, in Chromium

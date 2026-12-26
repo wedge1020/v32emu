@@ -334,7 +334,7 @@ async function listProjects() {
 const picture = /^(png|jpe?g|gif|bmp|webp|tga|tiff?|pcx|p[pgb]m|xpm|ico|tmx|tsx|regions|vtex|vmap)$/, sound = /^(tone|midi?|wav|ogg|mp3|flac|aiff?|opus|m4a|aac|wma|au|voc|vsnd)$/;
 const groupOf = f => {
   const x = extension(f);
-  if (kindOf(f) || /^(h|hpp|hh|hxx|inc)$/.test(x)) return 'program';
+  if (kindOf(f) || /^(h|hpp|hh|hxx|inc|v32o|v32a)$/.test(x)) return 'program';
   if (picture.test(x)) return 'graphics';
   if (sound.test(x)) return 'sound';
   return /^(xml|mk|bat|cmd|sh|py|md|txt|pdf|html?|yml|yaml)$/.test(x) || /^(makefile|readme|license|copying|authors|changes|changelog|cmakelists\.txt)$/i.test(nameOf(f)) ? 'project' : 'data';
@@ -806,6 +806,8 @@ async function runInWindow() {
   if (emulator()) emulator().pause(true);               // one of the two at a time, or both would be heard
   const extra = { ...r.debug };
   for (const f in files) if (isText(f)) extra[nameOf(f)] = files[f];
+  const stops = Object.entries(breaks()).flatMap(([f, l]) => l.map(n => `${nameOf(f)}:${n}\n`)).join('');
+  if (stops) extra[r.base + '.breakpoints'] = new TextEncoder().encode(stops);
   try { await LOCAL.run([[r.base + '.v32', r.rom], ...Object.entries(extra).filter(([f]) => f[0] !== '.')]); $('result').textContent = tr('Built, and running in v32emu’s window'); } catch (e) { tell(tr('Not started'), e.message); }
 }
 if (LOCAL) on('window', runInWindow);

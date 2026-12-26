@@ -439,6 +439,7 @@ Estas no forman parte de `make test`. Los archivos `.js` se ejecutan bajo Node c
 | `ide_lua.js TOOLS V32LUA V32AS` | las pruebas y demos de v32lua: salida idéntica |
 | `ide_cs.js TOOLS V32CS V32CC V32AS` | lo mismo para C# |
 | `ide_cxx.js TOOLS V32CXX V32BASIC V32CC V32AS` | lo mismo para C++ y BASIC |
+| `ide_libs.js TOOLS V32CC HEADLESS BIOS` | C junto a C++, objetos (`.v32o`) y bibliotecas (`.v32a`) de ambos compiladores, ejecutados en el emulador sin pantalla |
 | `ide_paths.js TOOLS` | qué imagen o sonido convierte un archivo de compilación en qué `.vtex` o `.vsnd` |
 | `library.js TOOLS V32REF` | todos los ejemplos de v32ref, compilados por el compilador del IDE |
 | `reader_page.py WEB V32REF` | los tutoriales en el IDE y las teclas de vi, en Chromium |

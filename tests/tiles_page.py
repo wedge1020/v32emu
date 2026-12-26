@@ -117,7 +117,7 @@ void main( void )
     r = words('-O2'); check('v32opt makes it shorter', r['ok'] and r['words'] < plain and any(l.startswith('v32opt -O2') for l in r['log']), (plain, r.get('words'), r['log'][-4:]))
     ide('files').locator('[data-file="main.c"]').click(); line = program.split('\n').index('        end_frame();') + 1
     p.locator('.cm-lineNumbers .cm-gutterElement', has_text=str(line)).first.scroll_into_view_if_needed(); g = p.locator('.cm-lineNumbers .cm-gutterElement', has_text=str(line)).first.bounding_box(); p.mouse.click(g['x'] - 8, g['y'] + g['height'] / 2); tick()
-    ide('run').click(); p.wait_for_function('v32ide.stoppedAt() && v32ide.stoppedAt().line', timeout=60000); check('a breakpoint holds in the optimized program', p.evaluate('v32ide.stoppedAt()') == {'file': 'main.c', 'line': line}, p.evaluate('v32ide.stoppedAt()')); shot('tiles-opt')
+    ide('run').click(); at = p.wait_for_function('(() => { const a = v32ide.stoppedAt(); return a && a.line ? a : null; })()', timeout=60000).json_value(); check('a breakpoint holds in the optimized program', at == {'file': 'main.c', 'line': line}, at); shot('tiles-opt')
     p.close()
 
     # ---- what a page decides ----

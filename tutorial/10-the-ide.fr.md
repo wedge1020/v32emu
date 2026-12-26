@@ -320,11 +320,11 @@ La règle 2 a un cas qu’il est bon de connaître : avec `main.c` et `helper.c
 | langage | ce qui est donné au compilateur | puis |
 |---|---|---|
 | C# | tous les fichiers `.cs` | v32cs, v32cc, v32as |
-| C++ | tout source C ou C++ qu’aucun autre fichier n’inclut | v32c++, v32cc, v32as |
+| C++ | tout fichier `.cpp` qu’aucun autre fichier n’inclut ; les fichiers `.c` sans `main()` passent par v32cc et sont liés | v32c++, v32cc, v32as |
 | BASIC | l’unique fichier `.bas` qu’aucun autre ne nomme dans `'$INCLUDE` ; s’il y en a plusieurs, `main.bas` ou le mieux classé | V32BASIC, v32cc, v32as |
 | C | tout fichier `.c` qu’aucun autre fichier `.c` n’inclut | v32cc, v32as |
 | C, dialecte d’origine | seulement le fichier `.c` le mieux classé (le compilateur d’origine n’en prend qu’un) | v32cc `--stock-mode`, v32as |
-| C via v32c | comme C++ | v32c, v32cc, v32as |
+| C via v32c | tout fichier `.c` qu’aucun autre fichier n’inclut | v32c, v32cc, v32as |
 | Lua | l’unique programme qu’aucun `.lua` ne nomme dans `--#include` ; s’il y en a plusieurs, `main.lua` ou le mieux classé | v32lua, v32as |
 | assembleur | le seul fichier `.asm`, sinon `main.asm`, sinon celui qui porte le nom du programme | v32as |
 
@@ -468,7 +468,7 @@ Pour ramasser les travaux, demandez aux étudiants d’utiliser **Exporter** et 
 
 1. Compilez avec `make ide`, servez `build/web`, ouvrez `ide.html` et appuyez sur Exécuter. La sortie montre deux lignes de commande et une taille ; un « Hello! » déplaçable apparaît.
 2. Dans le projet `hello`, ajoutez un fichier `extra.lua` avec un texte quelconque. Exécutez. Il est toujours compilé comme du C : la règle 4 vient avant la règle 5.
-3. Ajoutez `twice.cpp` contenant `int twice(int x) { return 2 * x; }`. Exécutez. Le journal ne montre toujours `v32cc` que sur `main.c`, parce que `main.c` est mieux classé. Renommez `main.c` en `start.c` : le journal commence désormais par une note disant que seul `#include` fait entrer `start.c`, et v32c++ échoue avec `no 'main' function found in twice.cpp`.
+3. Ajoutez `twice.cpp` contenant `int twice(int x) { return 2 * x; }`. Exécutez. Le journal ne montre toujours `v32cc` que sur `main.c`, parce que `main.c` est mieux classé. Renommez `main.c` en `start.c` : le journal commence désormais par une note disant que `start.c` n’est pas compilé, car il a son propre `main()`, et v32c++ échoue avec `no 'main' function found in twice.cpp`.
 4. Créez un projet à partir du modèle assembleur, posez un point d’arrêt sur la ligne `WAIT`, exécutez et tapez `print R1` dans le débogueur. La valeur est la position x de la lettre, `0x0000013C` (316) avant qu’aucune touche ne soit enfoncée.
 5. Exportez un projet, supprimez-le dans Options et importez le zip. Il revient sous le nom du zip, sans ses points d’arrêt : ceux-ci ne font pas partie des fichiers.
 

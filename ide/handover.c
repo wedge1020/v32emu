@@ -13,3 +13,31 @@ int ide_execvp(const char *file, char *const *argv)
     fclose(f);
     exit(0);
 }
+// v32c++ reads what a library's members define in a second run of itself, through popen(). Here the command goes into obj/scan.cmd and the tool ends; ide/build.js does that run, and starts
+// this one again with what it said in obj/scan.out and its status in obj/scan.status.
+FILE *ide_popen(const char *command, const char *mode)
+{
+    FILE *f = fopen("obj/scan.out", "r");
+    int quoted = 0, argument = 0;
+    (void)mode;
+    if (f) return f;
+    f = fopen("obj/scan.cmd", "w");
+    if (!f) return NULL;
+    for (const char *p = command; *p; p++) {           // 'an argument' 'another', as archive.c writes them for a shell; the first is the program
+        if (*p == '\'') quoted = !quoted;
+        else if (!quoted && *p == '\\' && p[1]) { p++; if (argument) fputc(*p, f); }
+        else if (!quoted && *p == ' ') { if (argument++) fputc('\n', f); }
+        else if (argument) fputc(*p, f);
+    }
+    fputc('\n', f);
+    fclose(f);
+    exit(0);
+}
+int ide_pclose(FILE *stream)
+{
+    int status = 1;
+    FILE *f = fopen("obj/scan.status", "r");
+    fclose(stream);
+    if (f) { if (fscanf(f, "%d", &status) != 1) status = 1; fclose(f); }
+    return status;
+}

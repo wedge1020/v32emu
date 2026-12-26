@@ -67,7 +67,7 @@ Les noms des tests sont expliqués sous [Les tests](#les-tests). « Tests de l�
 | `ide/bytes.js`, `ide/bytes.css` | `build` | `tests/bytes_page.py` |
 | `ide/reader.js`, `ide/markdown.js`, `ide/reader.css` | `build` | `tests/reader_page.py` |
 | `host/windows/` | `make` pour Windows | regardez les propriétés du `.exe` |
-| `ide/handover.c` | `build` (v32cs et V32BASIC sont recompilés) | `ide_cs.js`, `ide_cxx.js` |
+| `ide/handover.c` | `build` (v32cs, V32BASIC et v32c++ sont recompilés) | `ide_cs.js`, `ide_cxx.js`, `ide_libs.js` |
 | `ide/audio/` | `build` | `tests/audio.js`, `wave_page.py`, `tone_page.py` |
 | `lang/` | `build` | `make langcheck`, `tests/ide_page.py` |
 | un compilateur ou l’assembleur | `build`, voyez [plus bas](#un-outil-de-lide) | le test de l’IDE de cet outil |
@@ -276,6 +276,7 @@ Chacun compile des projets avec le constructeur de l’IDE sous Node et avec les
 | `node tests/ide_lua.js build/ide ../v32lua ../v32as` | | 6 min 50 s | 245 identiques, 33 refusés par les deux |
 | `node tests/ide_cs.js build/ide ../v32cs ../v32cc ../v32as` | | 18 s | 36 identiques, 4 refusés par les deux |
 | `node tests/ide_cxx.js build/ide ../v32cxx ../V32BASIC ../v32cc ../v32as` | | 75 s | 217 identiques, 49 refusés par les deux |
+| `node tests/ide_libs.js build/ide ../v32cc build/native/v32emu-headless ../v32sim/bios/StubBios.v32` | | 10 s | 23 vérifications |
 | `node tests/ide.js build/ide ../v32cc ../v32as ../ConsoleSoftware PACKROM` | Pillow ; `PACKROM` est le chemin de `packrom` | 24 s | 46 identiques, 6 compilés seulement par l’IDE, 10 par aucun des deux |
 | `node tests/ide_paths.js build/ide` | | 2 s | tout est bon |
 | `node tests/library.js build/ide ../v32ref` | un arbre de v32ref ; donnez en troisième argument une copie où `make examples` a été lancé pour comparer les cartouches | | |

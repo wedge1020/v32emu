@@ -9,6 +9,12 @@
 - **Accented letters in the menu and the debug panel** no longer turn into gray blocks with SDL 3.4.0 to 3.4.20, which many systems' packages are: v32emu draws them itself (`host/text.c`). The cause is a mistake in SDL's own font, corrected in 3.4.22.
 - **`make release-build TARGET=windows-x86_64`** (`windows-arm64`, `linux-x86_64`, `linux-arm64`, several, or `all`) makes the packages of other systems on this one, a Mac for instance, with `zig cc`. New: `tools/cross.sh`, `tools/zig-tools.sh`, `tools/linux-headers.py`; docs/BUILD.md and chapter 2 of the tutorial.
 - **What it was made of**: `--version` and Options in the menu also name v32sim, SDL3 and the compiler, Options the drivers that SDL uses as well.
+- **IDE: C beside C++, objects and libraries.** `.c` files in a C++ project are compiled by v32cc and linked in; `.v32o` and `.v32a` files of v32cc, and `--mklib` libraries of v32c++ and v32c, work as on the command line. Libraries of C++ classes need v32cxx 20261226-dev.
+  Fixed on the way: headers of a C++ project that v32cc has to read again were not found. New test: `tests/ide_libs.js`.
+- **IDE: Run in window takes the editor's breakpoints along.** The debugger is then on from the first frame.
+- IDE: a MIDI file that joins the songs of a `.tone` file is called as the file is, not `main2`. In a file of its own it is still `main`.
+- **`pages.yml` failed when only some of the tools' `main` branches were current**: `tools/fetch.sh -b auto` decides for each tool by itself now, by the version on its `main`. The workflows also build v32as with `READLINE=0`; the 20261207 release believed that readline was there.
+- `tests/tiles_page.py` no longer fails now and then (it asked twice where the program had stopped).
 
 ## 20261225-dev, seventh build
 - **IDE: Projects…** lists all projects and deletes the ticked ones together; it knows which came from the tutorials, and which of those were changed. Folders on the disk only leave the list.

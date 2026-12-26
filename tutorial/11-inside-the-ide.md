@@ -184,6 +184,9 @@ The builder adds to the list before running v32cc: `--rom-xml-ext`, and `--emit-
 `ide/handover.c` is also linked into v32opt, which calls `execvp()` on **itself**: when one of the compiler's hints turns out not to hold, it starts again without it. The builder runs v32opt in a loop for as long as
 it leaves an `obj/next` behind.
 
+v32c++ asks **itself** too, which files of a library a program needs, and reads the answer through `popen()`. `ide_popen` in the same file writes the question to `obj/scan.cmd` and ends the run. The builder runs v32c++ with that
+command line, keeps what it prints in `obj/scan.out` and starts the first command again; this time `ide_popen` finds the answer there. None of these files shows among the build's products.
+
 ## v32lua's runtime
 
 v32lua carries its runtime, pieces of Vircon32 assembly, inside its own executable. Natively it does that with the assembler directive `.incbin` in `src/runtime_embed.S`. That file is host assembly, and there is no such assembler for WebAssembly here. `tools/luaruntime.py` reads the `.S` file, takes each symbol and the file it includes, and writes the same symbols in C with `#embed`:
@@ -419,6 +422,7 @@ The claim that the IDE accepts and produces what the command line does is checke
 | `ide.js TOOLS V32CC V32AS FOLDER PACKROM` | every project with a ROM definition below FOLDER | whole cartridges; needs Python with Pillow for the native textures |
 | `ide_cs.js TOOLS V32CS V32CC V32AS` | v32cs's samples and tests | `.vbin` |
 | `ide_cxx.js TOOLS V32CXX V32BASIC V32CC V32AS` | demos, samples and tests of both | `.vbin`, or refused by both |
+| `ide_libs.js TOOLS V32CC HEADLESS BIOS` | C beside C++, objects (`.v32o`) and libraries (`.v32a`) of both compilers, run in the headless emulator | the right answer in RAM, or the right error |
 | `ide_lua.js TOOLS V32LUA V32AS` | v32lua's tests and demos | assembly and `.vbin` |
 | `ide_paths.js TOOLS` | made in the script | that renamed converted files are found |
 

@@ -280,7 +280,7 @@ El navegador se abre con el proyecto `game`: la carpeta misma, no una copia. Fun
    ```
 
 3. Cambia el texto `HELLO, WORLD` en el IDE. Se guarda mientras escribes, y `git diff` muestra los dos cambios.
-4. **Ejecutar en ventana**, o Ctrl+Mayús+Intro. El cartucho arranca en la propia ventana de v32emu, con los mandos, las tarjetas de memoria y el menú del [capítulo 3](03-using-the-desktop-program.es.md). Allí Ctrl+2 duplica su tamaño, y Ctrl+F pasa a pantalla completa y vuelve. Cambia algo y púlsalo otra vez: el cartucho nuevo va a la misma ventana.
+4. **Ejecutar en ventana**, o Ctrl+Mayús+Intro. El cartucho arranca en la propia ventana de v32emu, con los mandos, las tarjetas de memoria y el menú del [capítulo 3](03-using-the-desktop-program.es.md). Allí Ctrl+2 duplica su tamaño, y Ctrl+F pasa a pantalla completa y vuelve. Cambia algo y púlsalo otra vez: el cartucho nuevo va a la misma ventana. Si hay puntos de interrupción en el editor, el depurador está ahí desde el principio y se detiene en ellos.
 5. Pon un punto de interrupción en la línea del `print_at`. Vale para **Ejecutar**, en la página. En la ventana, F9 abre el depurador, donde `break` pone uno ([capítulo 15](15-the-debugger.es.md)).
 6. Ctrl+C en el terminal lo termina. El siguiente `v32emu --ide`, sin carpeta, abre el último proyecto usado.
 
@@ -320,11 +320,11 @@ La regla 2 tiene un caso que conviene conocer: con `main.c` y `helper.cpp`, el a
 | lenguaje | qué se entrega al compilador | después |
 |---|---|---|
 | C# | todos los archivos `.cs` | v32cs, v32cc, v32as |
-| C++ | todos los fuentes de C o C++ que ningún otro archivo incluye | v32c++, v32cc, v32as |
+| C++ | todos los archivos `.cpp` que ningún otro archivo incluye; los `.c` sin `main()` pasan por v32cc y se enlazan | v32c++, v32cc, v32as |
 | BASIC | el único archivo `.bas` que ningún otro nombra en `'$INCLUDE`; si hay varios, `main.bas` o el de mejor rango | V32BASIC, v32cc, v32as |
 | C | todos los archivos `.c` que ningún otro archivo `.c` incluye | v32cc, v32as |
 | C, dialecto del compilador original | solo el archivo `.c` de mejor rango (el compilador original admite uno) | v32cc `--stock-mode`, v32as |
-| C a través de v32c | como C++ | v32c, v32cc, v32as |
+| C a través de v32c | todos los archivos `.c` que ningún otro archivo incluye | v32c, v32cc, v32as |
 | Lua | el único programa que ningún `.lua` nombra en `--#include`; si hay varios, `main.lua` o el de mejor rango | v32lua, v32as |
 | ensamblador | el único archivo `.asm`; si no, `main.asm`; si no, el que tenga el nombre del programa | v32as |
 
@@ -468,7 +468,7 @@ Para recoger el trabajo, pide a los estudiantes que usen **Exportar** y entregue
 
 1. Construye con `make ide`, sirve `build/web`, abre `ide.html` y pulsa Ejecutar. La salida muestra dos líneas de órdenes y un tamaño; aparece un «Hello!» que se puede mover.
 2. En el proyecto `hello`, añade un archivo `extra.lua` con cualquier texto. Ejecuta. Se sigue compilando como C: la regla 4 va antes que la regla 5.
-3. Añade `twice.cpp` con `int twice(int x) { return 2 * x; }`. Ejecuta. El registro sigue mostrando `v32cc` solo sobre `main.c`, porque `main.c` tiene mejor rango. Cambia el nombre de `main.c` a `start.c`: ahora el registro empieza con una nota de que solo `#include` incorpora `start.c`, y v32c++ falla con `no 'main' function found in twice.cpp`.
+3. Añade `twice.cpp` con `int twice(int x) { return 2 * x; }`. Ejecuta. El registro sigue mostrando `v32cc` solo sobre `main.c`, porque `main.c` tiene mejor rango. Cambia el nombre de `main.c` a `start.c`: ahora el registro empieza con una nota de que `start.c` no se compila, porque tiene su propio `main()`, y v32c++ falla con `no 'main' function found in twice.cpp`.
 4. Crea un proyecto con la plantilla de ensamblador, pon un punto de interrupción en la línea del `WAIT`, ejecuta y escribe `print R1` en el depurador. El valor es la posición x de la letra, `0x0000013C` (316) antes de pulsar ninguna tecla.
 5. Exporta un proyecto, bórralo en Opciones e importa el zip. Vuelve con el nombre del zip, sin sus puntos de interrupción: estos no forman parte de los archivos.
 

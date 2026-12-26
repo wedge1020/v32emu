@@ -871,12 +871,42 @@ static void SDLCALL folder_chosen(void *data, const char *const *list, int filte
     else if (list[0]) SDL_strlcpy(job->path, list[0], sizeof job->path);
     serve_done(job);
 }
+// The editor's breakpoints, NAME.breakpoints beside the cartridge: a FILE:LINE a line. With any, the debugger is on from the first frame
+static void ide_breakpoints(const char *cart)
+{
+    char path[1024], line[700];
+    size_t size;
+    SDL_strlcpy(path, cart, sizeof path);
+    char *dot = SDL_strrchr(path, '.');
+    if (dot) *dot = 0;
+    SDL_strlcat(path, ".breakpoints", sizeof path);
+    char *text = SDL_LoadFile(path, &size);
+    if (!text) return;
+    if (size && !v32dbg_active() && !v32dbg_enter()) {
+        v32dbg_run_frame();                        // it begins stopped, and only then takes commands
+        v32dbg_command("set mode = src");
+        size_t n;
+        v32dbg_output(&n);                         // where the BIOS is does not matter now
+        for (char *p = text; *p; ) {
+            char *end = p;
+            while (*end && *end != '\n') end++;
+            bool last = !*end, fine = end > p && end - p < 600;
+            for (char *q = p; q < end; q++) if ((unsigned char)*q < ' ') fine = false;
+            *end = 0;
+            if (fine) { SDL_snprintf(line, sizeof line, "break %s", p); v32dbg_command(line); const char *t = v32dbg_output(&n), *eol = SDL_strchr(t, '\n'); console_text(t, eol ? (size_t)(eol - t) + 1 : n); }
+            p = last ? end : end + 1;
+        }
+        v32dbg_command("continue");
+        debug_changed();
+    }
+    SDL_free(text);
+}
 static void ide_job(serve_job *job)
 {
     if (job->kind == SERVE_CHOOSE) { SDL_ShowOpenFolderDialog(folder_chosen, job, put_away ? NULL : window, NULL, false); return; }
     from_ide = true;
     if (v32dbg_active()) { size_t n; v32dbg_stop(); v32dbg_leave(); v32dbg_output(&n); debug_changed(); }      // a new cartridge begins without what was set for the old one
-    if (insert_file(job->path)) { paused = false; show_window(); }
+    if (insert_file(job->path)) { paused = false; show_window(); ide_breakpoints(job->path); }
     else {
         SDL_strlcpy(job->error, notice[0] ? notice : v32_error(), sizeof job->error);
         if (put_away) running = false;

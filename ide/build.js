@@ -16,19 +16,19 @@ class Wrong extends Error { constructor(text, file) { super(text); this.file = f
 
 // ---- running a tool: main() on files in memory ----
 function runTool(tool, args, files, sdk) {
-  const said = [];
-  return tool({ print: t => said.push(t), printErr: t => said.push(t) }).then(M => {
+  const said = [], printed = [];
+  return tool({ print: t => { said.push(t); printed.push(t); }, printErr: t => said.push(t) }).then(M => {
     const put = (path, data) => { M.FS.mkdirTree(path.replace(/\/[^/]*$/, '') || '/'); M.FS.writeFile(path, data); };
     for (const p in sdk) put('/sdk/' + p, sdk[p]);
     M.FS.mkdirTree('/p/obj');
     for (const p in files) put('/p/' + p, files[p]);
     M.FS.chdir('/p');
-    let status;
+    let status; args = [...args];                      // callMain() puts the program's name before them
     try { status = M.callMain(args); } catch (e) { if (e && e.name === 'ExitStatus') status = e.status; else { status = 99; said.push(tr('{0} stopped: {1}', args[0], e)); } }
     const out = {};
     const walk = d => { for (const n of M.FS.readdir(d)) if (n !== '.' && n !== '..') { const p = d + '/' + n; if (M.FS.isDir(M.FS.stat(p).mode)) walk(p); else out[p.slice(3)] = M.FS.readFile(p); } };
     walk('/p');
-    return { status, said, files: out };
+    return { status, said, printed, files: out };
   });
 }
 
@@ -300,7 +300,17 @@ async function build({ name, files, options: chosen = {}, only, products }, tool
   const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
   const run = async (...a) => {                         // what a tool leaves behind and was not in the project
     const r = await runTool(...a);
-    if (products) for (const f in r.files) if (!/(^|\/)next$/.test(f) && r.files[f].length && !(files[f] && same(files[f], r.files[f]))) result.products[f] = r.files[f];
+    if (products) for (const f in r.files) if (!/(^|\/)(next|scan\.\w+)$/.test(f) && r.files[f].length && !(files[f] && same(files[f], r.files[f]))) result.products[f] = r.files[f];
+    return r;
+  };
+  // v32c++ with libraries wants to run itself a second time: see ide/handover.c
+  const plusplus_ = async (args, files_) => {
+    let r = await run(tools.cxx, args, files_, tools.sdk); const asked = r.files['obj/scan.cmd'];
+    if (asked) {
+      const scan = await run(tools.cxx, text(asked).split('\n').slice(0, -1).filter(a => !/^2>/.test(a)), files_, tools.sdk);
+      r = await run(tools.cxx, args, { ...files_, 'obj/scan.out': bytes(scan.printed.join('\n') + '\n'), 'obj/scan.status': bytes(String(scan.status)) }, tools.sdk);
+      if (r.status !== 0 && scan.status !== 0 && !r.said.some(l => /error/.test(l) && /:\d+:/.test(l))) r.said.unshift(...scan.said.filter(l => /error/.test(l)));
+    }
     return r;
   };
   const words = s => (s || '').match(/"[^"]*"|\S+/g)?.map(w => w.replace(/^"(.*)"$/, '$1')) || [];
@@ -318,6 +328,12 @@ async function build({ name, files, options: chosen = {}, only, products }, tool
     const optimize = level && language && language !== 'asm' && tools.opt ? level : '', free = s => words(s).filter(o => !LEVELS.includes(o) && o !== '-O' && o !== '-O0'), hints = optimize ? ['--emit-hints'] : [];
     if (level && !optimize) log.push(language === 'asm' ? tr('(v32opt works on what a compiler makes: assembly is built as it is written)') : tr('(this IDE was made without v32opt: built without {0})', level));
     const bios = own && definition(own.x).bios ? ['-b'] : [];
+    // Objects and libraries of the project: v32cc's (.v32o, .v32a: compiled) and v32c++'s (.v32a: a list of source files)
+    const starts = (f, s) => text(files[f].subarray(0, s.length)) === s, hasSource = f => all.some(g => /^(c|cc|cpp|cxx)$/.test(extension(g)) && stem(g) === stem(f));
+    const objects = kind('v32o').filter(f => starts(f, 'V32O ') && !hasSource(f)), archives = kind('v32a').filter(f => starts(f, 'V32A ')), compiled = [...objects, ...archives];
+    const indexes = kind('v32a').filter(f => starts(f, 'v32a 1')).map(f => ({ f, members: [...text(files[f]).matchAll(/^member \d+ (.*?)\r?$/gm)].map(m => clean(f.replace(/[^/]*$/, '') + m[1])) }));
+    const odd = [...kind('v32o'), ...kind('v32a')].filter(f => !/^v32[oa] /i.test(text(files[f].subarray(0, 5)))); if (odd.length) throw new Wrong(tr('{0} is neither an object nor a library of v32cc or v32c++', odd[0]), odd[0]);
+    if (kind('v32o').some(hasSource)) log.push(tr('({0}: compiled anew from the source beside it)', kind('v32o').filter(hasSource).join(', ')));
     let made = input, xml = null, assembly;
     const byLua = lua.length > 0, byCxx = cxx.length > 0 || c.length > 0 && options.v32c;
     if (cs.length) {
@@ -340,20 +356,47 @@ async function build({ name, files, options: chosen = {}, only, products }, tool
       // v32c++ (v32c for C) to the C that v32cc takes, as in the Make.sh that v32c++ writes. All files at once are one program
       const inside = (f, others) => others.some(g => g !== f && new RegExp('^[ \\t]*#[ \\t]*include[ \\t]*"[^"]*' + nameOf(f).replace(/[.+]/g, '\\$&') + '"', 'm').test(text(files[g])));
       const sources = all.filter(f => /\.(c|cc|cpp|cxx|h|hh|hpp|hxx)$/i.test(f)), apart = kind('c').filter(f => cxx.length && !inside(f, sources) && !cxx.some(g => stem(g) === stem(f)));      // game.c beside game.cpp is what v32c++ made
-      if (apart.length) log.push(tr('(C++ project: v32c++ does not join C and C++, so only #include brings in {0})', apart.join(', ')));
-      const units = (cxx.length ? cxx : c).filter(f => !inside(f, sources)).sort((a, b) => main(a) - main(b) || (a < b ? -1 : 1));
+      // C beside C++ is compiled by v32cc and linked; a C file with a main() of its own is another program
+      const program = f => /(^|[^\w.>])main\s*\(/.test(text(files[f]).replace(/\/\*[^]*?\*\/|\/\/.*|"(\\.|[^"\\\n])*"/g, ' ')), others = apart.filter(program), joined = apart.filter(f => !program(f));
+      if (others.length) log.push(tr('({0}: not built, since it has a main() of its own)', others.join(', ')));
+      const libraries = indexes.filter(l => l.members.some(m => extension(m) === 'c') === !cxx.length), members = libraries.flatMap(l => l.members);      // a library of C files in a C++ program: its files are joined like others
+      const units = (cxx.length ? cxx : c).filter(f => !inside(f, sources) && !members.includes(f)).sort((a, b) => main(a) - main(b) || (a < b ? -1 : 1));
       const headers = headerFolders(files); for (const d of ['inc', 'include', 'src']) if (!headers.includes(d) && all.some(f => f.startsWith(d + '/'))) headers.push(d);
       if (!tools.cxx) throw new Wrong(tr('this IDE was made without {0}', 'v32c'));
-      const more = free(options.cxx), args = ['-g', '--compiler=v32cc', '--no-build-scripts', '--xml-preserve-paths', ...bios, ...headers.flatMap(d => ['-I', d]), ...more, ...units, '-o', `obj/${base}.c`];
-      const by = cxx.length ? 'v32c++' : 'v32c';
+      const more = free(options.cxx), args = ['-g', '--compiler=v32cc', '--no-build-scripts', '--xml-preserve-paths', ...bios, ...headers.flatMap(d => ['-I', d]), ...more, ...(cxx.length || !compiled.length ? [] : ['--allow-undefined']), ...units, ...libraries.map(l => l.f), '-o', `obj/${base}.c`];
+      const by = cxx.length ? 'v32c++' : 'v32c', from = { ...input };
+      for (const l of libraries) {                      // the list of a library says what its files had in them: made anew, since they may have been changed here
+        const make = ['--mklib', l.f, ...headers.flatMap(d => ['-I', d]), ...more.filter(o => /^-[DUI]/.test(o)), ...l.members];
+        log.push(by + ' ' + make.join(' '));
+        const r = await plusplus_(make, from);
+        log.push(...r.said); messages.push(...understand(r.said));
+        if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(r.said.find(l => /error/.test(l))?.replace(/^-+ *error: *| *-+$/g, '') || tr('{0} failed ({1})', by, r.status), l.f); return result; }
+        from[l.f] = r.files[l.f];
+      }
       log.push(by + ' ' + args.join(' '));
-      let r = await run(tools.cxx, args, input, tools.sdk);
+      let r = await plusplus_(args, from);
       log.push(...r.said); messages.push(...understand(r.said));
       if (r.status !== 0 || !r.files[`obj/${base}.c`]) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', by, r.status)); return result; }
-      const then = ['-g', '--target-compat=v32cxx', ...hints, ...free(options.cc), `obj/${base}.c`, '-o', `obj/${base}.asm`, '--no-build-scripts'];
+      const more_ = [], wrongInC = [];
+      if (joined.length) {                              // through a library, so that only what is called gets in, as with a file nobody uses
+        const own = f => `obj/c/${stem(f).replace(/\//g, '_')}.v32o`, good = [], c_ = free(options.cc).filter(o => /^-[DUIWf]/.test(o));
+        for (const f of joined) {
+          const a = ['-c', '-g', '--target-compat=v32cxx', ...headers.flatMap(d => ['-I', d]), ...hints, ...c_, f, '-o', own(f)];
+          log.push('v32cc ' + a.join(' '));
+          const o = await run(tools.cc, a, r.files, tools.sdk);
+          log.push(...o.said); if (o.status === 0) { messages.push(...understand(o.said)); good.push(own(f)); r = { ...r, files: o.files }; } else wrongInC.push(...understand(o.said));
+        }
+        if (good.length) {
+          const a = ['--archive', '-o', 'obj/c.v32a', ...good]; log.push('v32cc ' + a.join(' '));
+          const o = await run(tools.cc, a, r.files, tools.sdk); log.push(...o.said); if (o.status === 0) { r = { ...r, files: o.files }; more_.push('obj/c.v32a'); }
+        }
+      }
+      // the C that v32c++ writes still includes the project's own .h files, and lies in obj/: so all folders that such a line could have meant
+      const seen = [...new Set(['.', ...headers, ...sources.map(f => f.replace(/\/?[^/]*$/, '') || '.')])];
+      const then = ['-g', '--target-compat=v32cxx', ...seen.flatMap(d => ['-I', d]), ...hints, ...free(options.cc), `obj/${base}.c`, ...objects, ...more_, ...archives, '-o', `obj/${base}.asm`, '--no-build-scripts'];
       log.push('v32cc ' + then.join(' '));
       r = await run(tools.cc, then, r.files, tools.sdk);
-      log.push(...r.said); messages.push(...understand(r.said));
+      log.push(...r.said); messages.push(...(r.status === 0 ? wrongInC.map(m => ({ ...m, kind: m.kind === 'error' ? 'warning' : m.kind })) : wrongInC), ...understand(r.said));      // C that does not compile matters if something calls it
       if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', 'v32cc', r.status)); return result; }
       made = r.files; assembly = `obj/${base}.asm`;
     } else if (bas.length) {
@@ -377,7 +420,9 @@ async function build({ name, files, options: chosen = {}, only, products }, tool
       if (kind('asm').length) log.push(tr('(C project: the .asm files are not built by themselves)'));
       if (options.stock && chosen.stock === undefined) log.push(tr('(the build file here calls the stock compiler, so this is compiled in its dialect: see Options)'));
       const units = options.stock ? c.slice(0, 1) : c.filter(f => !c.some(g => g !== f && new RegExp('^[ \\t]*#[ \\t]*include[ \\t]*"[^"]*' + nameOf(f).replace(/[.+]/g, '\\$&') + '"', 'm').test(text(files[g]))));    // one that another includes is part of it; and the stock compiler takes one file
-      const args = [...(options.stock ? ['--stock-mode'] : []), ...(options.hosted ? ['--hosted'] : []), ...bios, '-g', '-Wall', ...headerFolders(files).flatMap(d => ['-I', d]), ...hints, ...free(options.cc), ...units, '-o', `obj/${base}.asm`,
+      const linked = options.stock ? [] : compiled, left = [...(options.stock ? compiled : []), ...indexes.map(l => l.f)];
+      if (left.length) log.push(tr('({0}: not used. The stock dialect has no objects and libraries, and the libraries of v32c need its option)', left.join(', ')));
+      const args = [...(options.stock ? ['--stock-mode'] : []), ...(options.hosted ? ['--hosted'] : []), ...bios, '-g', '-Wall', ...headerFolders(files).flatMap(d => ['-I', d]), ...hints, ...free(options.cc), ...units, ...linked, '-o', `obj/${base}.asm`,
                     '--rom-xml', `obj/${base}.xml`, '--rom-xml-ext', '--no-build-scripts'];
       log.push('v32cc ' + args.join(' '));
       const r = await run(tools.cc, args, input, tools.sdk);

@@ -102,8 +102,8 @@ The desktop program serves the IDE itself and opens it in your browser. Nothing 
 - **Every project is a folder on your disk**, in every browser, Firefox and Safari too. The folders named on the command line are the first in the list; without one it opens the project used last. **Open folder**
   shows the system's own dialog. **New**, **Import** and the examples of the tutorials make folders in `~/.local/v32emu/projects/`, or where `ide.projects=` in `~/.local/v32emu/settings` says.
 - **Other programs can work on the same files.** What git, `make` or another editor changes is in the IDE within a second. If a file has changed in both places, the IDE asks which one to keep.
-- **Run in window** (Ctrl+Shift+Enter) starts the cartridge in v32emu's own window, with your controllers, memory cards, menu and debugger. The next time it goes into the same window. Breakpoints set in the editor hold for
-  **Run**, in the page; in the window, F9 opens the debugger, which has the sources.
+- **Run in window** (Ctrl+Shift+Enter) starts the cartridge in v32emu's own window, with your controllers, memory cards, menu and debugger. The next time it goes into the same window. Breakpoints set in the editor hold there
+  too: the debugger is on from the start then, and has the sources. They go along with each start; to change one while the program runs, type `break` or `unbreak` in the window. Without any, F9 opens the debugger.
 
 Breakpoints and options are kept in `~/.local/v32emu/ide/`, not in the project. What is left out of a folder is the same as for a web page (above); links that lead out of the folder are left out too. Up to 5000 files and 512 MB make a project.
 
@@ -142,8 +142,11 @@ A link to `lab1/main.c` in `lab1.md` then opens that project. `tools/library.py`
 - **C**: all the `.c` files of the project, together (`v32cc -g -Wall`). With *Compile C as the stock compiler does* (Options) it is
   `main.c`, or the only `.c` file, and what it includes, in the stock dialect. *Use the C library* is `v32cc`'s hosted mode.
 - **C++**: a project with `.cpp` files goes through `v32c++ -g`, all that no other one includes together, then `v32cc` and `v32as`. The headers `<v32/...>` are there, and folders
-  called `inc`, `include` and `src` are searched for yours. v32c++ does not join C and C++ in one program, so `.c` files beside the `.cpp` files count only where they are included. Its
-  libraries (`.v32a`) are not available here. *Compile C through v32c* (Options) takes old Unix C the same way, with v32c++'s C library.
+  called `inc`, `include` and `src` are searched for yours. `.c` files beside the `.cpp` files are compiled by `v32cc` and joined with
+  them, as far as the program uses them; a header needs nothing special for that. A `.c` file with a `main()` of its own stays out. *Compile C through v32c* (Options) takes old Unix C the same way, with v32c++'s C library.
+- **Objects and libraries**: `.v32o` files and `.v32a` libraries in the project are linked with C and C++. Those of `v32cc` (`v32cc -c`, `v32cc --archive`) are for both; for a C++ program compile them with `--target-compat=v32cxx`. A library of
+  `v32c++` or `v32c` (`--mklib`) is a list of source files, which have to be in the project where it says. Of a library only what the program needs goes in. An object beside its source (`calc.v32o`, `calc.c`) is not used: the source is compiled anew. The
+  stock dialect has neither.
 - **BASIC**: a project with `.bas` files goes through `V32BASIC -g`, `v32cc` and `v32as`. The program is `main.bas`, or the only file that no other one names in `'$INCLUDE`.
 - **C#**: a project with `.cs` files goes through `v32cs -g`, all of them together, then `v32cc` and `v32as`. `--exceptions`, `--alloc=gc` and the like
   go into Options.

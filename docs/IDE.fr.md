@@ -102,8 +102,8 @@ Le programme de bureau sert lui-même l’IDE et l’ouvre dans votre navigateur
 - **Chaque projet est un dossier de votre disque**, dans tous les navigateurs, Firefox et Safari compris. Les dossiers nommés sur la ligne de commande sont les premiers de la liste ; sans aucun, c’est le dernier projet utilisé qui s’ouvre. **Ouvrir dossier**
   montre le dialogue du système. **Nouveau**, **Importer** et les exemples des tutoriels créent des dossiers dans `~/.local/v32emu/projects/`, ou là où le dit `ide.projects=` dans `~/.local/v32emu/settings`.
 - **D’autres programmes peuvent travailler sur les mêmes fichiers.** Ce que changent git, `make` ou un autre éditeur est dans l’IDE en une seconde. Si un fichier a changé des deux côtés, l’IDE demande lequel garder.
-- **Exécuter en fenêtre** (Ctrl+Maj+Entrée) démarre la cartouche dans la fenêtre de v32emu, avec vos manettes, cartes mémoire, menu et débogueur. La fois suivante, c’est dans la même fenêtre. Les points d’arrêt de l’éditeur valent pour
-  **Exécuter**, dans la page ; dans la fenêtre, F9 ouvre le débogueur, qui a les sources.
+- **Exécuter en fenêtre** (Ctrl+Maj+Entrée) démarre la cartouche dans la fenêtre de v32emu, avec vos manettes, cartes mémoire, menu et débogueur. La fois suivante, c’est dans la même fenêtre. Les points d’arrêt de l’éditeur y valent
+  aussi : le débogueur est alors actif dès le début, et a les sources. Ils partent avec chaque démarrage ; pour en changer un pendant que le programme tourne, tapez `break` ou `unbreak` dans la fenêtre. Sans aucun, F9 ouvre le débogueur.
 
 Les points d’arrêt et les options sont gardés dans `~/.local/v32emu/ide/`, pas dans le projet. D’un dossier on laisse de côté la même chose que pour une page web (plus haut), et aussi les liens qui en sortent. Un projet a au plus 5000 fichiers et 512 Mo.
 
@@ -142,8 +142,11 @@ Un lien vers `lab1/main.c` dans `lab1.md` ouvre alors ce projet. `tools/library.
 - **C** : tous les fichiers `.c` du projet, ensemble (`v32cc -g -Wall`). Avec *Compiler le C comme le compilateur d’origine* (Options), c’est
   `main.c`, ou l’unique fichier `.c`, et ce qu’il inclut, dans le dialecte d’origine. *Utiliser la bibliothèque C* est le mode hébergé (*hosted*) de `v32cc`.
 - **C++** : un projet avec des fichiers `.cpp` passe par `v32c++ -g`, tous ceux qu’aucun autre n’inclut étant compilés ensemble, puis par `v32cc` et `v32as`. Les fichiers d’en-tête `<v32/...>` y sont, et les dossiers
-  nommés `inc`, `include` et `src` sont explorés pour les vôtres. v32c++ ne réunit pas C et C++ dans un même programme, les fichiers `.c` à côté des fichiers `.cpp` ne comptent donc que là où ils sont inclus. Ses
-  bibliothèques (`.v32a`) ne sont pas disponibles ici. *Compiler le C avec v32c* (Options) prend de la même façon le C de l’ancien Unix, avec la bibliothèque C de v32c++.
+  nommés `inc`, `include` et `src` sont explorés pour les vôtres. Les fichiers `.c` à côté des fichiers `.cpp` sont compilés par `v32cc` et
+  réunis avec eux, dans la mesure où le programme s’en sert ; un en-tête n’a besoin de rien de spécial pour cela. Un fichier `.c` qui a son propre `main()` reste dehors. *Compiler le C avec v32c* (Options) prend de la même façon le C de l’ancien Unix, avec la bibliothèque C de v32c++.
+- **Objets et bibliothèques** : les fichiers `.v32o` et les bibliothèques `.v32a` du projet sont liés avec le C et le C++. Ceux de `v32cc` (`v32cc -c`, `v32cc --archive`) servent aux deux ; pour un programme C++, compilez-les avec `--target-compat=v32cxx`. Une bibliothèque de
+  `v32c++` ou de `v32c` (`--mklib`) est une liste de fichiers source, qui doivent se trouver dans le projet là où elle le dit. D’une bibliothèque n’entre que ce dont le programme a besoin. Un objet à côté de sa source (`calc.v32o`, `calc.c`) n’est pas utilisé : la source est recompilée. Le
+  dialecte d’origine n’a ni les uns ni les autres.
 - **BASIC** : un projet avec des fichiers `.bas` passe par `V32BASIC -g`, `v32cc` et `v32as`. Le programme est `main.bas`, ou le seul fichier qu’aucun autre ne nomme dans `'$INCLUDE`.
 - **C#** : un projet avec des fichiers `.cs` passe par `v32cs -g`, tous ensemble, puis par `v32cc` et `v32as`. `--exceptions`, `--alloc=gc` et les options du même genre
   se mettent dans Options.

@@ -174,9 +174,9 @@ $(I)/v32cs.js: $(wildcard $(V32CS)/src/*.c $(V32CS)/inc/*.h) ide/handover.c | $(
 	@test -f $(V32CS)/src/sema.c || { echo "make ide: no v32cs at V32CS=$(V32CS)"; exit 2; }
 	$(EMCC) -std=gnu99 -I$(V32CS)/inc -DV32CS_LIBDIR='"/sdk/cs"' -Dfork=ide_fork -Dexecvp=ide_execvp -Dwaitpid=ide_waitpid $(TOOLF) -sEXPORT_NAME=V32CS -o $@ \
 	    $(V32CS)/src/*.c ide/handover.c -lm
-$(I)/v32cxx.js: $(wildcard $(V32CXX)/src/*.[cly] $(V32CXX)/inc/*.h) | $(I)
+$(I)/v32cxx.js: $(wildcard $(V32CXX)/src/*.[cly] $(V32CXX)/inc/*.h) ide/handover.c | $(I)
 	@test -f $(V32CXX)/src/parser.c -a -f $(V32CXX)/src/lexer.c || { echo "make ide: no v32cxx at V32CXX=$(V32CXX)"; exit 2; }
-	$(EMCC) -std=gnu17 -I$(V32CXX)/inc -DV32CXX_INCLUDE_PATH='"/sdk/cxx"' -DV32CXX_SDK_INCLUDE_PATH='"/sdk/include/vircon32"' $(TOOLF) -sEXPORT_NAME=V32CXX -o $@ $(V32CXX)/src/*.c -lm
+	$(EMCC) -std=gnu17 -I$(V32CXX)/inc -DV32CXX_INCLUDE_PATH='"/sdk/cxx"' -DV32CXX_SDK_INCLUDE_PATH='"/sdk/include/vircon32"' -Dpopen=ide_popen -Dpclose=ide_pclose $(TOOLF) -sEXPORT_NAME=V32CXX -o $@ $(V32CXX)/src/*.c ide/handover.c -lm
 $(I)/v32basic.js: $(wildcard $(V32BASIC)/src/*.c $(V32BASIC)/inc/*.h) ide/handover.c | $(I)
 	@test -f $(V32BASIC)/src/sema.c || { echo "make ide: no V32BASIC at V32BASIC=$(V32BASIC)"; exit 2; }
 	$(EMCC) -std=gnu99 -I$(V32BASIC)/inc -DV32BASIC_LIBDIR='"/sdk/basic"' -Dfork=ide_fork -Dexecvp=ide_execvp -Dwaitpid=ide_waitpid $(TOOLF) -sEXPORT_NAME=V32BASIC -o $@ \

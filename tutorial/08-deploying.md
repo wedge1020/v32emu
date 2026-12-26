@@ -612,7 +612,7 @@ GitHub serves the files of a repository as a web site, over HTTPS, at `https://O
 
 ### v32emu's own
 
-[`.github/workflows/pages.yml`](../.github/workflows/pages.yml) builds `embed.js`, `ide.js` and their pages and publishes them. In the repository's Settings, Pages, set **Source: GitHub Actions**, once. The workflow runs on each push to `main`, and by hand (**Run workflow**), where `tools_branch` says which branch of the other projects to build from; `auto`, also after a push, is `main`, or `dev` while v32sim's `main` has no `core/`. The emulator is then at `https://OWNER.github.io/v32emu/`, and the IDE at `.../v32emu/ide.html`.
+[`.github/workflows/pages.yml`](../.github/workflows/pages.yml) builds `embed.js`, `ide.js` and their pages and publishes them. In the repository's Settings, Pages, set **Source: GitHub Actions**, once. The workflow runs on each push to `main`, and by hand (**Run workflow**), where `tools_branch` says which branch of the other projects to build from; `auto`, also after a push, takes for each of them `main`, or `dev` while its `main` is older than what v32emu needs (the table is in `tools/fetch.sh`; the log lists what was taken). The emulator is then at `https://OWNER.github.io/v32emu/`, and the IDE at `.../v32emu/ide.html`.
 
 ### Another repository
 

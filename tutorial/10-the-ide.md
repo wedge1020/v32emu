@@ -280,7 +280,7 @@ The browser opens with the project `game`: the folder itself, not a copy. It wor
    ```
 
 3. Change the text `HELLO, WORLD` in the IDE. It is saved as you type, and `git diff` shows both changes.
-4. **Run in window**, or Ctrl+Shift+Enter. The cartridge starts in v32emu's own window, with the controllers, memory cards and menu of [chapter 3](03-using-the-desktop-program.md). There Ctrl+2 doubles its size and Ctrl+F is full screen and back. Change something and press it again: the new cartridge goes into the same window.
+4. **Run in window**, or Ctrl+Shift+Enter. The cartridge starts in v32emu's own window, with the controllers, memory cards and menu of [chapter 3](03-using-the-desktop-program.md). There Ctrl+2 doubles its size and Ctrl+F is full screen and back. Change something and press it again: the new cartridge goes into the same window. With breakpoints set in the editor, the debugger is there from the start and stops at them.
 5. Set a breakpoint on the `print_at` line. It holds for **Run**, in the page. In the window F9 opens the debugger, where `break` sets one ([chapter 15](15-the-debugger.md)).
 6. Ctrl+C in the terminal ends it. The next `v32emu --ide`, without a folder, opens the project used last.
 
@@ -320,11 +320,11 @@ Rule 2 has a case worth knowing: with `main.c` and `helper.cpp`, the `.c` file r
 | language | what is handed to the compiler | then |
 |---|---|---|
 | C# | all `.cs` files | v32cs, v32cc, v32as |
-| C++ | every C or C++ source that no other file includes | v32c++, v32cc, v32as |
+| C++ | every `.cpp` file that no other file includes; `.c` files without a `main()` go through v32cc and are linked in | v32c++, v32cc, v32as |
 | BASIC | the one `.bas` file that no other names in `'$INCLUDE`; of several, `main.bas` or the best-ranked | V32BASIC, v32cc, v32as |
 | C | every `.c` file that no other `.c` file includes | v32cc, v32as |
 | C, stock dialect | only the best-ranked `.c` file (the stock compiler takes one) | v32cc `--stock-mode`, v32as |
-| C through v32c | as C++ | v32c, v32cc, v32as |
+| C through v32c | every `.c` file that no other file includes | v32c, v32cc, v32as |
 | Lua | the one program that no `.lua` names in `--#include`; of several, `main.lua` or the best-ranked | v32lua, v32as |
 | assembly | the only `.asm` file, else `main.asm`, else the one with the program's name | v32as |
 
@@ -468,7 +468,7 @@ To collect the work, have students use **Export** and submit the zip.
 
 1. Build with `make ide`, serve `build/web`, open `ide.html` and press Run. The output shows two command lines and a size; a movable "Hello!" appears.
 2. In the `hello` project add a file `extra.lua` with any text. Run. It is still built as C: rule 4 comes before rule 5.
-3. Add `twice.cpp` containing `int twice(int x) { return 2 * x; }`. Run. The log still shows `v32cc` on `main.c` only, because `main.c` ranks ahead. Rename `main.c` to `start.c`: now the log begins with a note that only `#include` brings in `start.c`, and v32c++ fails with `no 'main' function found in twice.cpp`.
+3. Add `twice.cpp` containing `int twice(int x) { return 2 * x; }`. Run. The log still shows `v32cc` on `main.c` only, because `main.c` ranks ahead. Rename `main.c` to `start.c`: now the log begins with a note that `start.c` is not built, since it has a `main()` of its own, and v32c++ fails with `no 'main' function found in twice.cpp`.
 4. Make a project from the assembly template, set a breakpoint on the `WAIT` line, run, and type `print R1` in the debugger. The value is the letter's x position, `0x0000013C` (316) before any key is pressed.
 5. Export a project, delete it in Options, and import the zip. It comes back under the zip's name, without its breakpoints: those are not part of the files.
 

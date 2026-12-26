@@ -102,8 +102,8 @@ El programa de escritorio sirve el IDE por sí mismo y lo abre en tu navegador. 
 - **Cada proyecto es una carpeta de tu disco**, en todos los navegadores, también Firefox y Safari. Las carpetas nombradas en la línea de órdenes son las primeras de la lista; sin ninguna, se abre el último proyecto usado. **Abrir carpeta**
   muestra el diálogo del propio sistema. **Nuevo**, **Importar** y los ejemplos de los tutoriales crean carpetas en `~/.local/v32emu/projects/`, o donde diga `ide.projects=` en `~/.local/v32emu/settings`.
 - **Otros programas pueden trabajar con los mismos archivos.** Lo que cambian git, `make` u otro editor está en el IDE en un segundo. Si un archivo ha cambiado en los dos sitios, el IDE pregunta cuál conservar.
-- **Ejecutar en ventana** (Ctrl+Mayús+Intro) arranca el cartucho en la ventana de v32emu, con tus mandos, tarjetas de memoria, menú y depurador. La vez siguiente va a la misma ventana. Los puntos de interrupción del editor valen para
-  **Ejecutar**, en la página; en la ventana, F9 abre el depurador, que tiene las fuentes.
+- **Ejecutar en ventana** (Ctrl+Mayús+Intro) arranca el cartucho en la ventana de v32emu, con tus mandos, tarjetas de memoria, menú y depurador. La vez siguiente va a la misma ventana. Los puntos de interrupción del editor valen también
+  allí: el depurador está entonces activo desde el principio, y tiene las fuentes. Van con cada arranque; para cambiar uno mientras el programa corre, escribe `break` o `unbreak` en la ventana. Sin ninguno, F9 abre el depurador.
 
 Los puntos de interrupción y las opciones se guardan en `~/.local/v32emu/ide/`, no en el proyecto. De una carpeta se deja fuera lo mismo que en una página web (arriba), y también los enlaces que llevan fuera de ella. Un proyecto tiene como máximo 5000 archivos y 512 MB.
 
@@ -142,8 +142,11 @@ Un enlace a `lab1/main.c` en `lab1.md` abre entonces ese proyecto. `tools/librar
 - **C**: todos los archivos `.c` del proyecto, juntos (`v32cc -g -Wall`). Con *Compilar C como el compilador original* (Opciones) es
   `main.c`, o el único archivo `.c`, y lo que incluya, en el dialecto oficial. *Usar la biblioteca de C* es el modo alojado (*hosted*) de `v32cc`.
 - **C++**: un proyecto con archivos `.cpp` pasa por `v32c++ -g`, con todos los que ningún otro incluye, juntos, y después por `v32cc` y `v32as`. Las cabeceras `<v32/...>` están ahí, y las tuyas se buscan en las
-  carpetas llamadas `inc`, `include` y `src`. v32c++ no une C y C++ en un mismo programa, así que los archivos `.c` junto a los `.cpp` solo cuentan donde se incluyen. Sus
-  bibliotecas (`.v32a`) no están disponibles aquí. *Compilar C con v32c* (Opciones) trata del mismo modo el C del Unix antiguo, con la biblioteca de C de v32c++.
+  carpetas llamadas `inc`, `include` y `src`. Los archivos `.c` junto a los `.cpp` los compila `v32cc` y se unen a
+  ellos, en la medida en que el programa los usa; una cabecera no necesita nada especial para ello. Un archivo `.c` con su propio `main()` se queda fuera. *Compilar C con v32c* (Opciones) trata del mismo modo el C del Unix antiguo, con la biblioteca de C de v32c++.
+- **Objetos y bibliotecas**: los archivos `.v32o` y las bibliotecas `.v32a` del proyecto se enlazan con C y con C++. Los de `v32cc` (`v32cc -c`, `v32cc --archive`) sirven para ambos; para un programa de C++, compílalos con `--target-compat=v32cxx`. Una biblioteca de
+  `v32c++` o `v32c` (`--mklib`) es una lista de archivos fuente, que deben estar en el proyecto donde ella dice. De una biblioteca solo entra lo que el programa necesita. Un objeto junto a su fuente (`calc.v32o`, `calc.c`) no se usa: la fuente se compila de nuevo. El
+  dialecto original no tiene ni unos ni otras.
 - **BASIC**: un proyecto con archivos `.bas` pasa por `V32BASIC -g`, `v32cc` y `v32as`. El programa es `main.bas`, o el único archivo que ningún otro nombra en `'$INCLUDE`.
 - **C#**: un proyecto con archivos `.cs` pasa por `v32cs -g`, con todos juntos, y después por `v32cc` y `v32as`. `--exceptions`, `--alloc=gc` y similares
   van en Opciones.

@@ -184,6 +184,9 @@ El constructor añade a la lista antes de ejecutar v32cc: `--rom-xml-ext`, y `--
 `ide/handover.c` se enlaza también en v32opt, que llama a `execvp()` sobre **sí mismo**: cuando una de las indicaciones del compilador resulta no cumplirse, vuelve a empezar sin ella. El constructor ejecuta v32opt en un bucle mientras
 deje un `obj/next` tras de sí.
 
+v32c++ también se pregunta **a sí mismo** qué archivos de una biblioteca necesita un programa, y lee la respuesta con `popen()`. `ide_popen`, en el mismo archivo, escribe la pregunta en `obj/scan.cmd` y termina la ejecución. El constructor ejecuta v32c++ con esa
+línea de órdenes, guarda lo que imprime en `obj/scan.out` y vuelve a lanzar la primera orden; esta vez `ide_popen` encuentra ahí la respuesta. Ninguno de estos archivos aparece entre lo que produce la compilación.
+
 ## El runtime de v32lua
 
 v32lua lleva su runtime, fragmentos de ensamblador de Vircon32, dentro de su propio ejecutable. En una compilación nativa lo hace con la directiva de ensamblador `.incbin` en `src/runtime_embed.S`. Ese archivo es ensamblador de la máquina anfitriona, y aquí no existe tal ensamblador para WebAssembly. `tools/luaruntime.py` lee el archivo `.S`, toma cada símbolo y el archivo que incluye, y escribe los mismos símbolos en C con `#embed`:
@@ -419,6 +422,7 @@ La afirmación de que el IDE acepta y produce lo mismo que la línea de órdenes
 | `ide.js TOOLS V32CC V32AS FOLDER PACKROM` | todos los proyectos con una definición de ROM bajo FOLDER | cartuchos enteros; necesita Python con Pillow para las texturas nativas |
 | `ide_cs.js TOOLS V32CS V32CC V32AS` | los ejemplos y las pruebas de v32cs | `.vbin` |
 | `ide_cxx.js TOOLS V32CXX V32BASIC V32CC V32AS` | las demos, ejemplos y pruebas de ambos | `.vbin`, o que ambos lo rechacen |
+| `ide_libs.js TOOLS V32CC HEADLESS BIOS` | C junto a C++, objetos (`.v32o`) y bibliotecas (`.v32a`) de ambos compiladores, ejecutados en el emulador sin pantalla | la respuesta correcta en la RAM, o el error correcto |
 | `ide_lua.js TOOLS V32LUA V32AS` | las pruebas y demos de v32lua | ensamblador y `.vbin` |
 | `ide_paths.js TOOLS` | creado en el propio script | que se encuentren los archivos convertidos a los que se cambió el nombre |
 

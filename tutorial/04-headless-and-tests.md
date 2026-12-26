@@ -439,6 +439,7 @@ These are not part of `make test`. The `.js` files run under Node against `build
 | `ide_lua.js TOOLS V32LUA V32AS` | v32lua's tests and demos: identical output |
 | `ide_cs.js TOOLS V32CS V32CC V32AS` | the same for C# |
 | `ide_cxx.js TOOLS V32CXX V32BASIC V32CC V32AS` | the same for C++ and BASIC |
+| `ide_libs.js TOOLS V32CC HEADLESS BIOS` | C beside C++, objects (`.v32o`) and libraries (`.v32a`) of both compilers, run in the headless emulator |
 | `ide_paths.js TOOLS` | which picture or sound a build file converts to which `.vtex` or `.vsnd` |
 | `library.js TOOLS V32REF` | every example of v32ref, built by the IDE's builder |
 | `reader_page.py WEB V32REF` | the tutorials in the IDE and the vi keys, in Chromium |

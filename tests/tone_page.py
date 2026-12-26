@@ -296,10 +296,10 @@ end
     show('start.tone', blank); import_(); check('import replaces the untouched starter', text().startswith('# imported'))
     show('chiptune.tone', chip); import_(); c = compiled()
     names = [i['name'] for i in c['instruments']] if not c['error'] else []
-    check('import appends with names made unique', not c['error'] and text().startswith(chip) and [s['name'] for s in c['songs']][-1] == 'main' and len(names) == len(set(names)) and 'lead2' in names, c['error'])
+    check('import appends with names made unique', not c['error'] and text().startswith(chip) and [s['name'] for s in c['songs']][-1] == 'my_tune' and len(names) == len(set(names)) and 'lead2' in names, c['error'])
     want = ev('t => A.check(t).songs[0].channels.map(c => c.events.map(e => [e[0], e[2], e[3], e[4]]))', made['text'])
     check('... and the song is the same', [[[e[0], e[2], e[3], e[4]] for e in h['events']] for h in c['songs'][-1]['channels']] == want)
-    import_(); c = compiled(); check('twice over', not c['error'] and [s['name'] for s in c['songs']][-2:] == ['main', 'main2'], c['error'])
+    import_(); c = compiled(); check('twice over', not c['error'] and [s['name'] for s in c['songs']][-2:] == ['my_tune', 'my_tune2'], c['error'])
     by('file').set_input_files({'name': 'bad.mid', 'mimeType': 'audio/midi', 'buffer': b'nothing'}); p.wait_for_timeout(300)
     check('a bad MIDI file says so', by('message').is_visible() and 'not a Standard MIDI' in by('message').inner_text(), by('message').inner_text())
     ev('editor.hide()'); check('the editor shows that itself: on.error is not called', ev('got.errors.length') == 0, ev('got.errors'))

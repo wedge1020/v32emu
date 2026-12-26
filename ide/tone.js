@@ -391,6 +391,11 @@ function addSong(text, sfx) {
 // an imported song, its names changed where this file already has them
 // the file that blank() makes, also if it was made in another language: its comments do not count
 const bare = t => t.replace(/^[ \t]*[;#].*$/gm, '').replace(/[ \t]+[;#] .*$/gm, '').replace(/\s+/g, ' '), untouched = t => bare(t) === bare(blank());
+// The importer calls every song `main`. Beside other songs it is better called as its file is
+function songNamed(made, file) {
+  const n = file.replace(/\.[^.]*$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(?=\d)/, 'song_');
+  return n ? made.replace(/^song main\b/m, () => 'song ' + unique(lines(made), n, [])) : made;
+}
 function addImport(text, made) {
   if (!text.trim() || untouched(text)) return made;
   const have = lines(text), got = lines(made), taken = [], names = new Map();
@@ -426,7 +431,7 @@ sfx hurt
 1: @zap o5 l8 c
 end
 `;
-const pure = { make, blank, lines, mml, events, read, write, writeOut, setChannel, setNotes, model, setKey, rename, addInstrument, remove, usedBy, duplicate, setHeader, addChannel, removeChannel, addSong, addImport, needsAsking, canonical, WHOLE };
+const pure = { make, blank, lines, mml, events, read, write, writeOut, setChannel, setNotes, model, setKey, rename, addInstrument, remove, usedBy, duplicate, setHeader, addChannel, removeChannel, addSong, addImport, songNamed, needsAsking, canonical, WHOLE };
 
 // ---- the editor ----
 const COLORS = ['#ffd060', '#5fcde4', '#99e550', '#ff7a6e', '#c79bff', '#ff9f43', '#6e9bff', '#f28fd0'];
@@ -945,7 +950,7 @@ function make(parent, on = {}) {
     try {
       const a = await audio(), r = a.midi(new Uint8Array(await file.arrayBuffer()), file.name.replace(/[^\w.-]/g, '_'), { grid: 16, channels: 8 });
       if (r.error) throw new Error(r.error);
-      const have = new Set(S.doc.songs.map(s => s.name)), text = addImport(S.text, r.text);
+      const have = new Set(S.doc.songs.map(s => s.name)), text = addImport(S.text, !S.text.trim() || untouched(S.text) ? r.text : songNamed(r.text, file.name));
       if (lines(text).insts.length > 64) throw new Error(tr('that would make more than 64 instruments'));
       const fresh = S.text.trim() && !untouched(S.text) ? lines(text).songs.find(s => !have.has(s.name)) : lines(text).songs[0];
       S.pick = null; set(text); if (fresh) pick('song', fresh.name);
