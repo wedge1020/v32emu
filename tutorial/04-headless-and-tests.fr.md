@@ -440,6 +440,7 @@ Ils ne font pas partie de `make test`. Les fichiers `.js` s’exécutent sous No
 | `ide_cs.js TOOLS V32CS V32CC V32AS` | la même chose pour le C# |
 | `ide_cxx.js TOOLS V32CXX V32BASIC V32CC V32AS` | la même chose pour le C++ et le BASIC |
 | `ide_libs.js TOOLS V32CC HEADLESS BIOS` | le C à côté du C++, les objets (`.v32o`) et les bibliothèques (`.v32a`) des deux compilateurs, exécutés dans l’émulateur sans écran |
+| `ide_asm_opt.js TOOLS V32REF HEADLESS BIOS` | les exemples en assembleur de v32ref avec et sans v32opt, exécutés |
 | `ide_paths.js TOOLS` | quelle image ou quel son un fichier de compilation convertit en quel `.vtex` ou `.vsnd` |
 | `library.js TOOLS V32REF` | chaque exemple de v32ref, compilé par le compilateur de l’IDE |
 | `reader_page.py WEB V32REF` | les tutoriels dans l’IDE et les touches de vi, dans Chromium |

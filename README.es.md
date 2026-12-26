@@ -232,6 +232,7 @@ lo crea `tests/baseline.sh V32SIM_BINARY DIR` a partir de dos juegos.
 - `tests/ide_cs.js`: lo mismo para v32cs
 - `tests/ide_cxx.js`: las demos y pruebas de v32c++, y los ejemplos y pruebas de V32BASIC, del mismo modo
 - `tests/ide_libs.js`: C junto a C++, objetos (`.v32o`) y bibliotecas (`.v32a`) de ambos compiladores, ejecutados en el emulador sin pantalla
+- `tests/ide_asm_opt.js`: los ejemplos en ensamblador de v32ref con y sin v32opt, ejecutados
 - `tests/ide_paths.js`: qué imagen o sonido convierte un archivo de compilación en qué `.vtex` o `.vsnd`, nombres iguales en varias carpetas, mapas de baldosas, v32opt
 - `tests/tiles_page.py`: el editor de mapas de baldosas, v32opt con un punto de interrupción, y lo que puede decidir una página, en Chromium
 - `tests/panes_page.py`: los bordes entre los paneles, en Chromium

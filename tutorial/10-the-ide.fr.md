@@ -346,7 +346,7 @@ Toute carte `.tmx` est convertie avant tout cela, quel que soit le langage : ch
 | Compiler le C comme le compilateur d’origine | `v32cc --stock-mode`, un seul fichier source et ce qu’il inclut |
 | Utiliser la bibliothèque C | `v32cc --hosted` |
 | Compiler le C avec v32c | le C de l’ancien Unix, avec la bibliothèque C de v32c++ |
-| Optimiser avec v32opt | non, `-O1`, `-O2`, `-O3` ou `-Os` : `v32opt` entre le compilateur et `v32as` (pas pour l’assembleur) |
+| Optimiser avec v32opt | non, `-O1`, `-O2`, `-O3` ou `-Os` : `v32opt` entre le compilateur et `v32as` (pour l’assembleur : entre le préprocesseur de `v32as` et `v32as`) |
 | Autres options pour v32c, v32c++, V32BASIC, v32lua, v32cs, v32cc, v32as, v32opt | ajoutées à la ligne de commande de cet outil ; des guillemets doubles gardent ensemble un mot contenant des espaces |
 | touches de vi dans l’éditeur | les touches de l’éditeur, pour tous les projets de ce navigateur ([chapitre 12](12-editor-and-projects.fr.md#les-touches-de-vi)) |
 | Supprimer ce projet | le retire avec ses fichiers ; pour un dossier ouvert, seulement l’entrée de la liste |

@@ -346,7 +346,7 @@ Antes de todo esto, sea cual sea el lenguaje, se convierten todos los mapas `.tm
 | Compilar C como el compilador original | `v32cc --stock-mode`, un solo archivo fuente y lo que incluya |
 | Usar la biblioteca de C | `v32cc --hosted` |
 | Compilar C con v32c | C del Unix antiguo, con la biblioteca de C de v32c++ |
-| Optimizar con v32opt | no, `-O1`, `-O2`, `-O3` o `-Os`: `v32opt` entre el compilador y `v32as` (no para ensamblador) |
+| Optimizar con v32opt | no, `-O1`, `-O2`, `-O3` o `-Os`: `v32opt` entre el compilador y `v32as` (en ensamblador: entre el preprocesador de `v32as` y `v32as`) |
 | Más opciones para v32c, v32c++, V32BASIC, v32lua, v32cs, v32cc, v32as, v32opt | se añaden a la línea de órdenes de esa herramienta; las comillas dobles mantienen junta una palabra con espacios |
 | teclas de vi en el editor | las teclas del editor, para todos los proyectos de este navegador ([capítulo 12](12-editor-and-projects.es.md#teclas-de-vi)) |
 | Borrar este proyecto | lo quita junto con sus archivos; en una carpeta abierta, solo la entrada de la lista |

@@ -477,7 +477,7 @@
  "({0} and {1} both have the layer {2}: obj/{3} is from {1}. obj/{4}/{3} is from {0}, whatever other maps there are)": "({0} y {1} tienen ambos la capa {2}: obj/{3} es de {1}. obj/{4}/{3} es de {0}, haya los mapas que haya)",
  "this IDE was made without {0}": "este IDE se hizo sin {0}",
  "this is a program in {0}, and this page builds only {1}": "este es un programa en {0}, y esta página solo compila {1}",
- "(v32opt works on what a compiler makes: assembly is built as it is written)": "(v32opt trabaja sobre lo que produce un compilador: el ensamblador se compila tal como está escrito)",
+ "no: the program as you wrote it": "no: el programa tal como lo escribiste",
  "(this IDE was made without v32opt: built without {0})": "(este IDE se hizo sin v32opt: compilado sin {0})",
  "{0} {1}: {2} are all called that; {3} is used. Give the path in the definition (for example {4}), or convert them in a Make.bat, Make.sh or Makefile": "{0} {1}: {2} se llaman todos así; se usa {3}. Da la ruta en la definición (por ejemplo {4}), o conviértelos en un Make.bat, Make.sh o Makefile",
  "assembly": "ensamblador",

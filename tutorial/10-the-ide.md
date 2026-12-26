@@ -346,7 +346,7 @@ Every `.tmx` map is converted before any of this, whatever the language: each la
 | Compile C as the stock compiler does | `v32cc --stock-mode`, one source file and what it includes |
 | Use the C library | `v32cc --hosted` |
 | Compile C through v32c | old Unix C, with v32c++'s C library |
-| Optimize with v32opt | no, `-O1`, `-O2`, `-O3` or `-Os`: `v32opt` between the compiler and `v32as` (not for assembly) |
+| Optimize with v32opt | no, `-O1`, `-O2`, `-O3` or `-Os`: `v32opt` between the compiler and `v32as` (for assembly: between `v32as`'s preprocessor and `v32as`) |
 | More options for v32c, v32c++, V32BASIC, v32lua, v32cs, v32cc, v32as, v32opt | added to that tool's command line; double quotes keep a word with spaces together |
 | vi keys in the editor | the keys of the editor, for all projects in this browser ([chapter 12](12-editor-and-projects.md#vi-keys)) |
 | Delete this project | removes it and its files; for an opened folder, only the list entry |

@@ -15,6 +15,8 @@
 - IDE: a MIDI file that joins the songs of a `.tone` file is called as the file is, not `main2`. In a file of its own it is still `main`.
 - **`pages.yml` failed when only some of the tools' `main` branches were current**: `tools/fetch.sh -b auto` decides for each tool by itself now, by the version on its `main`. The workflows also build v32as with `READLINE=0`; the 20261207 release believed that readline was there.
 - `tests/tiles_page.py` no longer fails now and then (it asked twice where the program had stopped).
+- **IDE: v32opt for assembly projects too**, if a level is chosen in Options: after v32as's preprocessor, with breakpoints and lines of the files as they are written. New test: `tests/ide_asm_opt.js`.
+- **IDE: a MIDI file's tempo changes are kept**, as `t` commands (v32lua 20261226-dev's importer; before, the first tempo was used throughout).
 
 ## 20261225-dev, seventh build
 - **IDE: Projects…** lists all projects and deletes the ticked ones together; it knows which came from the tutorials, and which of those were changed. Folders on the disk only leave the list.

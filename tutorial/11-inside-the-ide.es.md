@@ -423,6 +423,7 @@ La afirmación de que el IDE acepta y produce lo mismo que la línea de órdenes
 | `ide_cs.js TOOLS V32CS V32CC V32AS` | los ejemplos y las pruebas de v32cs | `.vbin` |
 | `ide_cxx.js TOOLS V32CXX V32BASIC V32CC V32AS` | las demos, ejemplos y pruebas de ambos | `.vbin`, o que ambos lo rechacen |
 | `ide_libs.js TOOLS V32CC HEADLESS BIOS` | C junto a C++, objetos (`.v32o`) y bibliotecas (`.v32a`) de ambos compiladores, ejecutados en el emulador sin pantalla | la respuesta correcta en la RAM, o el error correcto |
+| `ide_asm_opt.js TOOLS V32REF HEADLESS BIOS` | los ejemplos en ensamblador de v32ref con y sin v32opt, ejecutados | las mismas imágenes |
 | `ide_lua.js TOOLS V32LUA V32AS` | las pruebas y demos de v32lua | ensamblador y `.vbin` |
 | `ide_paths.js TOOLS` | creado en el propio script | que se encuentren los archivos convertidos a los que se cambió el nombre |
 

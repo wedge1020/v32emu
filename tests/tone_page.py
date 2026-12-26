@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """tone_page.py [PICTURES_DIR]: the music editor in Chromium, with the real WebAssembly synth (needs playwright; build/ide/v32sound.js)."""
-import json, os, struct, sys
+import json, os, re, struct, sys
 from playwright.sync_api import sync_playwright
 here = os.path.dirname(os.path.abspath(__file__)); ide = os.path.join(here, '..', 'ide'); built = os.path.join(here, '..', 'build', 'ide')
 tools = os.environ.get('V32_TOOLS_SRC', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
@@ -175,6 +175,14 @@ with sync_playwright() as pw:
     made = ev('b => A.midi(new Uint8Array(b), "t.mid", { grid: 16, channels: 8 })', list(midi()))
     check('the generated MIDI file imports', 'text' in made, made)
     same_after_write_out('a MIDI import', made['text'])
+    slower = midi().replace(b'MTrk', b'MTrk', 1); at = slower.index(b'MTrk'); n = struct.unpack('>I', slower[at + 4:at + 8])[0]
+    # 100 BPM at first, 60 after a beat and a half: in a track of its own, as sequencers write it
+    first = b'\0\xff\x51\3' + (600000).to_bytes(3, 'big') + b'\x85\x50' + b'\xff\x51\3' + (1000000).to_bytes(3, 'big') + b'\0\xff\x2f\0'
+    rest = slower[at:].replace(b'\xff\x51\x03', b'\xff\x01\x03'); tracks = int.from_bytes(slower[10:12], 'big') + 1
+    bent = ev('b => A.midi(new Uint8Array(b), "bent.mid", { grid: 16, channels: 8 })', list(slower[:8] + b'\0\1' + tracks.to_bytes(2, 'big') + slower[12:14] + b'MTrk' + struct.pack('>I', len(first)) + first + rest))
+    body = bent.get('text', '').split('song main')[-1].split('\n'); voices = [l for l in body if re.match(r'\s+\d+:', l)]
+    check('tempo changes of a MIDI file are kept, in every line', '\ntempo 100\n' in bent.get('text', '') and 'between 60 and 100 BPM' in bent['text'] and all(' t60 ' in ' '.join(l for l in voices if l.strip().startswith(n + ':')) for n in '1234567'), bent)
+    same_after_write_out('... and it', bent['text'])
     full = [ev('b => A.midi(new Uint8Array(b), "b.mid", { grid: 16, channels: 8 })', list(band(d)))['text'] for d in (False, True)]
     check('more notes than a song can play: every channel is still there', '32 of 52 notes, 8 lines' in full[0] and all('@' + i + ' ' in full[0] for i in ('keys', 'guitar', 'flute', 'bass', 'kick')) and '# channel 10: drums, 4 of 4' in full[0], full[0])
     check('a tune that is there twice is imported once', full[1].split('song main')[1] == full[0].split('song main')[1] and 'channels 13-16 are left out (40 notes)' in full[1], full[1])

@@ -86,7 +86,8 @@ instruments afterwards. **Save as WAV** renders the chosen song once, to a 16-bi
 Every MIDI channel gets its own instrument and, while there are enough of the 8 channels of a song, a channel of its own: drums and the
 bass first, then the busiest. Where more than 8 notes sound at once, the inner notes of chords and small percussion are left out first;
 the editor says so, and comments above the song count the notes of each MIDI channel. Some files made for Windows 3.x hold the same
-tune twice, on channels 1 to 10 and 13 to 16; the second one is left out.
+tune twice, on channels 1 to 10 and 13 to 16; the second one is left out. Where the file changes its tempo, every channel gets a `t` command
+(`t90`), on the grid of 16ths; a slow ritardando can give many.
 
 ## The sound editor
 

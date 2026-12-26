@@ -291,6 +291,17 @@ function sources(files, name, program) {              // program: the file that 
   return { all, kind, own, main, plusplus, cs, cxx, bas, c, lua, language: cs.length ? 'cs' : cxx.length ? 'cpp' : bas.length ? 'bas' : c.length ? 'c' : lua.length ? 'lua' : kind('asm').length ? 'asm' : '' };
 }
 
+// `# 12 "ship.asm"` of v32as -E (the next line is that one, and so on) as `;@src ship.asm:12`, which v32opt keeps and v32as -g reads
+function sourceMarks(t) {
+  const out = []; let file = '', line = 0, last = '';
+  for (const l of t.split('\n')) {
+    const m = /^# (\d+) "(.*)"/.exec(l);
+    if (m) { line = +m[1]; file = m[2]; continue; }
+    if (/^\s*[^\s;%]/.test(l)) { const here = `;@src ${file}:${line}`; if (here !== last) out.push(last = here); }
+    out.push(l); line++;
+  }
+  return new TextEncoder().encode(out.join('\n'));
+}
 const LEVELS = ['-O1', '-O2', '-O3', '-Os'];             // of v32opt
 async function build({ name, files, options: chosen = {}, only, products }, tools, decodeAudio) {
   const options = { ...chosen, stock: chosen.stock ?? forStock(files), v32c: chosen.v32c ?? forV32c(files) };
@@ -325,8 +336,8 @@ async function build({ name, files, options: chosen = {}, only, products }, tool
     for (const m in mapped) if (!files[m]) input[m] = mapped[m];
     // the optimizer: a level in Options, or -O2 among the options of v32cs, v32cc or V32BASIC as on their command lines
     const typed = (options.typed === false ? [] : words([options.cs, options.cc, options.cxx, options.bas, options.lua].join(' '))).filter(o => LEVELS.includes(o)).pop(), level = LEVELS.includes(options.optimize) ? options.optimize : typed;
-    const optimize = level && language && language !== 'asm' && tools.opt ? level : '', free = s => words(s).filter(o => !LEVELS.includes(o) && o !== '-O' && o !== '-O0'), hints = optimize ? ['--emit-hints'] : [];
-    if (level && !optimize) log.push(language === 'asm' ? tr('(v32opt works on what a compiler makes: assembly is built as it is written)') : tr('(this IDE was made without v32opt: built without {0})', level));
+    const optimize = level && language && tools.opt ? level : '', free = s => words(s).filter(o => !LEVELS.includes(o) && o !== '-O' && o !== '-O0'), hints = optimize ? ['--emit-hints'] : [];
+    if (level && !optimize) log.push(tr('(this IDE was made without v32opt: built without {0})', level));
     const bios = own && definition(own.x).bios ? ['-b'] : [];
     // Objects and libraries of the project: v32cc's (.v32o, .v32a: compiled) and v32c++'s (.v32a: a list of source files)
     const starts = (f, s) => text(files[f].subarray(0, s.length)) === s, hasSource = f => all.some(g => /^(c|cc|cpp|cxx)$/.test(extension(g)) && stem(g) === stem(f));
@@ -445,6 +456,18 @@ async function build({ name, files, options: chosen = {}, only, products }, tool
       assembly = a.length === 1 ? a[0] : a.find(f => f === options.main) || a.find(f => /^main\.asm$/i.test(nameOf(f))) || a.find(f => stem(nameOf(f)) === base);
       if (!assembly) throw new Wrong(tr('several .asm files: call the one to build main.asm'));
     }
+    let checked = null, beside = [];                    // an assembly project that is optimized: what v32as made of it as it is written
+    if (optimize && language === 'asm') {               // v32opt knows no macros and conditions: it gets the text after v32as's preprocessor, each line marked with where it is from
+      const pre = `obj/${base}.pre.asm`, go = async args => { log.push('v32as ' + args.join(' ')); const r = await run(tools.as, args, made, tools.sdk); log.push(...r.said); messages.push(...understand(r.said)); return r; };
+      checked = await go(['-g', ...bios, ...words(options.as), assembly, '-o', `obj/${base}.vbin`, `--rom-xml=obj/${base}.xml`, '--no-build-scripts']);
+      if (checked.status !== 0 || !checked.files[`obj/${base}.vbin`]) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', 'v32as', checked.status)); return result; }
+      const had = messages.length, r = await go(['-E', '--keep-locals', ...bios, ...words(options.as), assembly, '-o', pre]);
+      messages.length = had;                             // the same warnings again
+      if (r.status !== 0 || !r.files[pre]) { fail(tr('{0} failed ({1})', 'v32as', r.status)); return result; }
+      made = { ...checked.files, [`obj/${base}.asm`]: sourceMarks(text(r.files[pre])) };
+      beside = [...new Set([...text(r.files[pre]).matchAll(/^# \d+ "(.*)\/[^\/"]*"/gm)].map(m => m[1]))].flatMap(d => ['-I', d]);      // a data file is looked for beside the source that names it, and the text is in obj/ now
+      delete made[`obj/${base}.vbin`]; assembly = `obj/${base}.asm`;
+    }
     if (optimize) {
       const plain = `obj/${base}.unopt.asm`, said = [];
       made = { ...made, [plain]: made[assembly] };
@@ -461,10 +484,10 @@ async function build({ name, files, options: chosen = {}, only, products }, tool
       made = { ...made, [assembly]: r.files[assembly] };
       for (const f in made) if (f.startsWith(assembly + '.')) delete made[f];                // v32cc's line tables, of the text before; v32as makes them anew from the ;@src marks
     }
-    const args = ['-g', ...bios, ...words(options.as), assembly, '-o', `obj/${base}.vbin`, ...(made !== input ? [] : [`--rom-xml=obj/${base}.xml`]), '--no-build-scripts'];
+    const args = ['-g', ...bios, ...words(options.as), ...beside, assembly, '-o', `obj/${base}.vbin`, ...(made !== input ? [] : [`--rom-xml=obj/${base}.xml`]), '--no-build-scripts'];
     log.push('v32as ' + args.join(' '));
     const r = await run(tools.as, args, made, tools.sdk);
-    log.push(...r.said); messages.push(...understand(r.said));
+    log.push(...r.said); messages.push(...understand(r.said).filter(m => !checked || m.kind === 'error'));        // the warnings came the first time
     if (r.status !== 0 || !r.files[`obj/${base}.vbin`]) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', 'v32as', r.status)); return result; }
     // v32lua names the definition after the source and puts it in the project's folder, with the paths as they were written
     const at = own ? own.f : byLua || byCxx ? Object.keys(made).find(f => extension(f) === 'xml' && !files[f] && !/Opt\.xml$/.test(f) && /<rom-definition/.test(text(made[f]))) : `obj/${base}.xml`;

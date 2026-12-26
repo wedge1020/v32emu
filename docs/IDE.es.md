@@ -162,7 +162,9 @@ Un enlace a `lab1/main.c` en `lab1.md` abre entonces ese proyecto. `tools/librar
   al navegador, y no todos los navegadores los conocen todos.
 - **Optimización**: *Optimizar con v32opt*, en Opciones, pone `v32opt` entre el compilador y `v32as`, con el nivel elegido allí; los compiladores escriben entonces sus indicaciones para él (`--emit-hints`). `-O2` y
   similares escritos entre las opciones de un compilador significan lo mismo. Los puntos de interrupción, la ejecución paso a paso y las variables funcionan también en el programa optimizado, en la medida en que las líneas aún existan. Los scripts de compilación de la línea de órdenes producen los dos
-  cartuchos, `NAME.v32` y `NAMEOpt.v32`; el IDE produce el que hayas elegido. Los proyectos en ensamblador se ensamblan tal como están escritos.
+  cartuchos, `NAME.v32` y `NAMEOpt.v32`; el IDE produce el que hayas elegido.
+  Un proyecto en ensamblador también se optimiza si eliges un nivel: `v32as` lo ensambla tal como está escrito, para sus mensajes, y después expande sus macros (`v32as -E --keep-locals`) para `v32opt`. No esperes mucho con código escrito a mano. Solo las rutinas
+  llamadas `__function_NOMBRE` se eliminan o se ponen en el lugar de sus llamadas, y un programa que mide sus propios ciclos, calcula direcciones de código o se modifica a sí mismo puede comportarse de otro modo.
 - **Mapas de baldosas**: `#tilemap` y sus equivalentes nombran una capa de un archivo `.tmx` (ver más abajo). Para las líneas `embedded` y `datafile`, cada capa está también tal como la escribe `tiled2vircon`: `obj/LAYER.vmap`, la
   carpeta que un archivo de compilación del proyecto le dé a `tiled2vircon`, y `obj/MAP/LAYER.vmap`, que mantiene separado lo que varios mapas llaman igual.
 - **El mismo nombre en varias carpetas** (`a/ball.png`, `b/ball.png`): el código fuente que nombra los archivos (`#texture A "a/ball.png"`) obtiene siempre los correctos. Una `<rom-definition>` que solo dice `obj/ball.vtex` vale para los dos. Entonces

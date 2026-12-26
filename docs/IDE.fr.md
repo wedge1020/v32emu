@@ -162,7 +162,9 @@ Un lien vers `lab1/main.c` dans `lab1.md` ouvre alors ce projet. `tools/library.
   navigateur, et tous les navigateurs ne les connaissent pas tous.
 - **Optimisation** : *Optimiser avec v32opt*, dans Options, place `v32opt` entre le compilateur et `v32as`, au niveau qui y est choisi ; les compilateurs écrivent alors leurs indications pour lui (`--emit-hints`). `-O2` et
   les options semblables tapées parmi les options d’un compilateur veulent dire la même chose. Les points d’arrêt, l’exécution pas à pas et les variables fonctionnent aussi dans le programme optimisé, dans la mesure où les lignes existent encore. Les scripts de compilation de la ligne de commande produisent les deux
-  cartouches, `NAME.v32` et `NAMEOpt.v32` ; l’IDE produit celle que vous avez choisie. Les projets en assembleur sont assemblés tels qu’ils sont écrits.
+  cartouches, `NAME.v32` et `NAMEOpt.v32` ; l’IDE produit celle que vous avez choisie.
+  Un projet en assembleur est optimisé lui aussi si vous choisissez un niveau : `v32as` l’assemble tel qu’il est écrit, pour ses messages, puis développe ses macros (`v32as -E --keep-locals`) pour `v32opt`. N’attendez pas beaucoup d’un code écrit à la main. Seules les routines
+  nommées `__function_NOM` sont supprimées ou mises à la place de leurs appels, et un programme qui mesure ses propres cycles, calcule des adresses de code ou se modifie lui-même peut se comporter autrement.
 - **Cartes de tuiles** : `#tilemap` et ses équivalents nomment un calque d’un fichier `.tmx` (voir plus bas). Pour les lignes `embedded` et `datafile`, chaque calque est aussi là tel que `tiled2vircon` l’écrit : `obj/LAYER.vmap`, le
   dossier qu’un fichier de compilation du projet donne à `tiled2vircon`, et `obj/MAP/LAYER.vmap`, qui tient séparé ce que plusieurs cartes appellent du même nom.
 - **Le même nom dans plusieurs dossiers** (`a/ball.png`, `b/ball.png`) : les sources qui nomment les fichiers (`#texture A "a/ball.png"`) obtiennent toujours les bons. Une `<rom-definition>` qui dit seulement `obj/ball.vtex` convient aux deux. Ce sont alors

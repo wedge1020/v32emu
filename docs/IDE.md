@@ -162,7 +162,9 @@ A link to `lab1/main.c` in `lab1.md` then opens that project. `tools/library.py`
   is asked, and not every browser knows them all.
 - **Optimizing**: *Optimize with v32opt* in Options puts `v32opt` between the compiler and `v32as`, with the level chosen there; the compilers then write their hints for it (`--emit-hints`). `-O2` and the
   like typed among the options of a compiler mean the same. Breakpoints, stepping and variables work in the optimized program too, as far as the lines still exist. The build scripts of the command line make both
-  cartridges, `NAME.v32` and `NAMEOpt.v32`; the IDE makes the one you chose. Assembly projects are assembled as they are written.
+  cartridges, `NAME.v32` and `NAMEOpt.v32`; the IDE makes the one you chose.
+  An assembly project is optimized too if you choose a level: `v32as` assembles it as it is written, for its messages, and then expands its macros (`v32as -E --keep-locals`) for `v32opt`. Do not expect much of code that was written by hand. Only routines
+  called `__function_NAME` are removed or put in place of their calls, and a program that measures its own cycles, computes addresses of code or changes itself can behave differently.
 - **Tile maps**: `#tilemap` and its likes name a layer of a `.tmx` file (below). For `embedded` and `datafile` lines each layer is also there as `tiled2vircon` writes it: `obj/LAYER.vmap`, the
   folder that a build file of the project gives `tiled2vircon`, and `obj/MAP/LAYER.vmap`, which keeps apart what several maps call the same.
 - **The same name in several folders** (`a/ball.png`, `b/ball.png`): sources that name the files (`#texture A "a/ball.png"`) always get the right ones. A `<rom-definition>` that only says `obj/ball.vtex` fits both. Then the

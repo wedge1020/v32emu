@@ -423,6 +423,7 @@ The claim that the IDE accepts and produces what the command line does is checke
 | `ide_cs.js TOOLS V32CS V32CC V32AS` | v32cs's samples and tests | `.vbin` |
 | `ide_cxx.js TOOLS V32CXX V32BASIC V32CC V32AS` | demos, samples and tests of both | `.vbin`, or refused by both |
 | `ide_libs.js TOOLS V32CC HEADLESS BIOS` | C beside C++, objects (`.v32o`) and libraries (`.v32a`) of both compilers, run in the headless emulator | the right answer in RAM, or the right error |
+| `ide_asm_opt.js TOOLS V32REF HEADLESS BIOS` | v32ref's assembly examples with and without v32opt, played | the same pictures |
 | `ide_lua.js TOOLS V32LUA V32AS` | v32lua's tests and demos | assembly and `.vbin` |
 | `ide_paths.js TOOLS` | made in the script | that renamed converted files are found |
 
