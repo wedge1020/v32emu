@@ -8,6 +8,7 @@
 #include "v32debug.h"
 #undef VERSION                                     // v32sim's, from its headers
 #include "version.h"
+#include "built.h"
 
 static FILE *stats;
 
@@ -125,7 +126,7 @@ int main(int argc, char **argv)
         case RELOAD: reload = atoi(optarg); break;
         case PAINT: paint = 1; break;                  // paint every frame, as a window would
         case HOSTMATH: v32_set_host_math(1); break;
-        case SHOWVERSION: printf("v32emu-headless " VERSION "\n"); return 0;
+        case SHOWVERSION: printf("v32emu-headless " VERSION "\nv32sim %s\n%s\n", built_v32sim(), built_with()); return 0;
         case TURBO: v32_set_frame_cycles(2 * V32_MAXCYC); break;
         case PORT: pad_input_port = (uint8_t)atoi(optarg); break;
         case TRACE: trace = optarg; break;

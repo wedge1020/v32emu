@@ -35,6 +35,7 @@ make install                # or for you alone: ~/bin and ~/.local/lib/v32emu/
 make test                   # a short test that needs nothing else
 make dist                   # a zip as the releases have it
 make release-build          # this system's package from start to end, tested, as the release workflow makes it
+make release-build TARGET=all   # the packages for Windows and Linux, compiled here with Zig (docs/BUILD.md)
 cmake -S . -B build/cmake && cmake --build build/cmake     # the programs with CMake instead (docs/BUILD.md)
 
 make sdl3-web               # once: SDL3 for the web, with Emscripten, into ~/sdl3-web (SDL3_WEB=PREFIX: elsewhere). The SDL3 of Homebrew or the system is not for this

@@ -421,6 +421,8 @@ build/dist/v32emu-VERSION-linux-x86_64.zip is ready. Into the release on GitHub:
 
 It compiles into `build/release` and leaves what `make` has built alone. The tests run twice: on the new programs, and on those that come out of the zip again. `SDL3=` spares it the time to make an SDL3 of its own, which it otherwise keeps in `~/.cache/v32emu`. `make release-upload` asks `gh` for the release `vVERSION`, which must exist; `gh auth login` first. `WITHOUT_IDE=1` makes a package without the IDE, for a machine without Emscripten.
 
+**For other systems**, `make release-build TARGET=windows-x86_64` (or `linux-x86_64`, `linux-arm64`, `windows-arm64`, `all`) compiles their packages on this computer with Zig: [chapter 2](02-building.md#other-systems-with-zig). They are tried out only as far as this computer can run them, so for a release the workflow's packages, each tested on its own system, are the ones to prefer.
+
 The two steps can be made one by one, without those tests:
 
 ```sh

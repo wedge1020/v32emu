@@ -431,6 +431,8 @@ static const struct { const char *en, *es, *fr; } texts[] = {
     { "Record a V32TRACE (F7)",
       "Grabar un V32TRACE (F7)",
       "Enregistrer un V32TRACE (F7)" },
+    { "Compiled with", "Compilado con", "Compilé avec" },
+    { " (compiled with %d.%d.%d)", " (compilado con %d.%d.%d)", " (compilé avec %d.%d.%d)" },
     { "Your files:",
       "Tus archivos:",
       "Vos fichiers :" },

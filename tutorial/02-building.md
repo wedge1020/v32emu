@@ -35,6 +35,7 @@ library. For this chapter macOS, Windows and the BSDs were not tried; the projec
   - [What gets rebuilt](#what-gets-rebuilt)
 - [Version, archive, clean, langcheck](#version-archive-clean-langcheck)
 - [Windows](#windows)
+- [Other systems, with Zig](#other-systems-with-zig)
 - [macOS and BSD](#macos-and-bsd)
 - [Troubleshooting](#troubleshooting)
 - [Try it](#try-it)
@@ -426,6 +427,55 @@ make CC=x86_64-w64-mingw32-gcc SDL3=$HOME/sdl3-win
 
 The installed program looks for the stock emulator's BIOS in `C:/Program Files/Vircon32`, and also in `../Emulator/Bios/` from its own folder. Your files are in `%APPDATA%\v32tools\v32emu\`. `serial:stdio` is not there. The cross-compiled program gave the same pictures, sound, RAM and memory cards as on Linux under Wine; it has not been run on Windows itself.
 
+## Other systems, with Zig
+
+On one computer you can make the packages for others: on a Mac those for Windows and Linux, for instance. A compiler for another system needs that system's headers and libraries as well. [Zig](https://ziglang.org) brings a C compiler (clang) with the C libraries of Windows and Linux in one download, called as `zig cc`.
+
+```sh
+brew install zig cmake pkg-config zstd                   # on a Mac; or: pip install ziglang, and ZIG="python3 -m ziglang" behind make
+make release-build TARGET=windows-x86_64
+make release-build TARGET="linux-x86_64 linux-arm64"
+make release-build TARGET=all WEBFILES=v32emu-VERSION-web.zip
+```
+
+`TARGET` is `windows-x86_64`, `windows-arm64`, `linux-x86_64` or `linux-arm64` (a Raspberry Pi with a 64-bit system, too), several of them, or `all`. The zips come into `build/dist/`, with the IDE in them as in this system's own package; `make release-upload` takes them all along.
+
+```console
+$ make release-build TARGET=windows-x86_64
+== zig and SDL3 for windows-x86_64
+SDL3 with zig 0.17.1, once, into ~/.cache/v32emu/cross/sdl3-3.4.22-windows-x86_64-zig0.17.1 (some minutes; ...)
+== v32emu-VERSION-windows-x86_64
+...
+== the tests
+NOT RUN: there is no Wine here
+...
+build/dist/v32emu-VERSION-windows-x86_64.zip is ready. Into the release on GitHub: make release-upload
+```
+
+What happens, in order:
+
+1. `tools/zig-tools.sh` writes small scripts named like an ordinary cross-compiler, `x86_64-windows-gnu-gcc`, `-ar`, `-windres` and so on, each of which calls Zig. The Makefile and CMake then need to know nothing of Zig.
+2. For Linux, `tools/linux-headers.py` fetches the headers of X11, Wayland, PipeWire, ALSA and the rest from the packages of Ubuntu 22.04, checked against known sums, and compiles `wayland-scanner` if there is none. SDL3 needs the headers only: the libraries themselves it loads when the program runs. Windows needs nothing here.
+3. `tools/cross.sh` builds SDL3 with these, as a static library.
+4. `tools/release-build.sh` builds v32emu, looks at what it needs beside it, and makes the zip.
+
+Steps 1 to 3 take some minutes the first time. What they make stays in `~/.cache/v32emu/cross` (`SDL3_KEEP=` for another place) and is made anew for another version of Zig or SDL3. If something is wrong with it, delete that folder.
+
+**A program for another system is not tried out, unless this computer can run it**: Windows x86_64 with [Wine](https://www.winehq.org), Linux of the other processor on Linux with `qemu-user` and that processor's C library (Debian: `qemu-user libc6-arm64-cross`). Then the smoke test runs, on the program and on the one in the zip, and compares pictures, sound and memory; the program with its window is not started. Otherwise the script says **NOT TRIED OUT** at the end. Start such a package once on its system before you give it to others.
+
+- `GLIBC=2.31`, the default, is the oldest C library that the Linux programs run with: Debian 11 and Ubuntu 20.04 have it. The packages of the release workflow need Debian 12's.
+- Only the four targets above. A macOS program needs Apple's own headers, so it has to be made on a Mac; OpenBSD and the 32-bit Raspberry Pi are left to the workflow.
+- The Windows programs use the C library that Windows 10 and later have built in.
+
+To compile for another system without making a package, for a quick look:
+
+```sh
+sh tools/cross.sh windows-x86_64 ~/.cache/v32emu/cross   # its last two lines: CC=... and SDL3=...
+make CC=... SDL3=... AR=...-ar N=build/windows           # AR: as CC, with -ar in place of -gcc
+```
+
+Tried with Zig 0.17.1 on Linux: Windows x86_64 under Wine, Linux x86_64, and Linux arm64 under QEMU gave the same pictures, sound and memory as the program made with gcc. Windows arm64 was compiled, not run. **A Mac as the computer that compiles was not tried for this chapter.**
+
 ## macOS and BSD
 
 **Nothing in this section was tested for this chapter.**
@@ -448,6 +498,11 @@ The installed program looks for the stock emulator's BIOS in `C:/Program Files/V
 | `video: No available video device` when starting | no display (an ssh session without forwarding), or SDL was built without the X11 and Wayland headers. Use the headless program on a server |
 | `no sound: ...` | the same for audio; the program runs without sound |
 | odd link errors after switching compiler or `OPT` | `make clean` |
+| gray blocks in place of accented letters | v32emu before 20261226 with SDL 3.4.0 to 3.4.20: a mistake in SDL's font. A newer v32emu draws these letters itself |
+| `cross.sh: no Zig here` | `brew install zig`, or `pip install ziglang` and `make ... ZIG="python3 -m ziglang"` |
+| `linux-headers.py: ... does not come` | no network, or a mirror that is down: `UBUNTU=https://ADDRESS/ubuntu` names another |
+
+**To say what a program was made of**, for a report of an error: `--version`, or **Options** in the menu, which has it on Windows too, where a program with a window has no standard output. Both name v32sim, SDL3 (the one that runs, and the one it was compiled with if that is another) and the compiler; Options also names the drivers that SDL uses for the window, the drawing and the sound.
 
 ## Try it
 

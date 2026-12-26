@@ -3,6 +3,7 @@
 #include "panel.h"
 #include "v32core.h"
 #include "lang.h"
+#include "text.h"
 
 enum { REGISTERS, MEMORY, PORTS, LOAD, PAGES };
 static int      page;
@@ -69,7 +70,7 @@ static double percentile95(const figure *f)
 }
 
 static void color(uint32_t rgb) { SDL_SetRenderDrawColor(ren, rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255); }
-static void at(int x, int y, uint32_t rgb, const char *text) { color(rgb); SDL_RenderDebugText(ren, V32_WIDTH + 4 + x * 8, 5 + y * ROW, text); }
+static void at(int x, int y, uint32_t rgb, const char *text) { color(rgb); text_draw(ren, V32_WIDTH + 4 + x * 8, 5 + y * ROW, text); }
 static void cut(char *s)                 // after 41 letters: UTF-8, so not always 41 bytes
 {
     for (int n = 0; *s; s++) if ((*s & 0xC0) != 0x80 && n++ == 41) { *s = 0; return; }
@@ -239,7 +240,7 @@ void panel_corner(SDL_Renderer *renderer, host_load host, int corner, int top, i
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 170);
     SDL_RenderFillRect(ren, &box);
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
-    for (int i = 0; i < n; i++) { color(out[i].rgb); SDL_RenderDebugText(ren, box.x + 3, box.y + 3 + i * ROW, out[i].t); }
+    for (int i = 0; i < n; i++) { color(out[i].rgb); text_draw(ren, box.x + 3, box.y + 3 + i * ROW, out[i].t); }
 }
 
 bool panel_key(SDL_Keycode k)

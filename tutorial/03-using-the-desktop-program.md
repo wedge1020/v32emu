@@ -103,7 +103,7 @@ line is discarded in that case: drop the BIOS, then the cartridge.
 | `--host-math` | float instructions as this computer does them |
 | `--turbo` | up to 500000 cycles a frame, twice what the console has ([turbo](#turbo)) |
 | `--ide [FOLDER...]` | the IDE in your browser, with these folders as projects ([docs/IDE.md](../docs/IDE.md#on-your-own-computer-v32emu---ide)). With it: `--no-browser`, `--ide-port=N`, `--ide-files=DIR` |
-| `--version` | print the version and end |
+| `--version` | print the versions of v32emu, of the v32sim inside it, of SDL3 and of the compiler, and end. **Options** in the menu shows them too |
 | `--v32kbd[=PORT]` | a v32io keyboard on gamepad port `PORT`, 0 to 3, default 2 |
 | `--v32mouse[=PORT]` | a v32io mouse on port `PORT`, default 3 |
 | `--mouse-counts=N` | how far the real mouse moves for one step of the v32mouse, 1 to 16, default 2 |

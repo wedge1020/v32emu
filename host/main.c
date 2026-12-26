@@ -19,6 +19,8 @@
 #include "console.h"
 #include "v32debug.h"
 #include "lang.h"
+#include "text.h"
+#include "built.h"
 #ifndef __EMSCRIPTEN__
 #include "files.h"
 #include "menu.h"
@@ -1148,6 +1150,7 @@ static void show_corner(int where)
     set_setting_int("load.last", last_corner);
 }
 
+static const char *sdl_version(void);
 static void options_build(void)
 {
     static const char *const corners[] = { T_("no"), T_("top left"), T_("top right"), T_("bottom left"), T_("bottom right") };
@@ -1162,7 +1165,13 @@ static void options_build(void)
     if (features & F_TRACE) menu_add(TRACE, cart_name[0] ? 0 : MENU_OFF, T("Record a V32TRACE (F7)"), on_off(trace_recording()));
     menu_add(-1, MENU_TEXT, "", "");
     menu_add(-1, MENU_TEXT, T("Your files:"), files_home(""));
-    menu_add(-1, MENU_TEXT, "v32emu", VERSION);
+    char t[80];
+    SDL_snprintf(t, sizeof t, "%s, v32sim %s", VERSION, built_v32sim());
+    menu_add(-1, MENU_TEXT, "v32emu", t);
+    const char *video = SDL_GetCurrentVideoDriver(), *drawn = SDL_GetRendererName(renderer), *sound = SDL_GetCurrentAudioDriver();
+    SDL_snprintf(t, sizeof t, "%s: %s, %s, %s", sdl_version(), video ? video : "-", drawn ? drawn : "-", sound ? sound : "-");
+    menu_add(-1, MENU_TEXT, "SDL", t);
+    menu_add(-1, MENU_TEXT, T("Compiled with"), built_with());
 }
 static void options_act(int id, int turn)
 {
@@ -1263,14 +1272,23 @@ static void choose_language(int argc, char **argv)
     lang_use(name);
 }
 
+// the SDL3 that runs; and the one it was compiled with, where that is another (a DLL or the system's own)
+static const char *sdl_version(void)
+{
+    static char t[64];
+    int v = SDL_GetVersion();
+    SDL_snprintf(t, sizeof t, "%d.%d.%d", SDL_VERSIONNUM_MAJOR(v), SDL_VERSIONNUM_MINOR(v), SDL_VERSIONNUM_MICRO(v));
+    if (v != SDL_VERSION) SDL_snprintf(t + SDL_strlen(t), sizeof t - SDL_strlen(t), T(" (compiled with %d.%d.%d)"), SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_MICRO_VERSION);
+    return t;
+}
 SDL_AppResult SDL_AppInit(void **state, int argc, char **argv)
 {
     (void)state;
     for (int i = 1; i < argc; i++) if (!SDL_strcmp(argv[i], "--version")) {
 #ifdef SDL_PLATFORM_WINDOWS
-        SDL_Log("v32emu " VERSION);                    // a program with a window has no standard output there; SDL finds the console it was started from
+        SDL_Log("v32emu " VERSION "\nv32sim %s\nSDL %s\n%s", built_v32sim(), sdl_version(), built_with());                    // a program with a window has no standard output there; SDL finds the console it was started from
 #else
-        printf("v32emu " VERSION "\n");
+        printf("v32emu " VERSION "\nv32sim %s\nSDL %s\n%s\n", built_v32sim(), sdl_version(), built_with());
 #endif
         return SDL_APP_SUCCESS;
     }
@@ -1552,14 +1570,14 @@ SDL_AppResult SDL_AppIterate(void *state)
 #endif
     if (trace_recording()) {
         SDL_SetRenderDrawColor(renderer, 255, 64, 64, 255);
-        SDL_RenderDebugText(renderer, V32_WIDTH - 28, 4, "REC");
+        text_draw(renderer, V32_WIDTH - 28, 4, "REC");
     }
     if (SDL_GetTicks() < notice_until) {
         SDL_FRect bar = { 0, V32_HEIGHT - 14, V32_WIDTH, 14 };
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderFillRect(renderer, &bar);
         SDL_SetRenderDrawColor(renderer, 255, 208, 96, 255);
-        SDL_RenderDebugText(renderer, 4, V32_HEIGHT - 11, notice);
+        text_draw(renderer, 4, V32_HEIGHT - 11, notice);
     }
 #ifndef __EMSCRIPTEN__
     menu_draw(renderer, VIEW_W, VIEW_H);

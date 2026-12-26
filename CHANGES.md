@@ -6,6 +6,9 @@
   memory. `ide/bytes.js`; left out by `WITHOUT=bytes`. `data-options`, `data-defaults` and `data-fixed` know it as `products`. New test: `tests/bytes_page.py`.
 - **`make archive` and `make clean` remove the older archives**: `../v32emu-project-` with eight digits. Others stay.
 - **Windows: `make CC=gcc` links with MSYS2's own SDL3 package** (`mingw-w64-ucrt-x86_64-sdl3`); it stopped at undefined references such as `CoCreateInstance`, and needed `PCSTATIC=--static`. CMake takes the static SDL3 there too, so that `v32emu.exe` needs no `SDL3.dll`.
+- **Accented letters in the menu and the debug panel** no longer turn into gray blocks with SDL 3.4.0 to 3.4.20, which many systems' packages are: v32emu draws them itself (`host/text.c`). The cause is a mistake in SDL's own font, corrected in 3.4.22.
+- **`make release-build TARGET=windows-x86_64`** (`windows-arm64`, `linux-x86_64`, `linux-arm64`, several, or `all`) makes the packages of other systems on this one, a Mac for instance, with `zig cc`. New: `tools/cross.sh`, `tools/zig-tools.sh`, `tools/linux-headers.py`; docs/BUILD.md and chapter 2 of the tutorial.
+- **What it was made of**: `--version` and Options in the menu also name v32sim, SDL3 and the compiler, Options the drivers that SDL uses as well.
 
 ## 20261225-dev, seventh build
 - **IDE: Projects…** lists all projects and deletes the ticked ones together; it knows which came from the tutorials, and which of those were changed. Folders on the disk only leave the list.

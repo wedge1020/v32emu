@@ -4,12 +4,14 @@
 #   WEBFILES=     the IDE's pages for `v32emu --ide`: a folder, or v32emu-VERSION-web.zip of the same release. Without it `make web ide` makes them
 #                 (or, where Emscripten or its SDL3 is missing, build/web is taken as it is). WITHOUT_IDE=1: a package without them
 #   MAC_ARCH=     on a Mac: x86_64 or arm64, if not this Mac's own. The tests of x86_64 need Rosetta on an arm64 Mac
+#   CROSS=        a package for another system, compiled here by Zig: windows-x86_64, windows-arm64, linux-x86_64, linux-arm64 (`make release-build TARGET=`; tools/cross.sh).
+#                 What this computer cannot run is not tried out: with Wine for Windows, or qemu-user for the other Linux, it is
 #   SDL3_KEEP=    where the SDL3 made for this is kept for the next time (default ~/.cache/v32emu); SDL3=PREFIX: that one, made by tools/sdl3-native.sh
 #   VERSION=      what the workflow expects the version to be
 # Objects go into build/release; what `make` has built is left alone.
 set -e
 cd "$(dirname "$0")/.."
-MAKE=${MAKE:-make} CC=${CC:-cc} N=build/release
+MAKE=${MAKE:-make} CC=${CC:-cc} N=build/release${CROSS:+-$CROSS} KEEP=${SDL3_KEEP:-$HOME/.cache/v32emu}
 say() { printf '\n== %s\n' "$*"; }
 stop() { echo "release-build: $*" >&2; exit 1; }
 need() { for t in "$@"; do command -v "$t" >/dev/null || stop "$t is needed, and is not here"; done; }
@@ -22,8 +24,27 @@ case $(uname -s) in
     *) OS=$(uname -s | tr A-Z a-z) ;;
 esac
 ARCH=$(uname -m | sed 's/^aarch64$/arm64/; s/^amd64$/x86_64/; s/^armv7.*/armv7-rpi/')
-CMAKE_OPTIONS=
-case $OS in
+CMAKE_OPTIONS= RUN= CANNOT=
+# HERE: this system. RUN: what runs the programs, CANNOT: why nothing does
+if [ -n "$CROSS" ]; then
+    HERE=$OS-$ARCH OS=${CROSS%%-*} ARCH=${CROSS#*-} EXE=
+    [ $OS = windows ] && EXE=.exe
+    say "zig and SDL3 for $CROSS"
+    ZIG=${ZIG:-zig} sh tools/cross.sh "$CROSS" "$KEEP/cross"
+    TOOLS=$(ZIG=${ZIG:-zig} sh tools/cross.sh "$CROSS" "$KEEP/cross" | tail -n 2)
+    CC=$(echo "$TOOLS" | sed -n 's/^CC=//p') SDL3=$(echo "$TOOLS" | sed -n 's/^SDL3=//p')
+    case $CROSS in
+        "$HERE") ;;
+        windows-x86_64) RUN=$(command -v wine || command -v wine64 || true); [ -n "$RUN" ] || CANNOT="there is no Wine here" ;;
+        windows-*) CANNOT="nothing here runs programs of Windows on ARM" ;;
+        *) [ $HERE = "linux-${HERE#linux-}" ] && RUN=$(command -v "qemu-$(echo $ARCH | sed s/arm64/aarch64/)" || command -v "qemu-$(echo $ARCH | sed s/arm64/aarch64/)-static" || true)
+           L=${QEMU_LD_PREFIX:-/usr/$(echo $ARCH | sed s/arm64/aarch64/)-linux-gnu}      # Debian: libc6-arm64-cross
+           [ -d "$L/lib" ] || RUN=
+           QEMU_LD_PREFIX=$L; export QEMU_LD_PREFIX
+           [ -n "$RUN" ] || CANNOT="this computer does not run programs of $CROSS" ;;
+    esac
+fi
+case ${CROSS:-$OS} in
 macos)
     ARCH=${MAC_ARCH:-$ARCH}
     case $ARCH in arm64|x86_64) ;; *) stop "MAC_ARCH is x86_64 or arm64" ;; esac
@@ -73,7 +94,7 @@ else
         for p in x11 xext xrandr xcursor xfixes xi wayland-client xkbcommon alsa libpulse libpipewire-0.3 libdrm gbm egl dbus-1 libudev; do pkg-config --exists $p || LACKS="$LACKS $p"; done
         [ -z "$LACKS" ] || stop "headers are missing that the package's SDL3 should have been built with:$LACKS. On Debian and Ubuntu: apt-get install \$(grep -v '^#' .github/linux-packages.txt)"
     fi
-    K=${SDL3_KEEP:-$HOME/.cache/v32emu}/sdl3-$(sh tools/sdl3-fetch.sh --version)-$OS-$ARCH$MACOSX_DEPLOYMENT_TARGET
+    K=$KEEP/sdl3-$(sh tools/sdl3-fetch.sh --version)-$OS-$ARCH$MACOSX_DEPLOYMENT_TARGET
     if [ ! -f "$K/made" ]; then
         say "SDL3, once, into $K"
         rm -rf build/sdl-src "$K"; sh tools/sdl3-fetch.sh build/sdl-src
@@ -85,15 +106,23 @@ fi
 
 say "the program"
 rm -rf $N
-m() { $MAKE --no-print-directory CC="$CC" N=$N V32SIM="$V32SIM" ${S:+"$S"} "$@"; }
+m() { $MAKE --no-print-directory CC="$CC" ${CROSS:+AR="${CC%-gcc}-ar"} N=$N V32SIM="$V32SIM" ${S:+"$S"} "$@"; }
 m
 [ -x $N/v32emu$EXE ] || stop "v32emu was not built"
-OUT=$(./$N/v32emu-headless$EXE --version); echo "$OUT"
-case $OUT in *"$V"*) ;; *) stop "--version says '$OUT', and not $V" ;; esac
+if [ -n "$CANNOT" ]; then
+    grep -aq "$V" $N/v32emu$EXE && grep -aq "$V" $N/v32emu-headless$EXE || stop "the programs do not have the version $V in them"
+else
+    OUT=$($RUN ./$N/v32emu-headless$EXE --version); echo "$OUT"
+    case $OUT in *"$V"*) ;; *) stop "--version says '$OUT', and not $V" ;; esac
+fi
 
 say "the tests"
-m test
-sh tests/start.sh "$V32SIM/bios/StubBios.v32" ./$N/v32emu$EXE
+if [ -n "$CANNOT" ]; then echo "NOT RUN: $CANNOT"
+elif [ -n "$RUN" ]; then sh tests/smoke.sh "$V32SIM/bios/StubBios.v32" $RUN "$PWD/$N/v32emu-headless$EXE"; echo "with $RUN; the program with its window was not started"
+else
+    m test
+    sh tests/start.sh "$V32SIM/bios/StubBios.v32" ./$N/v32emu$EXE
+fi
 
 say "what it needs beside it"
 case $OS in
@@ -102,19 +131,29 @@ macos)
     if otool -L $N/v32emu | tail -n +2 | grep -vE '^[[:space:]]+(/usr/lib/|/System/)'; then stop "it needs a library that macOS does not have"; fi
     otool -l $N/v32emu | awk '/LC_BUILD_VERSION|LC_VERSION_MIN/ { f = 1 } f && ($1 == "minos" || $1 == "version") { print "macOS " $2 " or later"; exit }' ;;
 windows)
-    O=$(command -v objdump || command -v llvm-objdump); $O -p $N/v32emu.exe | grep 'DLL Name'
-    if $O -p $N/v32emu.exe | grep -iE 'DLL Name: (lib|SDL)'; then stop "it needs a DLL that Windows does not have"; fi ;;
+    needs() { O=$(command -v objdump || command -v llvm-objdump); $O -p $N/v32emu.exe | sed -n 's/.*DLL Name: //p'; }
+    [ -z "$CROSS" ] || needs() { python3 -I tools/needs.py $N/v32emu.exe; }
+    [ -n "$(needs)" ] || stop "cannot see what it needs"
+    needs
+    if needs | grep -iE '^(lib|SDL)'; then stop "it needs a DLL that Windows does not have"; fi ;;
 linux)
-    ldd $N/v32emu
-    if ldd $N/v32emu | grep -i sdl; then stop "SDL3 is not inside it"; fi
+    needs() { ldd $N/v32emu; }
+    if [ -n "$CROSS" ]; then
+        needs() { python3 -I tools/needs.py $N/v32emu; }
+        [ -n "$(needs)" ] || stop "cannot see what it needs"
+        if needs | grep -vE '^(lib(c|m|dl|pthread|rt)|ld-linux[a-z0-9_-]*)\.so\.[0-9]'; then stop "it needs a library that a Linux need not have"; fi
+    fi
+    needs
+    if needs | grep -i sdl; then stop "SDL3 is not inside it"; fi
     echo "glibc $(grep -aoh 'GLIBC_2\.[0-9.]*' $N/v32emu | sort -t. -k2 -n | tail -n 1 | cut -d_ -f2) or later (the workflow's packages are made on Debian 12)" ;;
 esac
 
 say "the package"
 if [ -n "$W" ]; then m dist DISTNAME="$NAME" WEBFILES="$W"; else m dist DISTNAME="$NAME" WEBFILES=/none; fi
 P=$(mktemp -d); unzip -q "build/dist/$NAME.zip" -d "$P"
-if sh tests/smoke.sh "$P/library/v32emu/StubBios.v32" "$P/v32emu-headless$EXE"; then rm -rf "$P"; else rm -rf "$P"; stop "the program in the zip does not do as it should"; fi
+if [ -n "$CANNOT" ]; then rm -rf "$P"; elif sh tests/smoke.sh "$P/library/v32emu/StubBios.v32" $RUN "$P/v32emu-headless$EXE"; then rm -rf "$P"; else rm -rf "$P"; stop "the program in the zip does not do as it should"; fi
 cd build/dist
 SUM=$( (sha256sum "$NAME.zip" || shasum -a 256 "$NAME.zip" || sha256 -q "$NAME.zip") 2>/dev/null | cut -d' ' -f1)
 printf '\n%s  %s\n' "$SUM" "$NAME.zip"
+[ -z "$CANNOT" ] || echo "NOT TRIED OUT ($CANNOT): run it once on $OS before you give it to others"
 echo "build/dist/$NAME.zip is ready. Into the release on GitHub: make release-upload"

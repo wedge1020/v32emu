@@ -2,6 +2,7 @@
 #include "v32core.h"
 #include "v32debug.h"
 #include "lang.h"
+#include "text.h"
 
 #define ROW 10
 #define LINES 1000
@@ -74,7 +75,7 @@ void console_draw(SDL_Renderer *ren, float width)
         for (int p = parts - 1; p >= 0 && row >= 0; p--, row--) {
             char t[WIDE + 1];
             SDL_strlcpy(t, line[at] + p * columns, (size_t)columns + 1);
-            SDL_RenderDebugText(ren, 4, (float)(V32_HEIGHT + 3 + row * ROW), t);
+            text_draw(ren, 4, (float)(V32_HEIGHT + 3 + row * ROW), t);
         }
     }
     char t[600];
@@ -88,5 +89,5 @@ void console_draw(SDL_Renderer *ren, float width)
         SDL_strlcpy(t, T("running: F9 stops"), sizeof t);
         SDL_SetRenderDrawColor(ren, 0x7A, 0x87, 0x94, 255);
     }
-    SDL_RenderDebugText(ren, 4, y, t);
+    text_draw(ren, 4, y, t);
 }

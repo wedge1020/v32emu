@@ -35,6 +35,7 @@ statique. Pour ce chapitre, macOS, Windows et les BSD n’ont pas été essayés
   - [Désinstaller](#désinstaller)
 - [Version, archive, clean, langcheck](#version-archive-clean-langcheck)
 - [Windows](#windows)
+- [Autres systèmes, avec Zig](#autres-systèmes-avec-zig)
 - [macOS et BSD](#macos-et-bsd)
 - [Dépannage](#dépannage)
 - [À vous d’essayer](#à-vous-dessayer)
@@ -427,6 +428,55 @@ make CC=x86_64-w64-mingw32-gcc SDL3=$HOME/sdl3-win
 
 Le programme installé cherche le BIOS de l’émulateur d’origine dans `C:/Program Files/Vircon32`, et aussi dans `../Emulator/Bios/` à partir de son propre dossier. Vos fichiers sont dans `%APPDATA%\v32tools\v32emu\`. `serial:stdio` n’y existe pas. Le programme compilé de façon croisée a donné sous Wine les mêmes images, le même son, la même RAM et les mêmes cartes mémoire que sous Linux ; il n’a pas été exécuté sous Windows lui-même.
 
+## Autres systèmes, avec Zig
+
+Sur un ordinateur, vous pouvez faire les paquets pour d’autres : sur un Mac ceux de Windows et de Linux, par exemple. Un compilateur pour un autre système a besoin aussi des en-têtes et des bibliothèques de ce système. [Zig](https://ziglang.org) apporte en un seul téléchargement un compilateur C (clang) avec les bibliothèques C de Windows et de Linux, que l’on appelle par `zig cc`.
+
+```sh
+brew install zig cmake pkg-config zstd                   # on a Mac; or: pip install ziglang, and ZIG="python3 -m ziglang" behind make
+make release-build TARGET=windows-x86_64
+make release-build TARGET="linux-x86_64 linux-arm64"
+make release-build TARGET=all WEBFILES=v32emu-VERSION-web.zip
+```
+
+`TARGET` est `windows-x86_64`, `windows-arm64`, `linux-x86_64` ou `linux-arm64` (aussi un Raspberry Pi avec un système 64 bits), plusieurs d’entre eux, ou `all`. Les zips arrivent dans `build/dist/`, avec l’IDE comme dans le paquet de ce système ; `make release-upload` les emporte tous.
+
+```console
+$ make release-build TARGET=windows-x86_64
+== zig and SDL3 for windows-x86_64
+SDL3 with zig 0.17.1, once, into ~/.cache/v32emu/cross/sdl3-3.4.22-windows-x86_64-zig0.17.1 (some minutes; ...)
+== v32emu-VERSION-windows-x86_64
+...
+== the tests
+NOT RUN: there is no Wine here
+...
+build/dist/v32emu-VERSION-windows-x86_64.zip is ready. Into the release on GitHub: make release-upload
+```
+
+Ce qui se passe, dans l’ordre :
+
+1. `tools/zig-tools.sh` écrit de petits scripts nommés comme un compilateur croisé ordinaire, `x86_64-windows-gnu-gcc`, `-ar`, `-windres` et ainsi de suite, dont chacun appelle Zig. Le Makefile et CMake n’ont donc rien à savoir de Zig.
+2. Pour Linux, `tools/linux-headers.py` télécharge les en-têtes de X11, Wayland, PipeWire, ALSA et des autres depuis les paquets d’Ubuntu 22.04, vérifiés par des sommes connues, et compile `wayland-scanner` s’il n’y en a pas. SDL3 n’a besoin que des en-têtes : les bibliothèques elles-mêmes, elle les charge quand le programme s’exécute. Windows n’a besoin de rien ici.
+3. `tools/cross.sh` compile SDL3 avec cela, en bibliothèque statique.
+4. `tools/release-build.sh` compile v32emu, regarde ce dont il a besoin à côté de lui, et fait le zip.
+
+Les étapes 1 à 3 prennent quelques minutes la première fois. Ce qu’elles produisent reste dans `~/.cache/v32emu/cross` (`SDL3_KEEP=` pour un autre endroit) et est refait pour une autre version de Zig ou de SDL3. Si quelque chose y est défectueux, supprimez ce dossier.
+
+**Un programme pour un autre système n’est pas essayé, sauf si cet ordinateur peut l’exécuter** : Windows x86_64 avec [Wine](https://www.winehq.org), et Linux de l’autre processeur, sous Linux, avec `qemu-user` et la bibliothèque C de ce processeur (Debian : `qemu-user libc6-arm64-cross`). Alors le test rapide passe, sur le programme et sur celui du zip, et compare images, son et mémoire ; le programme avec sa fenêtre n’est pas lancé. Sinon le script dit à la fin **NOT TRIED OUT** (non essayé). Lancez un tel paquet une fois sur son système avant de le donner à d’autres.
+
+- `GLIBC=2.31`, la valeur par défaut, est la plus ancienne bibliothèque C avec laquelle fonctionnent les programmes Linux : Debian 11 et Ubuntu 20.04 l’ont. Les paquets du workflow ont besoin de celle de Debian 12.
+- Seulement les quatre cibles ci-dessus. Un programme macOS a besoin des en-têtes d’Apple, il faut donc le faire sur un Mac ; OpenBSD et le Raspberry Pi 32 bits sont laissés au workflow.
+- Les programmes Windows utilisent la bibliothèque C que Windows 10 et les suivants ont en eux.
+
+Pour compiler pour un autre système sans faire de paquet, pour un coup d’œil rapide :
+
+```sh
+sh tools/cross.sh windows-x86_64 ~/.cache/v32emu/cross   # its last two lines: CC=... and SDL3=...
+make CC=... SDL3=... AR=...-ar N=build/windows           # AR: as CC, with -ar in place of -gcc
+```
+
+Essayé avec Zig 0.17.1 sous Linux : Windows x86_64 sous Wine, Linux x86_64 et Linux arm64 sous QEMU ont donné les mêmes images, le même son et la même mémoire que le programme fait avec gcc. Windows arm64 a été compilé, pas exécuté. **Un Mac comme ordinateur qui compile n’a pas été essayé pour ce chapitre.**
+
 ## macOS et BSD
 
 **Rien de cette section n’a été testé pour ce chapitre.**
@@ -449,6 +499,11 @@ Le programme installé cherche le BIOS de l’émulateur d’origine dans `C:/Pr
 | `video: No available video device` au démarrage | pas d’affichage (une session ssh sans redirection), ou SDL compilée sans les en-têtes X11 et Wayland. Sur un serveur, utilisez le programme sans affichage |
 | `no sound: ...` | la même chose pour l’audio ; le programme s’exécute sans son |
 | des erreurs d’édition de liens étranges après un changement de compilateur ou d’`OPT` | `make clean` |
+| des blocs gris à la place des lettres accentuées | v32emu d’avant 20261226 avec SDL 3.4.0 à 3.4.20 : une erreur dans la police de SDL. Un v32emu plus récent dessine lui-même ces lettres |
+| `cross.sh: no Zig here` | `brew install zig`, ou `pip install ziglang` et `make ... ZIG="python3 -m ziglang"` |
+| `linux-headers.py: ... does not come` | pas de réseau, ou un serveur en panne : `UBUNTU=https://ADRESSE/ubuntu` en nomme un autre |
+
+**Pour dire de quoi un programme est fait**, dans un rapport d’erreur : `--version`, ou **Options** dans le menu, qui l’a aussi sous Windows, où un programme avec une fenêtre n’a pas de sortie standard. Les deux nomment v32sim, SDL3 (celle qui s’exécute, et celle avec laquelle il a été compilé si c’est une autre) et le compilateur ; Options nomme aussi les pilotes que SDL utilise pour la fenêtre, le dessin et le son.
 
 ## À vous d’essayer
 

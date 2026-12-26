@@ -1,12 +1,12 @@
-// What Windows shows of the programs: icon, version, and the manifest. VERSION_DAY: YYYYMMDD, from the Makefile
+// What Windows shows of the programs: icon, version, and the manifest. VERSION_Y, _M, _D: its day, from the Makefile (three numbers, since Zig's resource compiler does not divide)
 #include <windows.h>
 #include "../version.h"
 LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 1 ICON "v32emu.ico"
 1 RT_MANIFEST "v32emu.manifest"
 1 VERSIONINFO
-FILEVERSION VERSION_DAY / 10000, VERSION_DAY % 10000 / 100, VERSION_DAY % 100, 0
-PRODUCTVERSION VERSION_DAY / 10000, VERSION_DAY % 10000 / 100, VERSION_DAY % 100, 0
+FILEVERSION VERSION_Y, VERSION_M, VERSION_D, 0
+PRODUCTVERSION VERSION_Y, VERSION_M, VERSION_D, 0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 {

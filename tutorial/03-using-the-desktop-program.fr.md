@@ -105,7 +105,7 @@ commande est alors abandonnée : déposez le BIOS, puis la cartouche.
 | `--host-math` | les instructions flottantes comme les calcule cet ordinateur |
 | `--turbo` | jusqu’à 500000 cycles par trame, le double de la console ([turbo](#turbo)) |
 | `--ide [DOSSIER...]` | l’IDE dans le navigateur, avec ces dossiers comme projets ([docs/IDE.fr.md](../docs/IDE.fr.md#sur-votre-propre-ordinateur--v32emu---ide)). Avec elle : `--no-browser`, `--ide-port=N`, `--ide-files=DIR` |
-| `--version` | afficher la version et terminer |
+| `--version` | afficher les versions de v32emu, du v32sim qu’il contient, de SDL3 et du compilateur, et terminer. **Options** dans le menu les montre aussi |
 | `--v32kbd[=PORT]` | un clavier v32io sur le port de manette `PORT`, de 0 à 3, 2 par défaut |
 | `--v32mouse[=PORT]` | une souris v32io sur le port `PORT`, 3 par défaut |
 | `--mouse-counts=N` | de combien la vraie souris se déplace pour un pas du v32mouse, de 1 à 16, 2 par défaut |

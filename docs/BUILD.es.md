@@ -27,7 +27,7 @@ Cada parte que no está escrita en este repositorio, de dónde viene y qué orde
 | `tools/editor.sh` | `ide/editor.js` e `ide/vi.js`, que ya están en el repositorio | Node con npm, y la red |
 | `tools/fetch.sh` | clones de v32sim, los compiladores y v32ref, uno al lado del otro | git, y la red |
 
-`python3` no hace falta para `make` ni para `make headless`. El Makefile descarga una sola cosa, las fuentes de SDL3, para `make sdl3-web` y `make release-build`.
+`python3` no hace falta para `make` ni para `make headless`. El Makefile descarga las fuentes de SDL3, para `make sdl3-web` y `make release-build`, y para `TARGET=linux-...` los paquetes de Ubuntu 22.04 que tienen las cabeceras que SDL3 necesita.
 
 ## Herramientas
 
@@ -43,6 +43,8 @@ Cada parte que no está escrita en este repositorio, de dónde viene y qué orde
 | Emscripten (emcc, con su propio clang, musl y binaryen) | 4.0 o posterior; probado: 4.0.9. La 3.1.6 de Ubuntu es demasiado antigua | `make web`, `make ide` | [emsdk](https://emscripten.org/docs/getting_started/downloads.html) |
 | Node.js | 18 o posterior | ejecutar `v32emu-headless.js`, las pruebas del compilador de proyectos del IDE, `tools/editor.sh` | emsdk trae uno |
 | zip | cualquiera | `make archive`, `make dist`, `make dist-web` | el sistema |
+| [Zig](https://ziglang.org) | probado: 0.17.1 | paquetes para otros sistemas: `make release-build TARGET=` | `brew install zig`, `pip install ziglang`, o su sitio |
+| zstd | cualquiera | lo mismo, para Linux: desempaquetar los paquetes de Ubuntu (Python 3.14 lo hace él mismo) | el sistema |
 
 ## Bibliotecas
 
@@ -135,6 +137,25 @@ make web ide V32REF=../v32ref && make dist-web                 # build/dist/v32e
 - En Linux el programa necesita la biblioteca de C del sistema donde se hizo, o una posterior. Por eso el workflow usa Debian 12.
 
 **`make release-upload`** pone los paquetes de esta versión que haya en `build/dist` (o `FILES=`) en la publicación en GitHub, también si es un borrador, y sus sumas en su `SHA256SUMS.txt`. Pregunta antes, y necesita [`gh`](https://cli.github.com) con la sesión iniciada.
+
+## Paquetes para otros sistemas, con Zig
+
+```
+make release-build TARGET=windows-x86_64                       # o windows-arm64, linux-x86_64, linux-arm64, varios entre comillas, all
+```
+
+compila en este sistema, un Mac por ejemplo, el paquete de otro, con `zig cc`. Necesita `zig` (o `ZIG="python3 -m ziglang"`), CMake, curl, pkg-config y Python, y zstd para Linux. El tutorial lo explica paso a paso: [Otros sistemas, con Zig](../tutorial/02-building.es.md#otros-sistemas-con-zig).
+
+| archivo | qué es |
+|---|---|
+| `tools/cross.sh TARGET FOLDER` | el compilador y SDL3 para un destino; `make release-build` lo llama |
+| `tools/zig-tools.sh FOLDER TRIPLE` | Zig con los nombres de un compilador cruzado corriente: `TRIPLE-gcc`, `-ar`, `-ranlib`, `-windres`, `-strip` |
+| `tools/linux-headers.py FOLDER ARCH` | las cabeceras que SDL3 necesita para Linux, de los paquetes de Ubuntu 22.04 con sumas fijas |
+
+- Todo se guarda en `~/.cache/v32emu/cross`; los objetos están en `build/release-TARGET`.
+- Las pruebas solo se ejecutan si este equipo puede ejecutar el programa: Wine para `windows-x86_64`, `qemu-user` para el otro tipo de Linux. Si no, el script termina con NOT TRIED OUT.
+- `GLIBC=` es la glibc más antigua para los programas de Linux, 2.31 por defecto.
+- Los programas de macOS solo se pueden hacer en un Mac. El workflow de publicación no usa Zig: compila y prueba cada paquete en su propio sistema.
 
 ## CMake
 

@@ -1,5 +1,6 @@
 #include "menu.h"
 #include "lang.h"
+#include "text.h"
 
 #define COLUMNS 62
 #define ROW     13
@@ -133,7 +134,7 @@ void menu_event(const SDL_Event *event, SDL_Renderer *ren)
 static void text(SDL_Renderer *ren, float x, float y, Uint32 rgb, const char *t)
 {
     SDL_SetRenderDrawColor(ren, (Uint8)(rgb >> 16), (Uint8)(rgb >> 8), (Uint8)rgb, 255);
-    SDL_RenderDebugText(ren, x, y, t);
+    text_draw(ren, x, y, t);
 }
 static void fill(SDL_Renderer *ren, SDL_FRect r, Uint32 rgb, Uint8 a)
 {

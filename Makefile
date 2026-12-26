@@ -30,8 +30,8 @@ INC     = -I$(V32SIM)/inc -I$(V32SIM)/core
 
 N = build/native
 W = build/web
-HEAD    = headless.o devices.o lang.o
-APP     = main.o devices.o panel.o console.o trace.o lang.o
+HEAD    = headless.o devices.o lang.o built.o
+APP     = main.o devices.o panel.o console.o text.o trace.o lang.o built.o
 DESK    = files.o menu.o serve.o
 DEPH    = $(wildcard host/*.h $(V32SIM)/inc/*.h $(V32SIM)/core/*.h) Makefile
 CORE    = lib/libv32core.a
@@ -77,7 +77,7 @@ $(N)/v32emu-pads: $(APP:%=$(N)/%) $(DESK:%=$(N)/%) $(DEVS:%=$(N)/%) $(N)/$(CORE)
 $(N)/v32emu-headless$(EXE): $(HEAD:%=$(N)/%) $(WINR) $(DEVS:%=$(N)/%) $(N)/$(CORE)
 	$(CC) -o $@ $^ -lm $(WINL)
 $(N)/v32emu.res.o: host/windows/v32emu.rc host/windows/v32emu.ico host/windows/v32emu.manifest host/version.h | $(N)
-	$(WINDRES) -DVERSION_DAY=$(shell echo $(VERSION_NOW) | cut -c1-8) -I host/windows -i $< -o $@
+	$(WINDRES) $(shell echo $(VERSION_NOW) | sed 's/^\(....\)\(..\)\(..\).*/-DVERSION_Y=\1 -DVERSION_M=\2 -DVERSION_D=\3/; s/=0/=/g') -I host/windows -i $< -o $@
 
 # WebAssembly: a float too large for an integer becomes 0x80000000, as on x86, not the nearest integer
 WEBC    = $(CFLAGS_) -mno-nontrapping-fptoint -msimd128
@@ -215,7 +215,7 @@ $(W)/$(CORE): FORCE
 	@$(MAKE) --no-print-directory -s -C $(V32SIM) core CC="$(EMCC)" AR="$(EMAR)" OPT="$(OPT)" CORE_CFLAGS="-mno-nontrapping-fptoint -msimd128" LIBDIR=$(CURDIR)/$(W)/lib
 
 define rules
-$(1)/headless.o $(1)/devices.o $(1)/lang.o: $(1)/%.o: host/%.c $(DEPH) | $(1)
+$(1)/headless.o $(1)/devices.o $(1)/lang.o $(1)/built.o: $(1)/%.o: host/%.c $(DEPH) | $(1)
 	$(2) $(3) -Wall -Wno-pointer-sign $(INC) -c $$< -o $$@
 $(1):
 	mkdir -p $$@
@@ -223,9 +223,9 @@ endef
 $(eval $(call rules,$(N),$$(CC),$(CFLAGS_)))
 $(eval $(call rules,$(W),$$(EMCC),$(WEBC)))
 
-$(N)/main.o $(N)/panel.o $(N)/console.o $(N)/trace.o $(N)/files.o $(N)/menu.o $(N)/serve.o: $(N)/%.o: host/%.c $(DEPH) | $(N)
+$(N)/main.o $(N)/panel.o $(N)/console.o $(N)/text.o $(N)/trace.o $(N)/files.o $(N)/menu.o $(N)/serve.o: $(N)/%.o: host/%.c $(DEPH) | $(N)
 	$(CC) $(CFLAGS_) -DVIRCON32_ROOT='"$(VIRCON32)"' -DV32EMU_DATA='"$(SHARED)"' -Wall -Wno-pointer-sign $(INC) $(SDLC) -c $< -o $@
-$(W)/main.o $(W)/panel.o $(W)/console.o $(W)/trace.o: $(W)/%.o: host/%.c $(DEPH) $(SDLWEBLIB) | $(W)
+$(W)/main.o $(W)/panel.o $(W)/console.o $(W)/text.o $(W)/trace.o: $(W)/%.o: host/%.c $(DEPH) $(SDLWEBLIB) | $(W)
 	$(EMCC) $(WEBC) -Wall -Wno-pointer-sign $(INC) -I$(SDL3_WEB)/include -c $< -o $@
 
 # the test scripts, on the native build and (WEB=1) the WebAssembly one. V32SIM_BUILT: a v32sim tree with bin/v32sim;
@@ -313,9 +313,16 @@ dist-web:
 
 # make release-build: this system's package as release-builds.yml makes it, start to end, tried out; into build/dist. make release-upload: into that release on GitHub, with its checksum.
 # See tools/release-build.sh, tools/release-upload.sh and docs/BUILD.md. On a Mac, MAC_ARCH=x86_64 or arm64 makes the one for the other kind
+# TARGET="windows-x86_64 linux-arm64", or all: packages for other systems, compiled here by Zig (tools/cross.sh, docs/BUILD.md). ZIG="python3 -m ziglang": if zig is not on the PATH
+TARGET ?=
+TARGETS = $(if $(filter all,$(TARGET)),windows-x86_64 windows-arm64 linux-x86_64 linux-arm64,$(TARGET))
 release-build:
-	@MAKE="$(MAKE)" CC="$(CC)" V32SIM="$(V32SIM)" V32REF="$(or $(V32REF),$(wildcard $(call beside,v32ref)))" MAC_ARCH="$(MAC_ARCH)" EXE="$(EXE)" \
+ifneq ($(TARGET),)
+	@set -e; for t in $(TARGETS); do $(MAKE) --no-print-directory release-build TARGET= CROSS=$$t; done
+else
+	@CROSS="$(CROSS)" ZIG="$(ZIG)" GLIBC="$(GLIBC)" MAKE="$(MAKE)" CC="$(CC)" V32SIM="$(V32SIM)" V32REF="$(or $(V32REF),$(wildcard $(call beside,v32ref)))" MAC_ARCH="$(MAC_ARCH)" EXE="$(EXE)" \
 	    WEBFILES="$(if $(filter-out undefined file,$(origin WEBFILES)),$(WEBFILES))" DISTNAME="$(if $(filter-out undefined file,$(origin DISTNAME)),$(DISTNAME))" WITHOUT_IDE="$(WITHOUT_IDE)" sh tools/release-build.sh
+endif
 release-upload:
 	@sh tools/release-upload.sh $(FILES)
 

@@ -105,7 +105,7 @@ suelta la BIOS y después el cartucho.
 | `--host-math` | instrucciones de coma flotante como las hace este ordenador |
 | `--turbo` | hasta 500000 ciclos por fotograma, el doble que la consola ([turbo](#turbo)) |
 | `--ide [CARPETA...]` | el IDE en el navegador, con estas carpetas como proyectos ([docs/IDE.es.md](../docs/IDE.es.md#en-tu-propio-equipo-v32emu---ide)). Con ella: `--no-browser`, `--ide-port=N`, `--ide-files=DIR` |
-| `--version` | mostrar la versión y terminar |
+| `--version` | mostrar las versiones de v32emu, del v32sim que lleva dentro, de SDL3 y del compilador, y terminar. **Opciones** en el menú también las muestra |
 | `--v32kbd[=PORT]` | un teclado v32io en el puerto de mando `PORT`, de 0 a 3, por defecto 2 |
 | `--v32mouse[=PORT]` | un ratón v32io en el puerto `PORT`, por defecto 3 |
 | `--mouse-counts=N` | cuánto se mueve el ratón real para un paso del v32mouse, de 1 a 16, por defecto 2 |

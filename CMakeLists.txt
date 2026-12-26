@@ -49,10 +49,11 @@ endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
              "${CMAKE_CURRENT_SOURCE_DIR}/host/version.h")
 if(V32EMU_VERSION MATCHES "^([0-9][0-9][0-9][0-9])([0-9][0-9])([0-9][0-9])")
-    set(V32EMU_VERSION_DAY "${CMAKE_MATCH_1}${CMAKE_MATCH_2}${CMAKE_MATCH_3}")
     set(V32EMU_NUMERIC_VERSION "${CMAKE_MATCH_1}.${CMAKE_MATCH_2}.${CMAKE_MATCH_3}")
+    set(V32EMU_VERSION_DAY "VERSION_Y=${CMAKE_MATCH_1};VERSION_M=${CMAKE_MATCH_2};VERSION_D=${CMAKE_MATCH_3}")
+    string(REPLACE "=0" "=" V32EMU_VERSION_DAY "${V32EMU_VERSION_DAY}")
 else()
-    set(V32EMU_VERSION_DAY "0")
+    set(V32EMU_VERSION_DAY "VERSION_Y=0;VERSION_M=0;VERSION_D=0")
     set(V32EMU_NUMERIC_VERSION "0.0.0")
 endif()
 
@@ -197,7 +198,7 @@ set(V32EMU_INSTALL_DATADIR "${_datadir}" CACHE STRING "Where the data is install
 #   THE PROGRAMS
 # ----------------------------------------------------------------------------
 
-add_executable(v32emu-headless host/headless.c host/devices.c host/lang.c)
+add_executable(v32emu-headless host/headless.c host/devices.c host/lang.c host/built.c)
 target_link_libraries(v32emu-headless PRIVATE v32debug)
 set(_programs v32emu-headless)
 
@@ -227,7 +228,7 @@ if(V32EMU_DESKTOP)
     endif()
 endif()
 if(_sdl)
-    add_executable(v32emu host/main.c host/devices.c host/panel.c host/console.c host/trace.c host/lang.c
+    add_executable(v32emu host/main.c host/devices.c host/panel.c host/console.c host/text.c host/trace.c host/lang.c host/built.c
                           host/files.c host/menu.c host/serve.c)
     target_compile_definitions(v32emu PRIVATE
         "VIRCON32_ROOT=\"${VIRCON32_ROOT}\""
@@ -250,7 +251,7 @@ if(WIN32)       # an icon, the version, and a manifest that makes paths UTF-8
         target_sources(${_p} PRIVATE host/windows/v32emu.rc)
     endforeach()
     set_source_files_properties(host/windows/v32emu.rc PROPERTIES
-        COMPILE_DEFINITIONS "VERSION_DAY=${V32EMU_VERSION_DAY}"
+        COMPILE_DEFINITIONS "${V32EMU_VERSION_DAY}"
         INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/host/windows"
         OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/host/windows/v32emu.ico;${CMAKE_CURRENT_SOURCE_DIR}/host/windows/v32emu.manifest")
 endif()
