@@ -57,7 +57,7 @@ qu’une page a imposée n’est pas modifiée par le visiteur.
 |---|---|
 | `LANGS` | les langages, parmi `c cpp cs bas lua asm` ; tous par défaut |
 | `V32OPT=` (vide) | sans l’optimiseur. `LANGS=asm` l’omet aussi, puisqu’il n’y a aucun compilateur sur lequel il puisse travailler |
-| `WITHOUT` | des parties à écarter : `pixels tiles tone wave` (les éditeurs), `vi`, `reader` (les tutoriels), `es fr` |
+| `WITHOUT` | des parties à écarter : `pixels tiles tone wave` (les éditeurs), `vi`, `reader` (les tutoriels), `bytes` (la visionneuse de ce que produit une compilation), `es fr` |
 | `CONF=FILE` | un fichier avec de telles lignes, `LANGS = c asm`, etc. ([`conf/example.mk`](../conf/example.mk)) |
 | `IDEOUT=DIR` | le dossier où va cet IDE, avec une copie de `embed.js` ; `build/web` par défaut |
 | `V32REF=DIR` | copie les tutoriels de v32ref dans `library/` à côté de `ide.html` |
@@ -271,6 +271,7 @@ règle : avec `data-fixed='{"optimize":""}'`, il n’y a pas d’optimiseur, qu
 | `as` | texte | tous | des mots ajoutés à `v32as`, dans tous les langages |
 | `opt` | texte | langages compilés | des mots ajoutés à `v32opt`, seulement quand il s’exécute |
 | `vi` | case | tous, si `ide.js` a les touches de vi | aucune : les touches de l’éditeur. `true` ou `false` dans `data-defaults` et `data-fixed` |
+| `products` | case | tous | non. Montre ce que produit une compilation ([IDE.fr.md](../docs/IDE.fr.md#ce-que-produit-une-compilation--lassembleur-le-binaire-la-cartouche)). `true` ou `false` dans `data-defaults` et `data-fixed` |
 
 Les mots sont séparés aux espaces ; `"..."` en garde un d’un seul tenant. `cc` n’atteint pas l’exécution de `v32cc` d’un programme C#. La zone de sortie montre toutes les lignes de commande qui ont été exécutées, et c’est ainsi que l’on vérifie une page.
 

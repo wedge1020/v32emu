@@ -57,7 +57,7 @@ page has fixed is not changed by the visitor.
 |---|---|
 | `LANGS` | the languages, of `c cpp cs bas lua asm`; all by default |
 | `V32OPT=` (empty) | without the optimizer. `LANGS=asm` leaves it out too, since there is no compiler for it to work on |
-| `WITHOUT` | parts to leave out: `pixels tiles tone wave` (the editors), `vi`, `reader` (the tutorials), `es fr` |
+| `WITHOUT` | parts to leave out: `pixels tiles tone wave` (the editors), `vi`, `reader` (the tutorials), `bytes` (the viewer of what a build makes), `es fr` |
 | `CONF=FILE` | a file with such lines, `LANGS = c asm` and so on ([`conf/example.mk`](../conf/example.mk)) |
 | `IDEOUT=DIR` | the folder this IDE goes into, with a copy of `embed.js`; `build/web` by default |
 | `V32REF=DIR` | copies the tutorials of v32ref into `library/` beside `ide.html` |
@@ -271,6 +271,7 @@ rule off: with `data-fixed='{"optimize":""}'` there is no optimizer, whatever th
 | `as` | text | all | words added to `v32as`, in every language |
 | `opt` | text | compiled languages | words added to `v32opt`, only when it runs |
 | `vi` | tick | all, if `ide.js` has the vi keys | none: the keys of the editor. `true` or `false` in `data-defaults` and `data-fixed` |
+| `products` | tick | all | off. Shows what a build makes ([IDE.md](../docs/IDE.md#what-a-build-makes-the-assembly-the-binary-the-cartridge)). `true` or `false` in `data-defaults` and `data-fixed` |
 
 Words are split at spaces; `"..."` keeps one together. `cc` does not reach the `v32cc` run of a C# program. The output area shows every command line that ran, which is how to check a page.
 

@@ -66,6 +66,7 @@ The test names are explained under [The tests](#the-tests). "IDE tests" means th
 | `ide/pixels.js`, `ide/tone.js`, `ide/wave.js` | `build` | `pixels_page.py`, `tone_page.py`, `wave_page.py` |
 | `ide/editor.mjs` | `sh tools/editor.sh`, then `build` | `tests/ide_page.py` |
 | `ide/vi.mjs` | `sh tools/editor.sh`, then `build` | `tests/reader_page.py` |
+| `ide/bytes.js`, `ide/bytes.css` | `build` | `tests/bytes_page.py` |
 | `ide/reader.js`, `ide/markdown.js`, `ide/reader.css` | `build` | `tests/reader_page.py` |
 | `host/windows/` | `make` for Windows | look at the `.exe`'s properties |
 | `ide/handover.c` | `build` (v32cs and V32BASIC are recompiled) | `ide_cs.js`, `ide_cxx.js` |
@@ -355,7 +356,7 @@ export V32CS=$V32_TOOLS_SRC/v32cs V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/s
 
 > [!WARNING]
 > `make archive` runs `make clean` first. It deletes `build/` and `tests/build/`, so copy the web files away before it, or
-> build again after.
+> build again after. It also deletes the older archives, `../v32emu-project-` with eight digits; give one that you want to keep another name.
 
 The archive is `../v32emu-project-YYYYMMDD.zip`, named from the date part of the version. It holds the source, with the
 checked-in `ide/editor.js` and this tutorial, and leaves out `v32sim/`, zips, patches and files ending in `~`. Two things to

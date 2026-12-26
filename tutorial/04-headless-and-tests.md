@@ -448,6 +448,7 @@ These are not part of `make test`. The `.js` files run under Node against `build
 | `pixels_page.py`, `tone_page.py`, `wave_page.py` | the texture, music and sound editors in Chromium |
 | `ide_page.py WEB` | the IDE in Chromium |
 | `files_page.py WEB` | the list of files, the kinds that **+** offers, MIDI files |
+| `bytes_page.py WEB` | what a build makes, and the viewer that shows it word by word |
 | `ide_firefox.py WEB FIREFOX GECKODRIVER` | the IDE in Firefox (needs Selenium) |
 | `tiles_page.py WEB` | the tile map editor, the optimizer and what a page can decide, in Chromium |
 | `panes_page.py WEB` | the borders between the panes, in Chromium |

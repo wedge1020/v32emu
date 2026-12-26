@@ -9,7 +9,7 @@
 import glob, json, os, re, sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 NAMES = {'es': 'Español', 'fr': 'Français'}
-SOURCES = {'page': ['web/page.js'], 'ide': ['ide/ide.js', 'ide/build.js', 'ide/worker.js', 'ide/tmx.js', 'ide/panes.js', 'ide/reader.js', 'ide/pixels.js', 'ide/tiles.js', 'ide/tone.js', 'ide/wave.js', 'ide/audio.js', 'ide/templates.js', 'ide/local.js']}
+SOURCES = {'page': ['web/page.js'], 'ide': ['ide/ide.js', 'ide/build.js', 'ide/worker.js', 'ide/tmx.js', 'ide/panes.js', 'ide/reader.js', 'ide/pixels.js', 'ide/tiles.js', 'ide/tone.js', 'ide/wave.js', 'ide/audio.js', 'ide/templates.js', 'ide/local.js', 'ide/bytes.js']}
 STRING = r"'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"|`((?:[^`\\]|\\.)*)`"
 CALL = re.compile(r'\btr\(\s*(?:' + STRING + ')')
 MANY = re.compile(r'\bmany\(([^\'"`]*?),\s*(?:' + STRING + r')\s*,\s*(?:' + STRING + ')')

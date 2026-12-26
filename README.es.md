@@ -244,6 +244,7 @@ lo crea `tests/baseline.sh V32SIM_BINARY DIR` a partir de dos juegos.
 - `tests/library.js`: todos los ejemplos de v32ref compilados por el compilador del IDE, y comparados con los cartuchos de las herramientas nativas
 - `tests/ide_page.py`: el IDE en Chromium: escritura, errores, puntos de interrupción, proyectos, carpetas
 - `tests/files_page.py`: la lista de archivos, los tipos que ofrece **+**, archivos MIDI
+- `tests/bytes_page.py`: lo que hace una compilación, y su visor
 - `tests/local_page.py`: `v32emu --ide`: quién puede usarlo, carpetas en el disco, cambios de otros programas, ejecución en la ventana (Chromium, Xvfb)
 - `tests/compare.sh`: dos juegos con entrada programada: capturas de pantalla, sonido, toda la RAM, tarjeta de memoria, carga por fotograma
 

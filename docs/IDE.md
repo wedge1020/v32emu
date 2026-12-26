@@ -41,6 +41,7 @@ command line does.
 | Spanish, French | 70 each | `WITHOUT="es fr"` |
 | the music, texture, sound and tile map editors | 85, 60, 45, 40 | `WITHOUT="tone pixels wave tiles"`, or some of them |
 | the tutorial reader | 30 | `WITHOUT=reader` |
+| the viewer of what a build makes | 35 | `WITHOUT=bytes` |
 
 That is 4.1 MB, or 2.3 MB as a web server sends it with gzip. `LANGS="c asm" WITHOUT="tone wave" V32OPT=` makes 2.2 MB (1.1 with gzip), and assembly alone with nothing else 1.1 MB (0.5). `embed.js`, the emulator, is
 another 2.7 MB.
@@ -171,6 +172,25 @@ If a `.c` file is called like the program (`main.c`) and no `.cpp` file is, the 
 
 The debugger knows files by name without their folder: two files of one name in different folders are the same to it.
 
+## What a build makes: the assembly, the binary, the cartridge
+
+Options, *Show what a build makes*, adds a group **Build products** below the files. It is off until somebody turns it on: a choice of the person, for all projects in this browser. After a build the group has the cartridge (`game.v32`), the binary (`obj/game.vbin`), the
+assembly that the compiler wrote (also the C that `v32c++`, `v32cs` and `V32BASIC` write, and the assembly before v32opt), the pictures and sounds that were converted (`.vtex`, `.vsnd`), the layers of tile maps (`.vmap`), the ROM definition and the debug files. They can be read and saved
+(**Save a copy**), not changed. They are not files of the project: they are not exported, they are not written into a folder, and the next build replaces them. If a build fails halfway, what was made until then is there, and an error in generated assembly opens it at the line.
+
+Text opens in the editor. `.v32`, `.vbin`, `.vtex`, `.vsnd` and `.vmap` open in a viewer that shows them word by word, after `v32ls` and `v32cat`:
+
+- **The sections** at the top, each with its place and size; a click goes there. The headers are shown field by field.
+- **Offsets**: *in the file*, from its first word; *in the section*, from the first word of its own header (`V32-VBIN` is 0); *in the console's memory*: the program at `0x20000000` (a BIOS at `0x10000000`), a memory card at `0x30000000`. Headers are in no memory and have a dash. Textures and
+  sounds have no address on the CPU's bus, so they are named by number: `T0+000010` is the seventeenth pixel of texture 0, `S2+000000` the first sample of sound 2. Offsets count words, as the console does; the line below also says which byte of the file it is.
+- **Show**: *words*, as the CPU reads them, or *bytes* in the order of the file.
+- **Colors**: instructions blue, their immediate values orange, data white, headers violet, and the channels of pixels and sounds in their own colors.
+- **Instructions**: one a line, with the names of functions and variables and the line of the source. A file does not say which words are instructions. The viewer follows the program from its start and from the functions that `v32as -g` lists; what it does not reach is shown as data.
+- **A click on a word** says below where it is in each way of counting, and what it is: number, float, character, the fields of an instruction in binary, a pixel's place and color, a sample's time. The button with a file and a line goes to the source. Shift+click or Shift with the arrows marks more.
+- **Go to**: an offset as they are shown now, in hexadecimal; a range (`20-2F`), which is marked; or a name (`main`).
+
+With the option on, a `.v32`, `.vbin` or `.vmap` that was put into the project with **Import**, and any other file that is not text and has no editor, opens in the viewer too.
+
 ## The panes
 
 Drag the borders to give a pane more or less room: between the files, the editor, the output and the emulator, and in the texture, tile map and
@@ -294,14 +314,14 @@ By default everything is open. These attributes of the same `<div>` leave things
 | `data-templates="c,lab3.zip"` | what **New** offers: names of the built-in beginnings (`c`, `sprite`, `map`, `cxx`, `cs`, `bas`, `lua`, `luasprite`, `asm`), and `.zip` files beside the page, shown under their name. The first is what a new visitor begins with |
 | `data-actions="-import,-folder"` | the buttons: `projects` (the list), `new`, `import`, `folder`, `export`, `options`, `get` (the cartridge), `build`, `add`, `rename`, `delete`, `wide`, `log` (the tools' output), and `read` (the tutorials) |
 | `data-editors="pixels,tiles"` | the editors: `pixels`, `tiles`, `tone`, `wave`. A file whose editor is left out opens as text, or is only shown |
-| `data-options="optimize,cc"` | what Options shows: `name`, `delete`, `stock`, `hosted`, `v32c`, `optimize`, `vi`, and the option lines `cc`, `cxx`, `bas`, `lua`, `cs`, `as`, `opt` |
+| `data-options="optimize,cc"` | what Options shows: `name`, `delete`, `stock`, `hosted`, `v32c`, `optimize`, `vi`, `products` (what a build makes), and the option lines `cc`, `cxx`, `bas`, `lua`, `cs`, `as`, `opt` |
 | `data-defaults='{"hosted":true}'` | how a new project is set, by the same names |
 | `data-fixed='{"cc":"-Wextra","optimize":"-O2"}'` | how every project is built, whatever was chosen before. Options shows these greyed, or not at all if `data-options` leaves them out |
 | `data-readonly="given.*,lib/*"` | files that can be read but not changed, renamed or deleted here |
 | `data-features="LIST"` | the emulator's own controls, as in [WEB.md](WEB.md) |
 
 A list is either what there is to be (`"c,asm"`) or, with a minus before each, what is left out (`"-cs,-bas"`); an empty one leaves out all (not `data-features`: empty is its default). Leaving `debugger` out of `data-features` takes the breakpoints away as well. `data-options` and `data-fixed` are independent: a page can fix `cc` and not mention it. For
-`data-defaults` and `data-fixed`, `stock`, `hosted`, `v32c` and `vi` are `true` or `false`, `main` is the file that is the program where there are several, `optimize` is `""`, `"-O1"`, `"-O2"`, `"-O3"` or `"-Os"`, and the others are text.
+`data-defaults` and `data-fixed`, `stock`, `hosted`, `v32c`, `vi` and `products` are `true` or `false`, `main` is the file that is the program where there are several, `optimize` is `""`, `"-O1"`, `"-O2"`, `"-O3"` or `"-Os"`, and the others are text.
 
 Three pages from one `ide.js`:
 
@@ -323,6 +343,6 @@ your side.
 ## Inside
 
 `ide/build.js` makes a cartridge of a set of files and knows no page (`tests/ide.js` runs it in Node); `ide/worker.js` runs it off the page's thread;
-`ide/panes.js` has the borders that can be moved; `ide/reader.js` is the pane with the tutorials and `ide/markdown.js` what turns them into HTML; `ide/pixels.js`, `ide/tiles.js`, `ide/tone.js` and `ide/wave.js` are the texture, tile map, music and sound editors, with no dependencies; `ide/tmx.js` reads and writes Tiled's files; `ide/audio.js` and
+`ide/panes.js` has the borders that can be moved; `ide/bytes.js` is the viewer of what a build makes, with the disassembler; `ide/reader.js` is the pane with the tutorials and `ide/markdown.js` what turns them into HTML; `ide/pixels.js`, `ide/tiles.js`, `ide/tone.js` and `ide/wave.js` are the texture, tile map, music and sound editors, with no dependencies; `ide/tmx.js` reads and writes Tiled's files; `ide/audio.js` and
 `ide/audio/` decode sounds and run V32SYNTH in WebAssembly; `ide/editor.mjs` is CodeMirror 6, bundled by `tools/editor.sh` into the checked-in `editor.js`, with the vi keys apart in `vi.js`; `ide/ide.js` is the page, and `ide/local.js` what it says to v32emu's own server (`host/serve.c`) under `--ide`. It drives the emulator through
 `window.v32emu` (end of `web/page.js`), which other pages can use as well.

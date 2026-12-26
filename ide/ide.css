@@ -47,7 +47,8 @@
 .v32ide aside li button.error::after { content: ' ●'; color: var(--red); } .v32ide aside li button.warning::after { content: ' ●'; color: var(--mark); }
 .v32ide .edit { grid-area: edit; min-width: 0; display: flex; flex-direction: column; }
 .v32ide .editor { flex: 1; min-height: 0; }
-.v32ide .art { flex: 1; min-height: 0; }
+.v32ide :is(.art, .bytes) { flex: 1; min-height: 0; }
+.v32ide .editor.product .cm-breaks { display: none; } .v32ide .group .none { padding: 2px 12px 2px 24px; font-size: 13px; }
 .v32ide .studio { height: 100%; }
 .v32ide .view { flex: 1; overflow: auto; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; background: #0c1116; }
 .v32ide .view img { image-rendering: pixelated; background: repeating-conic-gradient(#1c232b 0 25%, #28313b 0 50%) 0 0 / 16px 16px; }
