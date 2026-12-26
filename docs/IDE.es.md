@@ -41,6 +41,7 @@ línea de órdenes.
 | español, francés | 70 cada uno | `WITHOUT="es fr"` |
 | los editores de música, texturas, sonido y mapas de baldosas | 85, 60, 45, 40 | `WITHOUT="tone pixels wave tiles"`, o algunos de ellos |
 | el lector de tutoriales | 30 | `WITHOUT=reader` |
+| el visor de lo que hace una compilación | 35 | `WITHOUT=bytes` |
 
 Son 4,1 MB, o 2,3 MB tal como los envía un servidor web con gzip. `LANGS="c asm" WITHOUT="tone wave" V32OPT=` da 2,2 MB (1,1 con gzip), y solo ensamblador sin nada más, 1,1 MB (0,5). `embed.js`, el emulador, son
 otros 2,7 MB.
@@ -171,6 +172,25 @@ Si un archivo `.c` se llama como el programa (`main.c`) y ningún archivo `.cpp`
 
 El depurador conoce los archivos por su nombre sin carpeta: dos archivos con el mismo nombre en carpetas distintas son para él el mismo.
 
+## Lo que hace una compilación: el ensamblador, el binario, el cartucho
+
+Opciones, *Mostrar lo que hace una compilación*, añade un grupo **Productos** debajo de los archivos. Está desactivado hasta que alguien lo activa: es una elección de la persona, para todos los proyectos de este navegador. Después de compilar, el grupo tiene el cartucho (`game.v32`), el binario (`obj/game.vbin`), el
+ensamblador que escribió el compilador (también el C que escriben `v32c++`, `v32cs` y `V32BASIC`, y el ensamblador antes de v32opt), las imágenes y los sonidos convertidos (`.vtex`, `.vsnd`), las capas de los mapas de baldosas (`.vmap`), la definición de ROM y los archivos de depuración. Se pueden leer y guardar
+(**Guardar una copia**), no cambiar. No son archivos del proyecto: no se exportan, no se escriben en una carpeta, y la compilación siguiente los reemplaza. Si una compilación falla a medias, lo hecho hasta entonces está ahí, y un error en el ensamblador generado lo abre en su línea.
+
+El texto se abre en el editor. `.v32`, `.vbin`, `.vtex`, `.vsnd` y `.vmap` se abren en un visor que los muestra palabra a palabra, a la manera de `v32ls` y `v32cat`:
+
+- **Las secciones**, arriba, cada una con su lugar y su tamaño; un clic lleva a ella. Las cabeceras se muestran campo a campo.
+- **Posiciones**: *en el archivo*, desde su primera palabra; *en la sección*, desde la primera palabra de su propia cabecera (`V32-VBIN` es 0); *en la memoria de la consola*: el programa en `0x20000000` (un BIOS en `0x10000000`), una tarjeta de memoria en `0x30000000`. Las cabeceras no están en ninguna memoria y llevan una raya. Las texturas y
+  los sonidos no tienen dirección en el bus de la CPU, así que se nombran por número: `T0+000010` es el píxel diecisiete de la textura 0, `S2+000000` la primera muestra del sonido 2. Las posiciones cuentan palabras, como la consola; la línea de abajo dice también qué byte del archivo es.
+- **Mostrar**: *palabras*, como las lee la CPU, o *bytes* en el orden del archivo.
+- **Colores**: las instrucciones en azul, sus valores inmediatos en naranja, los datos en blanco, las cabeceras en violeta, y los canales de píxeles y sonidos en sus propios colores.
+- **Instrucciones**: una por línea, con los nombres de funciones y variables y la línea del código fuente. Un archivo no dice qué palabras son instrucciones. El visor sigue el programa desde su comienzo y desde las funciones que enumera `v32as -g`; lo que no alcanza se muestra como datos.
+- **Un clic en una palabra** dice abajo dónde está en cada forma de contar y qué es: número, float, carácter, los campos de una instrucción en binario, el lugar y el color de un píxel, el tiempo de una muestra. El botón con un archivo y una línea lleva al código fuente. Mayús+clic, o Mayús con las flechas, marca más.
+- **Ir a**: una posición como las que se muestran ahora, en hexadecimal; un intervalo (`20-2F`), que queda marcado; o un nombre (`main`).
+
+Con la opción activada, un `.v32`, `.vbin` o `.vmap` que se puso en el proyecto con **Importar**, y cualquier otro archivo que no es texto ni tiene editor, también se abre en el visor.
+
 ## Los paneles
 
 Arrastra los bordes para dar más o menos sitio a un panel: entre los archivos, el editor, la salida y el emulador, y en los editores de texturas, mapas
@@ -295,14 +315,14 @@ De entrada todo está abierto. Estos atributos del mismo `<div>` quitan cosas, l
 | `data-templates="c,lab3.zip"` | lo que ofrece **Nuevo…**: nombres de los comienzos incluidos (`c`, `sprite`, `map`, `cxx`, `cs`, `bas`, `lua`, `luasprite`, `asm`), y archivos `.zip` junto a la página, mostrados con su nombre. El primero es aquel con el que empieza un visitante nuevo |
 | `data-actions="-import,-folder"` | los botones: `projects` (la lista), `new`, `import`, `folder`, `export`, `options`, `get` (el cartucho), `build`, `add`, `rename`, `delete`, `wide`, `log` (la salida de las herramientas), y `read` (los tutoriales) |
 | `data-editors="pixels,tiles"` | los editores: `pixels`, `tiles`, `tone`, `wave`. Un archivo cuyo editor se deja fuera se abre como texto, o solo se muestra |
-| `data-options="optimize,cc"` | lo que muestra Opciones: `name`, `delete`, `stock`, `hosted`, `v32c`, `optimize`, `vi`, y las líneas de opciones `cc`, `cxx`, `bas`, `lua`, `cs`, `as`, `opt` |
+| `data-options="optimize,cc"` | lo que muestra Opciones: `name`, `delete`, `stock`, `hosted`, `v32c`, `optimize`, `vi`, `products` (lo que hace una compilación), y las líneas de opciones `cc`, `cxx`, `bas`, `lua`, `cs`, `as`, `opt` |
 | `data-defaults='{"hosted":true}'` | cómo se configura un proyecto nuevo, con los mismos nombres |
 | `data-fixed='{"cc":"-Wextra","optimize":"-O2"}'` | cómo se compila todo proyecto, sea lo que sea lo elegido antes. Opciones los muestra en gris, o no los muestra si `data-options` los deja fuera |
 | `data-readonly="given.*,lib/*"` | archivos que aquí se pueden leer, pero no cambiar, renombrar ni borrar |
 | `data-features="LIST"` | los controles del propio emulador, como en [WEB.es.md](WEB.es.md) |
 
 Una lista es o bien lo que debe haber (`"c,asm"`) o bien, con un signo menos delante de cada elemento, lo que se deja fuera (`"-cs,-bas"`); una vacía lo deja todo fuera (salvo en `data-features`: vacío es su valor por defecto). Dejar `debugger` fuera de `data-features` quita también los puntos de interrupción. `data-options` y `data-fixed` son independientes: una página puede fijar `cc` y no mencionarlo. En
-`data-defaults` y `data-fixed`, `stock`, `hosted`, `v32c` y `vi` son `true` o `false`, `main` es el archivo que es el programa cuando hay varios, `optimize` es `""`, `"-O1"`, `"-O2"`, `"-O3"` o `"-Os"`, y los demás son texto.
+`data-defaults` y `data-fixed`, `stock`, `hosted`, `v32c`, `vi` y `products` son `true` o `false`, `main` es el archivo que es el programa cuando hay varios, `optimize` es `""`, `"-O1"`, `"-O2"`, `"-O3"` o `"-Os"`, y los demás son texto.
 
 Tres páginas a partir de un solo `ide.js`:
 
@@ -324,6 +344,6 @@ tu lado.
 ## Por dentro
 
 `ide/build.js` crea un cartucho a partir de un conjunto de archivos y no sabe de ninguna página (`tests/ide.js` lo ejecuta en Node); `ide/worker.js` lo ejecuta fuera del hilo de la página;
-`ide/panes.js` tiene los bordes que se pueden mover; `ide/reader.js` es el panel con los tutoriales e `ide/markdown.js` lo que los convierte en HTML; `ide/pixels.js`, `ide/tiles.js`, `ide/tone.js` e `ide/wave.js` son los editores de texturas, mapas de baldosas, música y sonido, sin dependencias; `ide/tmx.js` lee y escribe los archivos de Tiled; `ide/audio.js` e
+`ide/panes.js` tiene los bordes que se pueden mover; `ide/bytes.js` es el visor de lo que hace una compilación, con el desensamblador; `ide/reader.js` es el panel con los tutoriales e `ide/markdown.js` lo que los convierte en HTML; `ide/pixels.js`, `ide/tiles.js`, `ide/tone.js` e `ide/wave.js` son los editores de texturas, mapas de baldosas, música y sonido, sin dependencias; `ide/tmx.js` lee y escribe los archivos de Tiled; `ide/audio.js` e
 `ide/audio/` decodifican sonidos y ejecutan V32SYNTH en WebAssembly; `ide/editor.mjs` es CodeMirror 6, empaquetado por `tools/editor.sh` en el `editor.js` incluido en el repositorio, con las teclas de vi aparte en `vi.js`; `ide/ide.js` es la página. Maneja el emulador a través de
 `window.v32emu` (el final de `web/page.js`), que otras páginas pueden usar igualmente.

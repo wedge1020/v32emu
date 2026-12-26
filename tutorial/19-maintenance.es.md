@@ -66,6 +66,7 @@ Los nombres de las pruebas se explican en [Las pruebas](#las-pruebas). "Pruebas 
 | `ide/pixels.js`, `ide/tone.js`, `ide/wave.js` | `build` | `pixels_page.py`, `tone_page.py`, `wave_page.py` |
 | `ide/editor.mjs` | `sh tools/editor.sh`, después `build` | `tests/ide_page.py` |
 | `ide/vi.mjs` | `sh tools/editor.sh`, después `build` | `tests/reader_page.py` |
+| `ide/bytes.js`, `ide/bytes.css` | `build` | `tests/bytes_page.py` |
 | `ide/reader.js`, `ide/markdown.js`, `ide/reader.css` | `build` | `tests/reader_page.py` |
 | `host/windows/` | `make` para Windows | mira las propiedades del `.exe` |
 | `ide/handover.c` | `build` (se recompilan v32cs y V32BASIC) | `ide_cs.js`, `ide_cxx.js` |
@@ -355,7 +356,7 @@ export V32CS=$V32_TOOLS_SRC/v32cs V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/s
 
 > [!WARNING]
 > `make archive` ejecuta antes `make clean`. Borra `build/` y `tests/build/`, así que copia los archivos web antes, o
-> vuelve a construir después.
+> vuelve a construir después. También borra los archivos anteriores, `../v32emu-project-` con ocho cifras; dale otro nombre al que quieras conservar.
 
 El archivo es `../v32emu-project-YYYYMMDD.zip`, nombrado con la parte de fecha de la versión. Contiene el código fuente, con el
 `ide/editor.js` que está en el repositorio y este tutorial, y deja fuera `v32sim/`, los zips, los parches y los archivos que acaban en `~`. Dos cosas que conviene

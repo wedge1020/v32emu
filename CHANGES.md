@@ -1,5 +1,11 @@
 # Changes
 
+## 20261226-dev
+- **IDE: what a build makes can be shown** (Options, off by default): the assembly, the binary, converted pictures and sounds, tile map layers, the ROM definition and the cartridge, in a group of their own below the files. Also what a failed build made before it failed.
+- **IDE: a viewer for `.v32`, `.vbin`, `.vtex`, `.vsnd` and `.vmap`**, after the tools `v32ls` and `v32cat`: the sections, every header field, words or bytes in colors, instructions with names and source lines; offsets from the start of the file, of the section, or as in the console's
+  memory. `ide/bytes.js`; left out by `WITHOUT=bytes`. `data-options`, `data-defaults` and `data-fixed` know it as `products`. New test: `tests/bytes_page.py`.
+- **`make archive` and `make clean` remove the older archives**: `../v32emu-project-` with eight digits. Others stay.
+
 ## 20261225-dev, seventh build
 - **IDE: Projects…** lists all projects and deletes the ticked ones together; it knows which came from the tutorials, and which of those were changed. Folders on the disk only leave the list.
 - IDE: the **+** of a group offers only its own kinds of file; the one beside Files still has them all.

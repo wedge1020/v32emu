@@ -41,6 +41,7 @@ ligne de commande.
 | espagnol, français | 70 chacun | `WITHOUT="es fr"` |
 | les éditeurs de musique, de textures, de sons et de cartes de tuiles | 85, 60, 45, 40 | `WITHOUT="tone pixels wave tiles"`, ou certains d’entre eux |
 | le lecteur de tutoriels | 30 | `WITHOUT=reader` |
+| la visionneuse de ce que produit une compilation | 35 | `WITHOUT=bytes` |
 
 Cela fait 4,1 Mo, ou 2,3 Mo tels qu’un serveur web les envoie avec gzip. `LANGS="c asm" WITHOUT="tone wave" V32OPT=` donne 2,2 Mo (1,1 avec gzip), et l’assembleur seul sans rien d’autre 1,1 Mo (0,5). `embed.js`, l’émulateur, pèse
 2,7 Mo de plus.
@@ -171,6 +172,25 @@ Si un fichier `.c` porte le nom du programme (`main.c`) et qu’aucun fichier `.
 
 Le débogueur connaît les fichiers par leur nom sans leur dossier : deux fichiers de même nom dans des dossiers différents n’en font qu’un pour lui.
 
+## Ce que produit une compilation : l’assembleur, le binaire, la cartouche
+
+Options, *Montrer ce que produit une compilation*, ajoute un groupe **Produits** sous les fichiers. Il est désactivé tant que personne ne l’active : c’est un choix de la personne, pour tous les projets de ce navigateur. Après une compilation, le groupe contient la cartouche (`game.v32`), le binaire (`obj/game.vbin`),
+l’assembleur écrit par le compilateur (aussi le C qu’écrivent `v32c++`, `v32cs` et `V32BASIC`, et l’assembleur avant v32opt), les images et les sons convertis (`.vtex`, `.vsnd`), les couches des cartes de tuiles (`.vmap`), la définition de ROM et les fichiers de débogage. On peut les lire et les enregistrer
+(**Enregistrer une copie**), pas les modifier. Ce ne sont pas des fichiers du projet : ils ne sont pas exportés, ils ne sont pas écrits dans un dossier, et la compilation suivante les remplace. Si une compilation échoue en route, ce qui a été produit jusque-là est présent, et une erreur dans l’assembleur produit l’ouvre à la ligne.
+
+Le texte s’ouvre dans l’éditeur. `.v32`, `.vbin`, `.vtex`, `.vsnd` et `.vmap` s’ouvrent dans une visionneuse qui les montre mot par mot, à la manière de `v32ls` et de `v32cat` :
+
+- **Les sections**, en haut, chacune avec sa place et sa taille ; un clic y mène. Les en-têtes sont montrés champ par champ.
+- **Positions** : *dans le fichier*, depuis son premier mot ; *dans la section*, depuis le premier mot de son propre en-tête (`V32-VBIN` est à 0) ; *dans la mémoire de la console* : le programme à `0x20000000` (un BIOS à `0x10000000`), une carte mémoire à `0x30000000`. Les en-têtes ne sont dans aucune mémoire et portent un tiret. Les textures et
+  les sons n’ont pas d’adresse sur le bus du processeur ; ils sont donc désignés par leur numéro : `T0+000010` est le dix-septième pixel de la texture 0, `S2+000000` le premier échantillon du son 2. Les positions comptent des mots, comme la console ; la ligne du bas dit aussi quel octet du fichier c’est.
+- **Afficher** : *mots*, comme le processeur les lit, ou *octets* dans l’ordre du fichier.
+- **Couleurs** : les instructions en bleu, leurs valeurs immédiates en orange, les données en blanc, les en-têtes en violet, et les canaux des pixels et des sons dans leurs propres couleurs.
+- **Instructions** : une par ligne, avec les noms des fonctions et des variables et la ligne du code source. Un fichier ne dit pas quels mots sont des instructions. La visionneuse suit le programme depuis son début et depuis les fonctions que liste `v32as -g` ; ce qu’elle n’atteint pas est montré comme données.
+- **Un clic sur un mot** dit en bas où il se trouve dans chaque façon de compter, et ce qu’il est : nombre, float, caractère, les champs d’une instruction en binaire, la place et la couleur d’un pixel, l’instant d’un échantillon. Le bouton portant un fichier et une ligne mène au code source. Maj+clic, ou Maj avec les flèches, marque davantage.
+- **Aller à** : une position telle qu’affichée en ce moment, en hexadécimal ; un intervalle (`20-2F`), qui est marqué ; ou un nom (`main`).
+
+Avec l’option activée, un `.v32`, `.vbin` ou `.vmap` mis dans le projet avec **Importer**, et tout autre fichier qui n’est pas du texte et n’a pas d’éditeur, s’ouvre aussi dans la visionneuse.
+
 ## Les volets
 
 Faites glisser les bords pour donner plus ou moins de place à un volet : entre les fichiers, l’éditeur, la sortie et l’émulateur, et dans les éditeurs de
@@ -295,14 +315,14 @@ Par défaut, tout est ouvert. Ces attributs du même `<div>` retirent des choses
 | `data-templates="c,lab3.zip"` | ce que propose **Nouveau…** : des noms de points de départ intégrés (`c`, `sprite`, `map`, `cxx`, `cs`, `bas`, `lua`, `luasprite`, `asm`), et des fichiers `.zip` à côté de la page, affichés sous leur nom. Le premier est celui avec lequel un nouveau visiteur commence |
 | `data-actions="-import,-folder"` | les boutons : `projects` (la liste), `new`, `import`, `folder`, `export`, `options`, `get` (la cartouche), `build`, `add`, `rename`, `delete`, `wide`, `log` (la sortie des outils), et `read` (les tutoriels) |
 | `data-editors="pixels,tiles"` | les éditeurs : `pixels`, `tiles`, `tone`, `wave`. Un fichier dont l’éditeur est écarté s’ouvre comme du texte, ou est seulement affiché |
-| `data-options="optimize,cc"` | ce que montre Options : `name`, `delete`, `stock`, `hosted`, `v32c`, `optimize`, `vi`, et les lignes d’options `cc`, `cxx`, `bas`, `lua`, `cs`, `as`, `opt` |
+| `data-options="optimize,cc"` | ce que montre Options : `name`, `delete`, `stock`, `hosted`, `v32c`, `optimize`, `vi`, `products` (ce que produit une compilation), et les lignes d’options `cc`, `cxx`, `bas`, `lua`, `cs`, `as`, `opt` |
 | `data-defaults='{"hosted":true}'` | comment un nouveau projet est réglé, avec les mêmes noms |
 | `data-fixed='{"cc":"-Wextra","optimize":"-O2"}'` | comment tout projet est compilé, quoi qu’on ait choisi auparavant. Options les montre grisés, ou pas du tout si `data-options` les écarte |
 | `data-readonly="given.*,lib/*"` | des fichiers qu’on peut lire ici, mais ni modifier, ni renommer, ni supprimer |
 | `data-features="LIST"` | les commandes propres à l’émulateur, comme dans [WEB.fr.md](WEB.fr.md) |
 
 Une liste donne soit ce qu’il doit y avoir (`"c,asm"`), soit, avec un signe moins devant chaque élément, ce qui est écarté (`"-cs,-bas"`) ; une liste vide écarte tout (sauf pour `data-features` : vide, c’est sa valeur par défaut). Écarter `debugger` de `data-features` supprime aussi les points d’arrêt. `data-options` et `data-fixed` sont indépendants : une page peut fixer `cc` sans le mentionner. Pour
-`data-defaults` et `data-fixed`, `stock`, `hosted`, `v32c` et `vi` valent `true` ou `false`, `main` est le fichier qui est le programme quand il y en a plusieurs, `optimize` vaut `""`, `"-O1"`, `"-O2"`, `"-O3"` ou `"-Os"`, et les autres sont du texte.
+`data-defaults` et `data-fixed`, `stock`, `hosted`, `v32c`, `vi` et `products` valent `true` ou `false`, `main` est le fichier qui est le programme quand il y en a plusieurs, `optimize` vaut `""`, `"-O1"`, `"-O2"`, `"-O3"` ou `"-Os"`, et les autres sont du texte.
 
 Trois pages à partir d’un seul `ide.js` :
 
@@ -324,6 +344,6 @@ votre côté.
 ## À l’intérieur
 
 `ide/build.js` fabrique une cartouche à partir d’un ensemble de fichiers et ne connaît aucune page (`tests/ide.js` l’exécute dans Node) ; `ide/worker.js` l’exécute hors du thread de la page ;
-`ide/panes.js` contient les bords qui se déplacent ; `ide/reader.js` est le volet des tutoriels et `ide/markdown.js` ce qui les transforme en HTML ; `ide/pixels.js`, `ide/tiles.js`, `ide/tone.js` et `ide/wave.js` sont les éditeurs de textures, de cartes de tuiles, de musique et de sons, sans dépendances ; `ide/tmx.js` lit et écrit les fichiers de Tiled ; `ide/audio.js` et
+`ide/panes.js` contient les bords qui se déplacent ; `ide/bytes.js` est la visionneuse de ce que produit une compilation, avec le désassembleur ; `ide/reader.js` est le volet des tutoriels et `ide/markdown.js` ce qui les transforme en HTML ; `ide/pixels.js`, `ide/tiles.js`, `ide/tone.js` et `ide/wave.js` sont les éditeurs de textures, de cartes de tuiles, de musique et de sons, sans dépendances ; `ide/tmx.js` lit et écrit les fichiers de Tiled ; `ide/audio.js` et
 `ide/audio/` décodent les sons et exécutent V32SYNTH en WebAssembly ; `ide/editor.mjs` est CodeMirror 6, assemblé par `tools/editor.sh` dans le `editor.js` versionné, avec les touches de vi à part dans `vi.js` ; `ide/ide.js` est la page. Elle pilote l’émulateur par
 `window.v32emu` (fin de `web/page.js`), que d’autres pages peuvent aussi utiliser.

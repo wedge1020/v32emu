@@ -398,7 +398,7 @@ texto de uso.
 `make archive` ejecuta primero `make clean`, así que **borra tu compilación**, y después escribe `../v32emu-project-YYYYMMDD.zip` con la
 parte de fecha de la versión. Deja fuera `v32sim/`, otros zip, parches y copias de seguridad del editor.
 
-`make clean` es `rm -rf build tests/build`.
+`make clean` borra `build` y `tests/build`, y los archivos de días anteriores: `../v32emu-project-` con ocho cifras y `.zip`. Uno con una palabra propia detrás de la fecha (`v32emu-project-20261226-before-sdl.zip`) se queda.
 
 `make langcheck` ejecuta tres scripts: `tools/lang.py check` (cada texto de las páginas y del programa tiene su versión en español y en
 francés), `tools/checki18n.py` (cada página Markdown tiene sus traducciones, con los mismos encabezados y número de bloques de código)

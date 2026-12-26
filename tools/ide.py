@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ide.py TOOLS OUT LANGUAGE... [without PART...] [library=ADDRESS]: put the IDE together. TOOLS: v32cc.js/.wasm, v32as.js/.wasm, v32lua.js/.wasm, v32cs, v32cxx, v32basic, v32opt, v32sound the same
 way, and sdk/ (make ide). LANGUAGE: c cpp cs bas lua asm, and opt for the optimizer; only the tools these need go in. PART: pixels tiles tone wave (the editors), vi, reader (the
-tutorials), es fr (the translations). OUT gets ide.js, ide.html and, if embed.js is in OUT, v32ide.html, the whole IDE in one file. Says what each part of ide.js weighs.
+tutorials), bytes (the viewer of build products), es fr (the translations). OUT gets ide.js, ide.html and, if embed.js is in OUT, v32ide.html, the whole IDE in one file. Says what each part of ide.js weighs.
 library: what data-library is in ide.html."""
 import base64, gzip, json, os, struct, subprocess, sys
 tools, out = sys.argv[1:3]
@@ -10,7 +10,7 @@ media_too = 'media' in rest
 library = next((a[8:] for a in rest if a.startswith('library=')), '')
 without = rest[rest.index('without') + 1:] if 'without' in rest else []
 without = [a for a in without if a != 'media' and not a.startswith('library=')]
-PARTS = {'pixels': 'texture editor', 'tiles': 'tile map editor', 'tone': 'music editor', 'wave': 'sound editor', 'vi': 'vi keys', 'reader': 'tutorial reader', 'es': 'Spanish', 'fr': 'French'}
+PARTS = {'pixels': 'texture editor', 'tiles': 'tile map editor', 'tone': 'music editor', 'wave': 'sound editor', 'vi': 'vi keys', 'reader': 'tutorial reader', 'bytes': 'viewer of build products', 'es': 'Spanish', 'fr': 'French'}
 for a in without:
     if a not in PARTS: sys.exit('make ide: WITHOUT=%s: what can be left out is %s (languages: LANGS=, the optimizer: V32OPT=)' % (a, ' '.join(PARTS)))
 langs = [a for a in (rest[:rest.index('without')] if 'without' in rest else rest) if a != 'media' and not a.startswith('library=')] or ['c', 'cpp', 'cs', 'bas', 'lua', 'asm', 'opt']
@@ -55,7 +55,7 @@ for n, size in names:
     k = owner[n.split('/')[0]]; alone[k] = alone.get(k, b'') + blob[at:at + size]; at += size
 alone = {k: len(packed(b)) for k, b in alone.items()}
 for k, n in alone.items(): sizes[label[k]] += round(len(sdk) * n / sum(alone.values()))
-own = {'pixels': ('pixels.js', 'pixels.css'), 'tiles': ('tiles.js', 'tiles.css'), 'tone': ('tone.js', 'tone.css'), 'wave': ('wave.js', 'wave.css'), 'vi': ('vi.js',), 'reader': ('markdown.js', 'reader.js', 'reader.css')}
+own = {'pixels': ('pixels.js', 'pixels.css'), 'tiles': ('tiles.js', 'tiles.css'), 'tone': ('tone.js', 'tone.css'), 'wave': ('wave.js', 'wave.css'), 'vi': ('vi.js',), 'reader': ('markdown.js', 'reader.js', 'reader.css'), 'bytes': ('bytes.js', 'bytes.css')}
 css, scripts = [part('the page itself', text(here, 'ide.css'))], [part('the page itself', text(here, 'panes.js'))]
 for p, files in own.items():
     # the tile map and sound editors look like the texture and music editors, whose style sheets they use

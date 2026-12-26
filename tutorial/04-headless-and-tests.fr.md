@@ -448,6 +448,7 @@ Ils ne font pas partie de `make test`. Les fichiers `.js` s’exécutent sous No
 | `pixels_page.py`, `tone_page.py`, `wave_page.py` | les éditeurs de textures, de musique et de sons dans Chromium |
 | `ide_page.py WEB` | l’IDE dans Chromium |
 | `files_page.py WEB` | la liste des fichiers, les types que propose **+**, les fichiers MIDI |
+| `bytes_page.py WEB` | ce que produit une compilation, et la visionneuse qui le montre mot par mot |
 | `ide_firefox.py WEB FIREFOX GECKODRIVER` | l’IDE dans Firefox (demande Selenium) |
 | `tiles_page.py WEB` | l’éditeur de cartes de tuiles, l’optimiseur et ce qu’une page peut décider, dans Chromium |
 | `panes_page.py WEB` | les bords entre les volets, dans Chromium |

@@ -64,6 +64,7 @@ Les noms des tests sont expliqués sous [Les tests](#les-tests). « Tests de l�
 | `ide/pixels.js`, `ide/tone.js`, `ide/wave.js` | `build` | `pixels_page.py`, `tone_page.py`, `wave_page.py` |
 | `ide/editor.mjs` | `sh tools/editor.sh`, puis `build` | `tests/ide_page.py` |
 | `ide/vi.mjs` | `sh tools/editor.sh`, puis `build` | `tests/reader_page.py` |
+| `ide/bytes.js`, `ide/bytes.css` | `build` | `tests/bytes_page.py` |
 | `ide/reader.js`, `ide/markdown.js`, `ide/reader.css` | `build` | `tests/reader_page.py` |
 | `host/windows/` | `make` pour Windows | regardez les propriétés du `.exe` |
 | `ide/handover.c` | `build` (v32cs et V32BASIC sont recompilés) | `ide_cs.js`, `ide_cxx.js` |
@@ -320,7 +321,7 @@ export V32CS=$V32_TOOLS_SRC/v32cs V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/s
 5. Fabriquez l’archive des sources : `make archive`.
 
 > [!WARNING]
-> `make archive` exécute d’abord `make clean`. Il supprime `build/` et `tests/build/` : copiez donc les fichiers web ailleurs auparavant, ou recompilez après.
+> `make archive` exécute d’abord `make clean`. Il supprime `build/` et `tests/build/` : copiez donc les fichiers web ailleurs auparavant, ou recompilez après. Il supprime aussi les archives plus anciennes, `../v32emu-project-` avec huit chiffres ; donnez un autre nom à celle que vous voulez garder.
 
 L’archive est `../v32emu-project-YYYYMMDD.zip`, nommée d’après la partie date de la version. Elle contient les sources, avec l’`ide/editor.js` versionné et ce tutoriel, et laisse de côté `v32sim/`, les zips, les correctifs et les fichiers qui se terminent par `~`. Deux choses à savoir : les noms qui commencent par un point ne sont pas empaquetés, sauf `.gitignore` (donc pas un `.gitmodules`).
 

@@ -104,7 +104,7 @@ $(W)/v32emu.html: tools/v32page.py $(W)/embed.js
 # The IDE: v32cc, v32as, v32lua, v32cs, v32c++, V32BASIC and v32opt in WebAssembly, an editor, and the emulator. ide.js goes beside embed.js; v32ide.html is all in one file.
 #   make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt      the projects' trees, 20261224 or later; v32cc and v32as are built first if they are not
 #   LANGS="c asm": the languages to put in, of c cpp cs bas lua asm (all). A smaller IDE; the page can offer fewer still (docs/IDE.md). V32OPT= : without the optimizer
-#   WITHOUT="tone wave vi": what else to leave out: pixels tiles tone wave (the editors for textures, tile maps, music, sounds), vi, reader (the tutorials), es fr. `make ide` says what each part weighs
+#   WITHOUT="tone wave vi": what else to leave out: pixels tiles tone wave (the editors for textures, tile maps, music, sounds), vi, reader (the tutorials), bytes (the viewer of what a build makes), es fr. `make ide` says what each part weighs
 #   LIBRARY=library/: where ide.html finds the tutorials of v32ref (data-library in docs/IDE.md). V32REF=../v32ref also puts them there: build/web/library/
 #   CONF=conf/lab.mk: a file with such lines (LANGS = c asm), and IDEOUT = build/lab for its own folder, so that one tree makes several IDEs. See conf/example.mk
 CONF   ?=
@@ -329,12 +329,14 @@ langcheck:
 	python3 -I tools/checklinks.py
 
 ARCHIVE = ../v32emu-project-$(shell echo $(VERSION_NOW) | cut -c1-8).zip
+# the older ones go with `clean`
 archive: clean
-	@rm -f $(ARCHIVE)
 	@zip -qr $(ARCHIVE) * $(wildcard .gitignore .github) -x 'v32sim/*' '*.zip' '*.patch' '*~' '*/__pycache__/*' '*/__pycache__/'
 	@echo "wrote $(ARCHIVE)"
 
+# and the archives of earlier days, which bear a date of eight digits and nothing else; one with a word of its own behind the date stays
 clean:
 	rm -rf build tests/build
+	rm -f ../v32emu-project-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9].zip
 
 .PHONY: ide-pages ide-tools release-build release-upload smoke test-all dist dist-web built install uninstall sysinstall sysuninstall ide all headless web web-headless test langcheck version archive clean

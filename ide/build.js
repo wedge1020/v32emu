@@ -3,6 +3,7 @@
 //
 //   build({ name, files: { 'main.c': Uint8Array, ... }, options: { cc: '', as: '', lua: '', cs: '', cxx: '', bas: '', optimize: '-O2', opt: '', stock: false, hosted: false, v32c: false, main: '' } }, tools, decodeAudio)
 //     -> { ok, log, messages: [{ file, line, col, kind, text }], rom, debug: { name: Uint8Array }, words, title }
+//   build({ ..., products: true }) -> also products: { path: Uint8Array }, all that the tools made on the way, as far as they came
 //   tools: { cc: () => instance, as: () => instance, lua: () => instance, cs: () => instance, cxx: () => instance, bas: () => instance, opt: () => instance, audio: () => V32AUDIO's object, media: () => MEDIAtoVIRCON, or null, sdk: { path: Uint8Array } }, the instances fresh ones each time.
 //   A tool that was left out of this IDE (make ide LANGS=..., no V32OPT) is not in `tools`
 if (typeof V32LANG === 'undefined') globalThis.V32LANG = require('../lang/lang.js');         // in Node, for the tests
@@ -14,7 +15,7 @@ const nameOf = p => p.replace(/^.*\//, ''), stem = p => p.replace(/\.[^./]*$/, '
 class Wrong extends Error { constructor(text, file) { super(text); this.file = file; } }
 
 // ---- running a tool: main() on files in memory ----
-function run(tool, args, files, sdk) {
+function runTool(tool, args, files, sdk) {
   const said = [];
   return tool({ print: t => said.push(t), printErr: t => said.push(t) }).then(M => {
     const put = (path, data) => { M.FS.mkdirTree(path.replace(/\/[^/]*$/, '') || '/'); M.FS.writeFile(path, data); };
@@ -291,11 +292,17 @@ function sources(files, name, program) {              // program: the file that 
 }
 
 const LEVELS = ['-O1', '-O2', '-O3', '-Os'];             // of v32opt
-async function build({ name, files, options: chosen = {}, only }, tools, decodeAudio) {
+async function build({ name, files, options: chosen = {}, only, products }, tools, decodeAudio) {
   const options = { ...chosen, stock: chosen.stock ?? forStock(files), v32c: chosen.v32c ?? forV32c(files) };
   const log = [], messages = [], started = Date.now();
   const fail = (t, file) => { log.push(t); messages.push({ file: file || '', line: 0, col: 0, kind: 'error', text: t }); };
-  const result = { ok: false, log, messages, debug: {} };
+  const result = { ok: false, log, messages, debug: {}, ...(products ? { products: {} } : {}) };
+  const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+  const run = async (...a) => {                         // what a tool leaves behind and was not in the project
+    const r = await runTool(...a);
+    if (products) for (const f in r.files) if (!/(^|\/)next$/.test(f) && r.files[f].length && !(files[f] && same(files[f], r.files[f]))) result.products[f] = r.files[f];
+    return r;
+  };
   const words = s => (s || '').match(/"[^"]*"|\S+/g)?.map(w => w.replace(/^"(.*)"$/, '$1')) || [];
   try {
     const { all, kind, own, main, plusplus, cs, cxx, bas, c, lua, language } = sources(files, name, options.main);
@@ -422,6 +429,7 @@ async function build({ name, files, options: chosen = {}, only }, tools, decodeA
     result.assembly = assembly.startsWith('obj/') ? made[assembly] : null;
     const def = xml ? definition(xml) : { title: name, version: '1.0', textures: [], sounds: [] }, folder = own || byLua || byCxx ? (at || '').replace(/[^/]*$/, '') : '';
     const recipes = conversions(files);
+    const converted = [];
     const resources = async (list, kinds, ready, make, what) => {
       const out = [];
       for (const path of list) {
@@ -431,11 +439,20 @@ async function build({ name, files, options: chosen = {}, only }, tools, decodeA
         });
         if (!f) throw new Wrong(tr('{0} {1} is not in the project, nor a file it could be made from: the ROM definition names it, and no Make.bat, Make.sh or Makefile here says which file is converted into it', what, path));
         try { out.push(extension(f) === ready ? there[f] : await make(there[f], tools, decodeAudio, f)); } catch (e) { throw new Wrong(`${f}: ${e.message || e}`, f); }
+        if (products && extension(f) !== ready) converted.push([`obj/${stem(clean(path)).replace(/^obj\//, '')}.${ready}`, out[out.length - 1]]);
+        else if (products) converted.push([null, out[out.length - 1]]);
       }
       return out;
     };
     const textures = await resources(def.textures, ['vtex', 'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'tga', 'tif', 'tiff', 'pcx', 'ppm', 'pgm', 'pbm', 'xpm', 'ico'], 'vtex', texture, tr('texture')), sounds = await resources(def.sounds, ['vsnd', 'wav', 'ogg', 'mp3', 'flac', 'aiff', 'aif', 'opus', 'm4a', 'mp4', 'aac', 'wma', 'au', 'voc'], 'vsnd', sound, tr('sound'));
     result.rom = pack(def, made[`obj/${base}.vbin`], textures, sounds);
+    if (products) {                                     // as views of the cartridge, so that nothing is sent to the page twice
+      let at = 128 + made[`obj/${base}.vbin`].length;
+      result.products[`obj/${base}.vbin`] = result.rom.subarray(128, at);
+      for (const [f, data] of converted) { if (f) result.products[f] = result.rom.subarray(at, at + data.length); at += data.length; }
+      for (const f in result.products) { const m = /^obj\/[^/]+\/([^/]+\.vmap)$/.exec(f), other = m && result.products['obj/' + m[1]]; if (other && same(other, result.products[f])) delete result.products[f]; }
+      result.products[base + '.v32'] = result.rom; result.bios = def.bios;
+    }
     result.title = def.title; result.base = base; result.words = made[`obj/${base}.vbin`].length / 4 - 3;
     for (const f in made) if (/^obj\/.*\.(debug|vars|sym)$/.test(f)) result.debug[nameOf(f)] = made[f];
     result.ok = true;

@@ -4,7 +4,7 @@
 # the languages, of: c cpp cs bas lua asm. Assembly's assembler is always in, since the others need it
 LANGS   = c asm
 
-# left out, of: pixels tiles tone wave (the editors for textures, tile maps, music and sounds), vi, reader (the tutorials), es fr
+# left out, of: pixels tiles tone wave (the editors for textures, tile maps, music and sounds), vi, reader (the tutorials), bytes (the viewer of what a build makes), es fr
 WITHOUT = tone wave
 
 # the optimizer: empty for none
