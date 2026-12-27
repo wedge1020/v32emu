@@ -1,7 +1,7 @@
 name: Generate Global Binaries
 
 # The packages of v32emu: the desktop program for each system, and the web pages with the IDE and the tutorials. What it is built from
-# (v32sim's core, the compilers for the IDE, v32ref) is cloned from the sister repositories by tools/fetch.sh.
+# (v32sim's core: the submodule v32sim/; the compilers for the IDE and v32ref) is cloned from the sister repositories by tools/fetch.sh.
 on:
   workflow_dispatch:
     inputs:
@@ -14,7 +14,7 @@ on:
           - 'test'
           - 'release'
       tools_branch:
-        description: 'Branch of v32sim, v32cc, ... to build from (where there is none of that name: main)'
+        description: 'Branch of v32cc, v32as, ... to build from (where there is none of that name: main); v32sim comes from the submodule v32sim/, when there is one'
         type: string
         required: true
         default: 'dev'
@@ -74,10 +74,12 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          submodules: true
       - name: Fetch the Tools and v32ref
         run: |
           sh tools/fetch.sh -b "${{ inputs.tools_branch }}" | tee sources.txt
-          [ -f ../v32sim/core/v32core.h ] || { echo "::error::v32sim on this branch has no core/ (it came with 20261224-dev): choose another tools_branch"; exit 1; }
+          [ -f v32sim/core/v32core.h ] || [ -f ../v32sim/core/v32core.h ] || { echo "::error::no v32sim with core/: the submodule v32sim/ is missing, or v32sim on this tools_branch is older than 20261224-dev"; exit 1; }
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -187,6 +189,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+        with:
+          submodules: true
       - name: Setup MSYS2 (Windows)
         if: matrix.os == 'windows'
         uses: msys2/setup-msys2@v2
@@ -197,7 +201,7 @@ jobs:
       - name: Fetch v32sim
         run: |
           sh tools/fetch.sh -b "${{ inputs.tools_branch }}" -d . v32sim
-          [ -f v32sim/core/v32core.h ] || { echo "::error::v32sim on this branch has no core/ (it came with 20261224-dev): choose another tools_branch"; exit 1; }
+          [ -f v32sim/core/v32core.h ] || { echo "::error::no v32sim with core/: the submodule v32sim/ is missing, or v32sim on this tools_branch is older than 20261224-dev"; exit 1; }
 
       - name: The IDE (from the job above)
         uses: actions/download-artifact@v4
@@ -274,6 +278,8 @@ jobs:
           - { arch: arm64, os-runner: macos-latest }
     steps:
       - uses: actions/checkout@v6
+        with:
+          submodules: true
       - name: Fetch v32sim
         run: sh tools/fetch.sh -b "${{ inputs.tools_branch }}" -d . v32sim
       - uses: actions/download-artifact@v4

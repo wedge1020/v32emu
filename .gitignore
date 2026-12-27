@@ -3,7 +3,6 @@ tests/build/
 *.zip
 *.patch
 *.memc
-/v32sim/
 /webfiles/
 /webzip/
 /sdl3-kept/

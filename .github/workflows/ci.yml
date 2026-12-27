@@ -32,6 +32,8 @@ jobs:
         shell: ${{ matrix.windows && 'msys2 {0}' || 'bash' }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          submodules: true
       - uses: msys2/setup-msys2@v2
         if: matrix.windows
         with:
@@ -48,6 +50,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          submodules: true
       - run: sh tools/fetch.sh -b "${{ github.ref_name == 'main' && 'auto' || 'dev' }}" -d . v32sim
       - run: cmake -S . -B build/cmake -DV32EMU_DESKTOP=OFF && cmake --build build/cmake --parallel && ctest --test-dir build/cmake --output-on-failure
   texts:

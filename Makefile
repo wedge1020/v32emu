@@ -263,7 +263,7 @@ HERE = $(if $(wildcard $(HOME)/bin/bin.$(ARCH)),$(HOME)/bin/bin.$(ARCH),$(HOME)/
 built:
 	@test -x $(N)/v32emu-headless$(EXE) || { echo "run make first (with the same options)"; exit 2; }
 	@test -x $(N)/v32emu$(EXE) || echo "note: only v32emu-headless: v32emu was not built (no SDL3)"
-	@test -f $(V32SIM)/bios/StubBios.v32 || { echo "no v32sim at V32SIM=$(V32SIM)"; exit 2; }
+	@test -f $(V32SIM)/bios/StubBios.v32 || { echo "no v32sim at V32SIM=$(V32SIM) (git submodule update --init)"; exit 2; }
 install: built
 	install -d $(HERE) && install -m 755 $(PROGRAMS) $(HERE)/
 	@$(call DATA,$(USRLIB))

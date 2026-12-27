@@ -87,7 +87,8 @@ endif()
 if(NOT EXISTS "${V32SIM}/core/v32core.h")
     message(FATAL_ERROR
         "v32emu: v32sim's sources (20261226 or later, with core/) are needed. "
-        "Clone them beside this folder (tools/fetch.sh v32sim), or name them: -DV32SIM_DIR=DIR")
+        "git submodule update --init (the submodule v32sim/), or clone them beside this folder (tools/fetch.sh v32sim), "
+        "or name them: -DV32SIM_DIR=DIR")
 endif()
 
 # As v32sim's Makefile (`make core`) and this one compile it. -O2, not CMake's -O3, and no contraction of floating-point

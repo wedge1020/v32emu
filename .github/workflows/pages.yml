@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tools_branch:
-        description: 'Branch of v32sim, v32cc, ... to build from (where there is none of that name: main). auto: for each main, or dev while its main is older than v32emu needs'
+        description: 'Branch of v32cc, v32as, ... to build from (where there is none of that name: main; v32sim: the submodule v32sim/, when there is one). auto: for each main, or dev while its main is older than v32emu needs'
         type: string
         default: 'auto'
 
@@ -36,10 +36,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          submodules: true
       - name: Fetch the Tools
         run: |
           sh tools/fetch.sh -b "${{ inputs.tools_branch || 'auto' }}"      # auto: for each tool its main, or dev while main is too old
-          [ -f ../v32sim/core/v32core.h ] || { echo "::error::v32sim on this branch has no core/ (it came with 20261224-dev): choose another tools_branch"; exit 1; }
+          [ -f v32sim/core/v32core.h ] || [ -f ../v32sim/core/v32core.h ] || { echo "::error::no v32sim with core/: the submodule v32sim/ is missing, or v32sim on this tools_branch is older than 20261224-dev"; exit 1; }
       - uses: mymindstorm/setup-emsdk@v14
         with:
           version: ${{ env.EMSCRIPTEN_VERSION }}

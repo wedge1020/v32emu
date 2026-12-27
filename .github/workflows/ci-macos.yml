@@ -25,5 +25,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
+        with:
+          submodules: true
       - run: sh tools/fetch.sh -b "${{ github.ref_name == 'main' && 'auto' || 'dev' }}" -d . v32sim
       - run: make test CC=clang
