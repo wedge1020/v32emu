@@ -471,7 +471,8 @@ ok    Make.sh, with variables
 ```
 
 `menu.py` pilote la vraie fenêtre sur un serveur X à lui, qu’il démarre : il lui faut Xvfb, `import` d’ImageMagick et les paquets
-Python python-xlib et Pillow. `TC` est un répertoire avec `compile`, `assemble`, `packrom` et `include/`, avec lequel il construit
+Python python-xlib et Pillow, et le gestionnaire de fenêtres `openbox` pour le plein écran et les tailles de la fenêtre
+(sans lui, ces tests sont omis). `TC` est un répertoire avec `compile`, `assemble`, `packrom` et `include/`, avec lequel il construit
 sa cartouche de test (`tests/menu/save.c`, un programme qui compte ses exécutions sur la carte mémoire). Il appuie sur des touches,
 clique, et lit l’écran et les fichiers. `make pads` construit `build/native/v32emu-pads`, le même programme avec `tests/menu/pads.c`, qui
 connecte des contrôleurs qui n’existent pas (les joysticks virtuels de SDL) ; sans lui, ces tests sont omis :

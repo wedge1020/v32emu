@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """menu.py V32EMU BIOS TC: the desktop program's menu, its folders and memory cards, in a window on an X server of its own.
 TC: a folder with compile, assemble, packrom and include/. Needs Xvfb, ImageMagick's import, and the Python packages python-xlib and pillow.
-The controllers are tried if `make pads` has made v32emu-pads beside V32EMU."""
+The full screen and the window's sizes are tried if the window manager openbox is there, the controllers if `make pads` has made v32emu-pads beside V32EMU."""
 import os, shutil, subprocess, sys, tempfile, time
 from PIL import Image
 from Xlib import X, XK, display
@@ -74,14 +74,16 @@ try:
     e.key('Escape'); e.click(9, 11); check('the mouse: Save a picture', os.path.exists(at_home('a', 'screenshots/game-001.png')) and Image.open(at_home('a', 'screenshots/game-001.png')).size == (640, 360), os.listdir(at_home('a')))
     e.key('Escape'); e.keys('Down Down Down Down Down Down Return Down Return Down Return k'); check('another key for right', settings('a').get('key.Right') == 'K', settings('a')); e.keys('Escape Escape Escape'); x1 = e.star(); e.press('k', True); time.sleep(.5); e.press('k', False); check('and it works', e.star() > x1)
     e.key('Escape'); e.keys('Up Up Up Up Up Return Down Down Down Down Left Left'); check('the volume', settings('a').get('volume') == '90', settings('a')); e.keys('Up Up Up Left'); time.sleep(.3); check('the size of the window', e.window().get_geometry().width == 640 and settings('a')['size'] == '1', e.window().get_geometry().width); e.keys('Escape Escape'); check('Quit', e.end() == 0)
-    wm = subprocess.Popen(['openbox'], env={**os.environ, 'DISPLAY': D, 'HOME': T}, stderr=subprocess.DEVNULL); time.sleep(1)      # without a window manager there is no real full screen
-    e = Emulator('a', 'one/game.v32'); wide = lambda: e.window().get_geometry().width // 10 * 10       # less openbox's border
-    e.key('Control_L', '2'); time.sleep(.3); check('Ctrl+2', wide() == 1280 and settings('a')['size'] == '2', wide())
-    e.key('Control_L', '9'); time.sleep(.3); check('one that does not fit becomes the largest that does', wide() == 640 * int(settings('a')['size']) and int(settings('a')['size']) < 9, (wide(), settings('a')['size'])); e.key('Control_L', '2'); time.sleep(.3)
-    e.key('Control_L', 'f'); time.sleep(1); full = wide(); check('Ctrl+F: the full screen', settings('a')['fullscreen'] == '1' and full >= 1280, (full, settings('a')))
-    e.key('Control_L', 'f'); time.sleep(1); check('... and back to the size before', settings('a')['fullscreen'] == '0' and wide() == 1280, (wide(), settings('a')))
-    e.key('Escape'); e.key('Control_L', '1'); time.sleep(.5); check('Ctrl+1, with the menu open', wide() == 640 and settings('a')['size'] == '1', wide()); e.key('Escape')
-    e.key('Control_L', 'f'); time.sleep(1); e.key('Control_L', '1'); time.sleep(1); check('Ctrl+1 from the full screen', settings('a')['fullscreen'] == '0' and wide() == 640, (wide(), settings('a'))); check('Quit', e.end() == 0); wm.kill(); wm.wait()
+    if not shutil.which('openbox'): print('left out: the full screen and the sizes of the window (no openbox)')
+    else:
+        wm = subprocess.Popen(['openbox'], env={**os.environ, 'DISPLAY': D, 'HOME': T}, stderr=subprocess.DEVNULL); time.sleep(1)      # without a window manager there is no real full screen
+        e = Emulator('a', 'one/game.v32'); wide = lambda: e.window().get_geometry().width // 10 * 10       # less openbox's border
+        e.key('Control_L', '2'); time.sleep(.3); check('Ctrl+2', wide() == 1280 and settings('a')['size'] == '2', wide())
+        e.key('Control_L', '9'); time.sleep(.3); check('one that does not fit becomes the largest that does', wide() == 640 * int(settings('a')['size']) and int(settings('a')['size']) < 9, (wide(), settings('a')['size'])); e.key('Control_L', '2'); time.sleep(.3)
+        e.key('Control_L', 'f'); time.sleep(1); full = wide(); check('Ctrl+F: the full screen', settings('a')['fullscreen'] == '1' and full >= 1280, (full, settings('a')))
+        e.key('Control_L', 'f'); time.sleep(1); check('... and back to the size before', settings('a')['fullscreen'] == '0' and wide() == 1280, (wide(), settings('a')))
+        e.key('Escape'); e.key('Control_L', '1'); time.sleep(.5); check('Ctrl+1, with the menu open', wide() == 640 and settings('a')['size'] == '1', wide()); e.key('Escape')
+        e.key('Control_L', 'f'); time.sleep(1); e.key('Control_L', '1'); time.sleep(1); check('Ctrl+1 from the full screen', settings('a')['fullscreen'] == '0' and wide() == 640, (wide(), settings('a'))); check('Quit', e.end() == 0); wm.kill(); wm.wait()
     e = Emulator('a', 'one/game.v32', V32EMU_LANG=''); check('the next time it is as it was left', e.window().get_geometry().width == 640); e.key('Escape'); e.keys('Up Up Up Up Return Right'); check('the language', settings('a').get('language') == 'es', settings('a')); e.keys('Escape Escape')
     e.key('Escape'); e.keys('Down Down Return End Up Return'); time.sleep(6); check('played last: the other one', settings('a')['recent.0'].endswith('two/game.v32'), settings('a')); check('Quit in Spanish', e.end() == 0)
 

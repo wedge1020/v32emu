@@ -471,7 +471,8 @@ ok    Make.sh, with variables
 ```
 
 `menu.py` drives the real window on an X server of its own, which it starts: it needs Xvfb, ImageMagick's `import` and the
-Python packages python-xlib and Pillow. `TC` is a directory with `compile`, `assemble`, `packrom` and `include/`, with which
+Python packages python-xlib and Pillow, and the window manager `openbox` for the full screen and the window's sizes
+(without it those tests are left out). `TC` is a directory with `compile`, `assemble`, `packrom` and `include/`, with which
 it builds its test cartridge (`tests/menu/save.c`, a program that counts its runs on the memory card). It presses keys, clicks,
 and reads the screen and the files. `make pads` builds `build/native/v32emu-pads`, the same program with `tests/menu/pads.c`, which connects
 controllers that are not there (SDL's virtual joysticks); without it those tests are left out:

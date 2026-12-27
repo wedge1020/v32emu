@@ -471,7 +471,8 @@ ok    Make.sh, with variables
 ```
 
 `menu.py` maneja la ventana real en un servidor X propio, que arranca él mismo: necesita Xvfb, `import` de ImageMagick y los
-paquetes de Python python-xlib y Pillow. `TC` es un directorio con `compile`, `assemble`, `packrom` e `include/`, con el que
+paquetes de Python python-xlib y Pillow, y el gestor de ventanas `openbox` para la pantalla completa y los tamaños de la ventana
+(sin él, esas pruebas se omiten). `TC` es un directorio con `compile`, `assemble`, `packrom` e `include/`, con el que
 compila su cartucho de prueba (`tests/menu/save.c`, un programa que cuenta sus ejecuciones en la tarjeta de memoria). Pulsa teclas, hace clics
 y lee la pantalla y los archivos. `make pads` construye `build/native/v32emu-pads`, el mismo programa con `tests/menu/pads.c`, que conecta
 mandos físicos que no existen (los joysticks virtuales de SDL); sin él, esas pruebas se omiten:
