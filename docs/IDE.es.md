@@ -177,6 +177,16 @@ Si un archivo `.c` se llama como el programa (`main.c`) y ningún archivo `.cpp`
 
 El depurador conoce los archivos por su nombre sin carpeta: dos archivos con el mismo nombre en carpetas distintas son para él el mismo.
 
+## Una tarjeta de memoria en el proyecto
+Sin ella, el navegador guarda una tarjeta para cada proyecto, y el programa encuentra lo que escribió la última vez. Un archivo `.memc` en el proyecto lo cambia: **cada vez que se
+ejecuta, empieza con una copia de él**, siempre la misma. Sirve para un programa que necesita datos guardados para probarlo, o para una tarea que los trae.
+
+- **Tarjeta al proyecto**, bajo la imagen, pone en el proyecto la tarjeta tal como la ha dejado el programa. Si ya hay una, pregunta antes.
+- **+**, Tarjeta de memoria hace una vacía; Importar toma una de un archivo, también de v32sim. De varias cuenta la que se llama como el cartucho; si no, la primera por nombre.
+- Lo que escribe el programa se queda en el emulador. El archivo solo cambia con Tarjeta al proyecto, y la tarjeta que guarda el navegador no se toca.
+- **Ejecutar en ventana** también lleva una copia. Tarjeta al proyecto solo funciona con el emulador de la página.
+- `data-readonly="*.memc"` impide que los visitantes de una página la reemplacen.
+
 ## Lo que hace una compilación: el ensamblador, el binario, el cartucho
 
 Opciones, *Mostrar lo que hace una compilación*, añade un grupo **Productos** debajo de los archivos. Está desactivado hasta que alguien lo activa: es una elección de la persona, para todos los proyectos de este navegador. Después de compilar, el grupo tiene el cartucho (`game.v32`), el binario (`obj/game.vbin`), el

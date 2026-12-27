@@ -200,7 +200,8 @@ static SDL_EnumerationResult SDLCALL found(void *unused, const char *dir, const 
     SDL_snprintf(path, sizeof path, "%s%s", dir, name);
     if (name[0] == '.' || count == (int)SDL_arraysize(names) || !SDL_GetPathInfo(path, &info)) return SDL_ENUM_CONTINUE;
     if (info.type == SDL_PATHTYPE_DIRECTORY) SDL_asprintf(&kept, "%s/", name);
-    else if (n > e && !SDL_strcasecmp(name + n - e, ending)) kept = SDL_strdup(name);
+    else if ((n > e && !SDL_strcasecmp(name + n - e, ending)) || (!SDL_strcmp(ending, ".v32") &&        // compressed ones too
+             ((n > 5 && !SDL_strcasecmp(name + n - 5, ".v32z")) || (n > 4 && !SDL_strcasecmp(name + n - 4, ".z32"))))) kept = SDL_strdup(name);
     if (kept) names[count++] = kept;
     return SDL_ENUM_CONTINUE;
 }

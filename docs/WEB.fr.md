@@ -66,6 +66,7 @@ Les attributs de l’élément `data-v32emu` :
 | `data-dev-0="SPEC"` à `data-dev-3` | ce qui se trouve sur ce canal de v32dev : voir plus bas |
 | `data-play[="TEXT"]` | d’abord un bouton Jouer (ou avec un autre texte). Les navigateurs gardent une page muette tant que le visiteur n’a pas cliqué, c’est donc ainsi qu’on entend le BIOS. Au-dessus se trouvent le logo V32 et le titre de la cartouche (ou `data-title`), et dans le coin la version de v32emu |
 | `data-picture="FILE"` | avec `data-play` : une image du jeu, estompée derrière le bouton. Elle remplit l’écran (16:9 convient exactement) ; sans elle, ou si elle est introuvable, le fond est uni |
+| `data-download[="FILE"]` | un bouton **Télécharger** pour le jeu : ce fichier ou cette adresse, ou sans valeur la cartouche que joue la page, toujours sous forme de `.v32` ordinaire. Sans l’attribut, pas de bouton : voir plus bas |
 | `data-debug="FILES"` | ce que lit le débogueur, à côté de la page, séparé par des virgules : `game.vbin.debug,game.asm.debug,game.c` |
 | `data-storage="NAME"` | où sont conservés les cartes et le BIOS : les pages de même nom les partagent. Sans lui, chaque dossier a les siens |
 | `data-options` | l’adresse peut aussi régler tout cela : `index.html?cart=game.v32&features=-panel`. Ne le mettez pas dans les pages dont les réglages doivent rester tels quels |
@@ -106,6 +107,23 @@ ne garde pas pour lui : `Ctrl+W`, `Ctrl+T`, `Ctrl+N` ferment et ouvrent toujour
 Le bouton **Débogueur** (F9) ouvre le débogueur de v32sim sous l’image. Pour voir les lignes de source et les noms, une page désigne les fichiers
 avec `data-debug`, ou le visiteur les ouvre en même temps que la cartouche. `v32page.py --debug` les trouve : ceux de la
 cartouche, et les sources, à côté d’elle et dans `obj/`. Les sources peuvent alors être lues par quiconque a la page.
+
+## Cartouches compressées et téléchargements
+Une page peut jouer une cartouche compressée par `v32pack` de v32sim (son `docs/PACKED-ROM.md`), qui se charge bien plus vite. Seuls v32sim et v32emu connaissent ces
+fichiers : proposez donc aux visiteurs la cartouche ordinaire à emporter. Par défaut, une page ne propose rien.
+
+```html
+<div data-v32emu data-cart="game.v32z" data-download="https://HOST/releases/game.v32"></div>     <!-- un fichier de votre choix -->
+<div data-v32emu data-cart="game.v32z" data-download></div>                                      <!-- fait à partir de game.v32z dans le navigateur -->
+```
+
+- Avec un fichier ou une adresse, les visiteurs reçoivent exactement cela. À utiliser si la musique a été compressée avec `--lossy`, pour qu’ils aient le son d’origine.
+- Sans valeur, la page décompresse sa propre cartouche : rien de plus à mettre sur le serveur, et après une compression sans perte c’est l’original, octet pour octet. Après
+  `--lossy`, sa musique est la musique compressée. Le navigateur a besoin un instant d’autant de mémoire que la cartouche entière.
+- L’adresse de la page ne peut pas le régler, même avec `data-options`.
+- `v32page.py game.v32z --download FILE`, `--download https://...` ou `--download cart`. Un FILE n’est pas mis dans la page : distribuez-le à côté.
+
+Sans le bouton, la cartouche reste un fichier du serveur que peut récupérer celui qui la cherche.
 
 ## Cartes mémoire
 La carte de chaque cartouche est conservée dans le navigateur du visiteur (IndexedDB), et non sur le serveur : un autre ordinateur ou navigateur

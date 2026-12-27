@@ -66,6 +66,7 @@ Attributes of the `data-v32emu` element:
 | `data-dev-0="SPEC"` to `data-dev-3` | what is on that channel of v32dev: see below |
 | `data-play[="TEXT"]` | a Play button first (or with another text). Browsers keep a page silent until the visitor has clicked, so this is how the BIOS is heard. Above it are the V32 logo and the cartridge's title (or `data-title`), and in the corner v32emu's version |
 | `data-picture="FILE"` | with `data-play`: a picture of the game, faded behind the button. It fills the screen (16:9 fits exactly); without it, or if it is not there, the background is plain |
+| `data-download[="FILE"]` | a **Download** button for the game: that file or address, or without a value the cartridge that the page plays, always as an ordinary `.v32`. Without the attribute there is no button: see below |
 | `data-debug="FILES"` | what the debugger reads, beside the page, separated by commas: `game.vbin.debug,game.asm.debug,game.c` |
 | `data-storage="NAME"` | where cards and BIOS are kept: pages with the same name share them. Without it, each folder has its own |
 | `data-options` | the address may set all of these too: `index.html?cart=game.v32&features=-panel`. Leave it out of pages whose settings should stay as they are |
@@ -106,6 +107,23 @@ does not keep for itself: `Ctrl+W`, `Ctrl+T`, `Ctrl+N` still close and open tabs
 The **Debugger** button (F9) opens v32sim's debugger below the picture. To see source lines and names, a page names the files
 with `data-debug`, or the visitor opens them together with the cartridge. `v32page.py --debug` finds them: those of the
 cartridge, and the sources, beside it and in `obj/`. The sources can then be read by anyone who has the page.
+
+## Compressed cartridges, and downloads
+A page can play a cartridge that v32sim's `v32pack` has compressed (its `docs/PACKED-ROM.md`), which loads far sooner. Only v32sim and v32emu know such files, so offer
+visitors the ordinary cartridge to take home. By default a page offers nothing.
+
+```html
+<div data-v32emu data-cart="game.v32z" data-download="https://HOST/releases/game.v32"></div>     <!-- a file of your choice -->
+<div data-v32emu data-cart="game.v32z" data-download></div>                                      <!-- made from game.v32z in the browser -->
+```
+
+- With a file or address, visitors get exactly that. Use this if the music was compressed with `--lossy`, so that they get the original sound.
+- Without a value the page expands its own cartridge: nothing more to put on the server, and after lossless compression it is the original, byte for byte. After
+  `--lossy` the music in it is the compressed one. It takes the browser as much memory as the whole cartridge for a moment.
+- The page's address cannot set it, not even with `data-options`.
+- `v32page.py game.v32z --download FILE`, `--download https://...` or `--download cart`. A FILE is not put into the page: hand it out beside it.
+
+Without the button the cartridge is still a file on the server that somebody who looks for it can fetch.
 
 ## Memory cards
 The card of each cartridge is kept in the visitor's own browser (IndexedDB), not on the server: another computer or browser

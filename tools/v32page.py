@@ -18,14 +18,17 @@ web server. With --server the page is small: it uses the emulator of a server, a
   --debug           the debugger's files (CART.vbin.debug, .asm.debug, .vbin.vars, .vbin.sym...) and sources beside the cartridge go with it
   --play            a Play button first, so that there is sound from the start: browsers allow it only after a click
   --picture FILE    a picture of the game, faded behind the Play button (gives --play too)
+  --download WHAT   a Download button. WHAT: a file or an address, for instance the ordinary cartridge if CART is a compressed one (a file
+                    is not put into the page: hand it out beside it); or `cart`: CART itself, as an ordinary cartridge
   --title TEXT      the page's title                --fixed-rng N the same random numbers in every run
   --lang LL         the page's language, en, es or fr (default: the visitor's), without a menu to change it
 """
 import argparse, base64, html, os, re, sys
+from urllib.parse import quote
 P = argparse.ArgumentParser(usage=__doc__, add_help=True)
 P.add_argument('cart', nargs='?')
 P.add_argument('-o', '--output')
-for o in 'server embed features bios card picture title fixed-rng keyboard mouse lang'.split(): P.add_argument('--' + o)
+for o in 'server embed features bios card picture download title fixed-rng keyboard mouse lang'.split(): P.add_argument('--' + o)
 P.add_argument('--dev', action='append', default=[])
 P.add_argument('--play', action='store_true')
 P.add_argument('--js', action='store_true')
@@ -75,6 +78,13 @@ if A.debug and A.cart:
             name = f if not A.server or A.js else os.path.relpath(path, folder).replace(os.sep, '/')
             if name not in files: files[name] = read(path); names.append(name)
     attributes['debug'] = ','.join(names)
+if A.download:
+    if not A.cart: sys.exit('v32page: --download needs a cartridge')
+    if A.download == 'cart': attributes['download'] = ''
+    elif re.match(r'https?://', A.download): attributes['download'] = A.download
+    else:
+        if not os.path.exists(A.download): sys.exit('v32page: %s: No such file' % A.download)
+        attributes['download'] = quote(os.path.relpath(A.download, folder).replace(os.sep, '/'))
 if A.features is not None: attributes['features'] = A.features
 if A.fixed_rng is not None: attributes['fixed-rng'] = A.fixed_rng
 if A.play: attributes['play'] = ''

@@ -707,5 +707,20 @@
  "{0} section": "{0} section",
  "{0} sections": "{0} sections",
  "This compressed cartridge cannot be read: {0}": "Cette cartouche compressée ne peut pas être lue : {0}",
- "Compressed cartridge: {0} KB in the file, {1} KB in the console, shown here": "Cartouche compressée : {0} Ko dans le fichier, {1} Ko dans la console, montrée ici"
+ "Compressed cartridge: {0} KB in the file, {1} KB in the console, shown here": "Cartouche compressée : {0} Ko dans le fichier, {1} Ko dans la console, montrée ici",
+ "Memory card": "Carte mémoire",
+ "an empty one, for Run to start with": "une carte vide, avec laquelle Exécuter commence",
+ "memory card: a copy of {0}": "carte mémoire : une copie de {0}",
+ "{0} is not a Vircon32 memory card: it is not used": "{0} n’est pas une carte mémoire Vircon32 : elle n’est pas utilisée",
+ "No memory card": "Pas de carte mémoire",
+ "Run the program first.": "Exécutez d’abord le programme.",
+ "Not saved": "Non enregistré",
+ "Replace {0}?": "Remplacer {0} ?",
+ "Run will start with the card as it is now.": "Exécuter commencera avec la carte telle qu’elle est maintenant.",
+ "The memory card is in {0}": "La carte mémoire est dans {0}",
+ "A memory card. {0} of its {1} words are not zero.": "Une carte mémoire. {0} de ses {1} mots ne sont pas nuls.",
+ "An empty memory card.": "Une carte mémoire vide.",
+ "Run starts with a copy of it, each time the same. Card to project, below the picture, puts the card here as the program has left it.": "Exécuter commence avec une copie, toujours la même. Carte vers le projet, sous l’image, met ici la carte telle que le programme l’a laissée.",
+ "The memory card, as a file of the project: Run then starts with it": "La carte mémoire, comme fichier du projet : Exécuter commence alors avec elle",
+ "Card to project": "Carte vers le projet"
 }

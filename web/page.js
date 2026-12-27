@@ -48,6 +48,7 @@ ${has('pad') ? `<div class="pad" aria-label="${tr('On-screen gamepad')}">
   ${button('panel', 'panel', tr('Debug panel'), tr('` (the key left of 1)'))}
   ${button('fullscreen', 'full', tr('Full screen'))}
   ${button('sound', 'mute', tr('Mute'))}
+  ${'download' in box.dataset && set.cart ? `<button data-id="download" title="${tr('This game as a cartridge (.v32), for the Vircon32 emulator on your computer')}">${tr('Download')}</button>` : ''}
   ${button('card', 'save', tr('Save card'), tr('The memory card, to a file'))}
   ${button('card', 'load', tr('Load card'), tr('The memory card, from a file'))}
   ${button('devices', 'devices', tr('Devices'), tr('Keyboard, mouse, disks and a terminal for programs that use v32io and v32dev'))}
@@ -81,7 +82,7 @@ if (!box.querySelector('nav button') && !has('status')) box.querySelector('nav')
 // Pages of several people can share one server (and so one IndexedDB): each folder of pages has its own drawer
 const storage = 'storage' in set ? set.storage : location.pathname.replace(/[^/]*$/, '');
 const keepAt = '/keep' + (storage ? '/' + encodeURIComponent(storage) : '');
-let cardName = null, ready = false, savedAt = '', waiting = null, haveBios = false, again = null;
+let cardFrom = '/cards/', cardName = null, ready = false, savedAt = '', waiting = null, haveBios = false, again = null;
 
 window.Module = {
   canvas, noExitRuntime: true,
@@ -190,7 +191,7 @@ async function started() {
   haveBios = !!insert('bios.v32', bios);
   ready = true;
   hint(has('open') ? tr('Or drop it anywhere on this page. Arrows, Enter = Start, X = A, Z = B, S = X, A = Y, Q = L, W = R. Controllers work too.') : '');
-  if (waiting) return open(waiting.name, waiting.bytes);
+  if (waiting) return open(waiting.name, waiting.bytes, waiting.card);
   if (set.cart) loadCart();
 }
 
@@ -224,11 +225,16 @@ async function loadCart() {                            // and its card the first
   again = loadCart;
 }
 
-async function open(name, bytes) {
-  if (!ready) { waiting = { name, bytes }; return; }
+async function open(name, bytes, card) {
+  if (!ready) { waiting = { name, bytes, card }; return; }
   const kind = signature(bytes);
   if (kind !== 'V32-CART' && kind !== 'V32-BIOS') { $('start').hidden = false; return hint(tr('{0} is not a Vircon32 ROM.', name)); }
   if (kind === 'V32-CART' && cardName !== null && stem(name) + '.memc' !== cardName) await renew();
+  if (kind === 'V32-CART') {                           // a card that came with the cartridge is a copy for now, and not kept: the one kept here is left alone
+    cardFrom = card ? '/given/' : '/cards/';
+    if (card) { Module.FS.mkdirTree('/given'); Module.FS.writeFile('/given/' + stem(name) + '.memc', card); }
+    call('v32web_card', null, card ? '/given/' + stem(name) + '.memc' : '');
+  }
   if (kind === 'V32-CART') { placeTraceFiles(name); if (set.debug && !again) await pageDebugFiles(); recallDevices(stem(name) + '.memc'); }
   if (!insert(kind === 'V32-CART' ? '/trace/' + name : name, bytes)) { $('start').hidden = false; return hint(call('v32web_error', 'string')); }
   if (kind === 'V32-BIOS') {
@@ -250,7 +256,7 @@ function placeTraceFiles(name) {
     if (bytes) Module.FS.writeFile('/trace/' + stem(name) + end, bytes);
 }
 async function readFiles(list) {                       // any of: cartridge or BIOS, .v32trace.meta, .labels.txt, what the debugger reads
-  const files = [...list], rom = files.find(f => /\.v32$/i.test(f.name)) || (files.length === 1 && !/\.(meta|txt|debug|vars|sym|asm|c|h|lua)$/i.test(files[0].name) ? files[0] : null);
+  const files = [...list], rom = files.find(f => /\.(v32z?|z32)$/i.test(f.name)) || (files.length === 1 && !/\.(meta|txt|debug|vars|sym|asm|c|h|lua)$/i.test(files[0].name) ? files[0] : null);
   if (rom && files.length === 1) meta = labels = null;
   for (const f of files) if (f !== rom) {
     const bytes = new Uint8Array(await f.arrayBuffer());
@@ -280,6 +286,34 @@ function download(name, bytes) {
   a.href = URL.createObjectURL(new Blob([bytes]));
   a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+// The game to take home, if the page offers it. data-download="FILE or address": that one, such as the ordinary cartridge where the page plays a compressed
+// one. Without a value: what the page plays, and if that is compressed, the ordinary cartridge made from it here. Never from the page's address (data-options)
+click('download', async () => {
+  const want = box.dataset.download, b = $('download');
+  if (want) {
+    const built = (window.v32files || {})[want], a = document.createElement('a');
+    if (built) return download(base(want), await fetchBytes(want));
+    a.href = want; if (!/^https?:$|^file:$/.test(a.protocol)) return;
+    a.download = base(want); if (!/\.(v32z?|z32|zip|7z|gz)$/i.test(base(want))) { a.target = '_blank'; a.rel = 'noopener'; }
+    return a.click();
+  }
+  b.disabled = true;
+  try {
+    let bytes = await fetchBytes(set.cart);
+    if (bytes) bytes = ordinary(bytes);
+    if (bytes) download(stem(base(set.cart)) + '.v32', bytes); else alert(tr('Could not load {0}.', set.cart));
+  } finally { b.disabled = false; }
+});
+function ordinary(bytes) {                             // format 1.0 as it is; null: it is damaged
+  if (bytes[12] !== 1) return bytes;
+  const p = Module._malloc(bytes.length); if (!p) return null;
+  Module.HEAPU8.set(bytes, p);
+  const n = call('v32web_expand', 'number', p, bytes.length), at = call('v32web_expanded', 'number');
+  Module._free(p);
+  const all = n > 0 ? Module.HEAPU8.slice(at, at + n) : null;
+  call('v32web_expand_done', null);
+  return all;
+}
 
 // ---- opening files. Browsers that can (Chrome, Edge) keep hold of the file itself, so that Reload reads the
 // new build; the others hand over a copy ----
@@ -290,7 +324,7 @@ async function pick() {
   catch (e) { if (e.name !== 'AbortError') $('file').click(); return; }
   const read = async () => readFiles(await Promise.all(handles.map(h => h.getFile())));
   await read();
-  if (handles.some(h => /\.v32$/i.test(h.name))) again = read;
+  if (handles.some(h => /\.(v32z?|z32)$/i.test(h.name))) again = read;
 }
 click('open', pick); click('cart', pick);
 click('reload', () => again ? again() : command('r'));
@@ -305,7 +339,7 @@ if (has('open')) {
     const item = e.dataTransfer.items[0], held = item && item.getAsFileSystemHandle && e.dataTransfer.files.length === 1 ? item.getAsFileSystemHandle() : null;
     await readFiles(e.dataTransfer.files);
     const h = held && await held.catch(() => null);
-    if (h && h.kind === 'file' && /\.v32$/i.test(h.name)) again = async () => readFiles([await h.getFile()]);
+    if (h && h.kind === 'file' && /\.(v32z?|z32)$/i.test(h.name)) again = async () => readFiles([await h.getFile()]);
   });
 }
 
@@ -315,13 +349,16 @@ window.v32emu = {
   box, bioses: () => haveBios,
   ready: () => new Promise(done => { const t = setInterval(() => { if (ready) { clearInterval(t); done(); } }, 30); }),
   // a cartridge made in the page, with what the debugger reads: { name: bytes }
-  async load(name, bytes, extra = {}) {
+  // CARD: the memory card to begin with, instead of the one that is kept here for this name
+  async load(name, bytes, extra = {}, card) {
     for (const f of Module.FS.readdir('/trace')) if (f !== 'out' && f[0] !== '.') Module.FS.unlink('/trace/' + f);
     for (const f in extra) Module.FS.writeFile('/trace/' + f.replace(/.*\//, ''), extra[f]);
     again = null; loads++;
     this.pause(false);
-    return open(name, bytes);
+    return open(name, bytes, card && validCard(card) ? card : undefined);
   },
+  card: () => { try { return cardName && Module.FS.readFile(cardFrom + cardName); } catch (e) { return null; } },      // as the program has left it
+  validCard: b => validCard(b),
   pause: yes => { if (ready) call('v32web_pause', null, +yes); },
   debug: {
     changed: null,                                      // called with the state when it changes: 0 off, 1 running, 2 stopped
@@ -526,20 +563,20 @@ setInterval(() => {
 
 // ---- the memory card: to and from a file, and into IndexedDB when the game has written it ----
 const validCard = b => signature(b) === 'V32-MEMC' && b.length === 8 + 0x40000 * 4;
-click('save', () => cardName && download(cardName, Module.FS.readFile('/cards/' + cardName)));
+click('save', () => cardName && download(cardName, Module.FS.readFile(cardFrom + cardName)));
 click('load', () => cardName && $('cardfile').click());
 $('cardfile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
   const b = new Uint8Array(await f.arrayBuffer());
   if (!validCard(b)) { alert(tr('{0} is not a Vircon32 memory card.', f.name)); return; }
-  Module.FS.writeFile('/cards/' + cardName, b); await keep();
+  Module.FS.writeFile(cardFrom + cardName, b); await keep();
   if (!has('restart')) location.reload(); else command('r');
 };
 function keepCard() {
   if (!cardName) return;
   try {
-    const t = ['/cards/' + cardName, ...[0, 1, 2, 3].map(diskOf).filter(Boolean)].map(f => +Module.FS.stat(f).mtime).join();
+    const t = [cardFrom + cardName, ...[0, 1, 2, 3].map(diskOf).filter(Boolean)].map(f => +Module.FS.stat(f).mtime).join();
     if (t !== savedAt) { savedAt = t; keep(); }
   } catch (e) {}
 }

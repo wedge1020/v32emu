@@ -177,6 +177,16 @@ If a `.c` file is called like the program (`main.c`) and no `.cpp` file is, the 
 
 The debugger knows files by name without their folder: two files of one name in different folders are the same to it.
 
+## A memory card in the project
+Without one, the browser keeps a card for each project, and the program finds what it wrote the last time. A `.memc` file in the project changes that: **every Run starts with a
+copy of it**, always the same. That suits a program that needs saved data to be tested, or an assignment that comes with some.
+
+- **Card to project**, below the picture, puts the card into the project as the program has left it. If there is one already it asks first.
+- **+**, Memory card makes an empty one; Import takes one from a file, v32sim's too. Of several, the one called as the cartridge counts, else the first by name.
+- What the program writes stays in the emulator. The file only changes with Card to project, and the card that the browser keeps is left alone.
+- **Run in window** takes a copy along as well. Card to project works with the emulator in the page only.
+- `data-readonly="*.memc"` keeps visitors of a page from replacing it.
+
 ## What a build makes: the assembly, the binary, the cartridge
 
 Options, *Show what a build makes*, adds a group **Build products** below the files. It is off until somebody turns it on: a choice of the person, for all projects in this browser. After a build the group has the cartridge (`game.v32`), the binary (`obj/game.vbin`), the

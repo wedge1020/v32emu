@@ -1,6 +1,13 @@
 # Changes
 
 ## 20261227-dev
+- **Pages can offer the game as a download**: `data-download="FILE or address"`, `v32page.py --download`. A page may play a compressed cartridge and hand out the ordinary
+  one. Without a value the page makes the ordinary cartridge from the one it plays. Without the attribute there is no button, as before. docs/WEB.md, "Compressed cartridges, and downloads".
+- **IDE: a memory card in the project.** With a `.memc` file there every Run, also in the window, starts with a copy of it. "Card to project" below the picture puts the
+  card there as the program has left it. The card that the browser keeps is not touched. docs/IDE.md. `.memc` files in folders are part of the project now.
+- Compressed cartridges may be called `.v32z` or `.z32`: the desktop's file list and the page's Reload know them. They were always recognized by content.
+- Compressed cartridges with a table of blocks (v32sim 20261227-dev) work: lossless ones no longer pause when a program goes far into a long sound.
+- New test: `tests/download_page.py`; `tests/local_page.py` has the card in the window.
 - Release check, no change to the programs: `make test` with the oracle (smoke, 28 CPU cases, 3 GPU seeds, 8 trace cases) passes.
   The note of 20261224-dev about `actions/checkout@v6` says the repository *had* SHA-256 ids, ahead of its move to SHA-1.
 - Docs: the C# translator is v32csharp now (it was v32cs): `make ide V32CSHARP=../v32csharp`, and the README, docs/ and the

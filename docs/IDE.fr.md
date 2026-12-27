@@ -177,6 +177,16 @@ Si un fichier `.c` porte le nom du programme (`main.c`) et qu’aucun fichier `.
 
 Le débogueur connaît les fichiers par leur nom sans leur dossier : deux fichiers de même nom dans des dossiers différents n’en font qu’un pour lui.
 
+## Une carte mémoire dans le projet
+Sans elle, le navigateur garde une carte pour chaque projet, et le programme retrouve ce qu’il a écrit la dernière fois. Un fichier `.memc` dans le projet change cela : **chaque
+exécution commence avec une copie de ce fichier**, toujours la même. C’est utile pour un programme qui a besoin de données enregistrées pour être essayé, ou pour un devoir qui en fournit.
+
+- **Carte vers le projet**, sous l’image, met dans le projet la carte telle que le programme l’a laissée. S’il y en a déjà une, une question est posée d’abord.
+- **+**, Carte mémoire en fait une vide ; Importer en prend une dans un fichier, de v32sim aussi. S’il y en a plusieurs, celle qui porte le nom de la cartouche compte, sinon la première par nom.
+- Ce que le programme écrit reste dans l’émulateur. Le fichier ne change qu’avec Carte vers le projet, et la carte que garde le navigateur n’est pas touchée.
+- **Exécuter en fenêtre** emporte aussi une copie. Carte vers le projet ne fonctionne qu’avec l’émulateur de la page.
+- `data-readonly="*.memc"` empêche les visiteurs d’une page de la remplacer.
+
 ## Ce que produit une compilation : l’assembleur, le binaire, la cartouche
 
 Options, *Montrer ce que produit une compilation*, ajoute un groupe **Produits** sous les fichiers. Il est désactivé tant que personne ne l’active : c’est un choix de la personne, pour tous les projets de ce navigateur. Après une compilation, le groupe contient la cartouche (`game.v32`), le binaire (`obj/game.vbin`),

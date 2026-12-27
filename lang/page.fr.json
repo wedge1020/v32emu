@@ -68,5 +68,7 @@
  "terminal, channel {0}": "terminal, canal {0}",
  "{0} is not a Vircon32 memory card.": "{0} n’est pas une carte mémoire Vircon32.",
  "{0} fps, {1} ms per frame": "{0} images/s, {1} ms par trame",
- "Language": "Langue"
+ "Language": "Langue",
+ "This game as a cartridge (.v32), for the Vircon32 emulator on your computer": "Ce jeu sous forme de cartouche (.v32), pour l’émulateur Vircon32 de votre ordinateur",
+ "Download": "Télécharger"
 }

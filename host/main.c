@@ -9,7 +9,9 @@
 #define EMSCRIPTEN_KEEPALIVE
 #endif
 #include "v32core.h"
+#include "v32pack.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include "version.h"
 #include "panel.h"
 #include "trace.h"
@@ -347,6 +349,7 @@ static char *chosen_card;                          // in the menu: for as long a
 static bool  no_card;
 static char  card_in[1024];                        // the one in the console now, "" = none
 static const char *card_trouble;
+static bool  from_ide;                             // the cartridge that is going in was built by the IDE: not one for the list of those played last
 static const void *cart_image;                     // while it is being put in: for its title
 
 // Which card goes with this cartridge: the one of -M or of the menu, or the game's own. It goes in when the console is switched on, or `now`
@@ -354,8 +357,16 @@ static void choose_card(const char *cart, bool now)
 {
     char title[65] = "";
     const char *path = chosen_card ? chosen_card : card_path;
+    char given[1024] = "";
     card_trouble = NULL;
     card_in[0] = 0;
+    if (from_ide && !path) {                       // the project has a card: its copy beside the cartridge, NAME.memc
+        SDL_strlcpy(given, cart, sizeof given);
+        char *dot = SDL_strrchr(given, '.');
+        if (dot) *dot = 0;
+        SDL_strlcat(given, ".memc", sizeof given);
+        if (SDL_GetPathInfo(given, NULL)) path = given;
+    }
     if (cart_image) SDL_memcpy(title, (const char *)cart_image + 16, 64);
     char *own = no_card || path || !cart[0] ? NULL : files_card(cart, title, &card_trouble);
     if (no_card) path = NULL;
@@ -473,7 +484,6 @@ static bool insert(const char *name, const void *data, size_t size)
 }
 
 static SDL_UNUSED bool put_away;                              // the IDE is at work and this program has no window to show for now
-static SDL_UNUSED bool from_ide;                              // the cartridge that is going in was built by the IDE: not one for the list of those played last
 static bool insert_file(const char *path)
 {
     size_t size;
@@ -492,6 +502,20 @@ static bool insert_file(const char *path)
 
 EMSCRIPTEN_KEEPALIVE void v32web_language(const char *name) { lang_use(name); }
 EMSCRIPTEN_KEEPALIVE int  v32web_insert(const char *name, const void *data, int size) { return insert(name, data, (size_t)size); }
+// the card for the cartridges that go in from now on, a path; "": each its own
+EMSCRIPTEN_KEEPALIVE void v32web_card(const char *path) { SDL_free(card_path); card_path = *path ? SDL_strdup(path) : NULL; }
+// A compressed cartridge as the ordinary one that every emulator takes: its size, or 0 (then v32web_error() says why, or it is not a compressed one)
+static uint8_t *ordinary;
+EMSCRIPTEN_KEEPALIVE int  v32web_expand(const void *data, int size)
+{
+    const char *why; size_t n = 0;
+    free(ordinary);
+    ordinary = v32pack_expand(data, (size_t)size, &n, &why);
+    if (!ordinary) SDL_strlcpy(notice, why, sizeof notice);
+    return ordinary && n <= 0x7FFFFFFF ? (int)n : 0;
+}
+EMSCRIPTEN_KEEPALIVE const void *v32web_expanded(void) { return ordinary; }
+EMSCRIPTEN_KEEPALIVE void v32web_expand_done(void) { free(ordinary); ordinary = NULL; }
 // The page is still fetching this cartridge: the BIOS starts, and goes on until it looks for it. "": it will not come
 EMSCRIPTEN_KEEPALIVE void v32web_expect(const char *name)
 {

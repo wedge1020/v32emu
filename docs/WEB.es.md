@@ -66,6 +66,7 @@ Atributos del elemento `data-v32emu`:
 | `data-dev-0="SPEC"` a `data-dev-3` | qué hay en ese canal de v32dev: ver abajo |
 | `data-play[="TEXT"]` | primero un botón Jugar (u otro texto). Los navegadores mantienen la página en silencio hasta que el visitante hace clic, así que de este modo se oye la BIOS. Encima están el logotipo V32 y el título del cartucho (o `data-title`), y en la esquina la versión de v32emu |
 | `data-picture="FILE"` | con `data-play`: una imagen del juego, atenuada detrás del botón. Llena la pantalla (16:9 encaja exactamente); sin ella, o si no se encuentra, el fondo es liso |
+| `data-download[="FILE"]` | un botón **Descargar** para el juego: ese archivo o dirección, o sin valor el cartucho que ejecuta la página, siempre como `.v32` corriente. Sin el atributo no hay botón: ver más abajo |
 | `data-debug="FILES"` | lo que lee el depurador, junto a la página, separado por comas: `game.vbin.debug,game.asm.debug,game.c` |
 | `data-storage="NAME"` | dónde se guardan las tarjetas y la BIOS: las páginas con el mismo nombre las comparten. Sin él, cada carpeta tiene las suyas |
 | `data-options` | la dirección también puede fijar todo esto: `index.html?cart=game.v32&features=-panel`. No lo pongas en páginas cuyos ajustes deban quedarse como están |
@@ -106,6 +107,23 @@ no se reserva: `Ctrl+W`, `Ctrl+T` y `Ctrl+N` siguen cerrando y abriendo pestaña
 El botón **Depurador** (F9) abre el depurador de v32sim bajo la imagen. Para ver líneas de código fuente y nombres, una página indica los archivos
 con `data-debug`, o el visitante los abre junto con el cartucho. `v32page.py --debug` los encuentra: los del
 cartucho, y los archivos fuente, junto a él y en `obj/`. Los archivos fuente puede entonces leerlos cualquiera que tenga la página.
+
+## Cartuchos comprimidos y descargas
+Una página puede ejecutar un cartucho comprimido con `v32pack` de v32sim (su `docs/PACKED-ROM.md`), que se carga mucho antes. Solo v32sim y v32emu conocen esos archivos,
+así que ofrece a los visitantes el cartucho corriente para llevárselo. Por defecto una página no ofrece nada.
+
+```html
+<div data-v32emu data-cart="game.v32z" data-download="https://HOST/releases/game.v32"></div>     <!-- el archivo que elijas -->
+<div data-v32emu data-cart="game.v32z" data-download></div>                                      <!-- hecho a partir de game.v32z en el navegador -->
+```
+
+- Con un archivo o una dirección, los visitantes reciben exactamente eso. Úsalo si la música se comprimió con `--lossy`, para que tengan el sonido original.
+- Sin valor, la página expande su propio cartucho: no hay que poner nada más en el servidor, y tras una compresión sin pérdidas es el original, byte a byte. Tras
+  `--lossy`, su música es la comprimida. Por un momento el navegador necesita tanta memoria como ocupa el cartucho entero.
+- La dirección de la página no puede fijarlo, ni siquiera con `data-options`.
+- `v32page.py game.v32z --download FILE`, `--download https://...` o `--download cart`. Un FILE no se mete en la página: entrégalo junto a ella.
+
+Sin el botón, el cartucho sigue siendo un archivo del servidor que puede obtener quien lo busque.
 
 ## Tarjetas de memoria
 La tarjeta de cada cartucho se guarda en el propio navegador del visitante (IndexedDB), no en el servidor: otro equipo u otro navegador

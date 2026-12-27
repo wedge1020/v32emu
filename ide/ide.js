@@ -161,7 +161,7 @@ addEventListener('beforeunload', e => { if (dirty.size) { save(); e.preventDefau
 
 // ---- a folder of the visitor's disk (Chrome, Edge) ----
 // Any file may be one that the program is built from (level.lev), so all are read but what a build makes and what is no use here
-const skip = /^(\.|node_modules$|obj$|bin$|build$)/, useless = /~$|\.(v32|exe|dll|so|dylib|o|obj|zip|7z|rar|gz|tar|memc|psd|xcf|blend|mov|avi|mkv|webm|pdf)$/i, TOO_MUCH = 64 << 20;
+const skip = /^(\.|node_modules$|obj$|bin$|build$)/, useless = /~$|\.(v32z?|z32|exe|dll|so|dylib|o|obj|zip|7z|rar|gz|tar|psd|xcf|blend|mov|avi|mkv|webm|pdf)$/i, TOO_MUCH = 64 << 20;
 const MOST_FILES = 5000, MOST_BYTES = 512 << 20;
 async function readFolder(dir, to = '', out = {}) {
   if (dir.local) {
@@ -420,6 +420,7 @@ function showFile(f, plain = false) {
     const p = el(`<p>${tr('A MIDI file. The music editor makes notes of it that a program can play, in a .tone file.')}</p>`), b = el(`<button class="main">${tr('Make music of it')}</button>`); $('view').append(p, ...(may.add ? [b] : []));
     b.onclick = () => midi(nameOf(f), files[f], folderOf(f));
   }
+  else if (f && isCard(f) && !(personal('products') && PART('bytes'))) $('view').append(el(`<p class="dim">${esc(aboutCard(f))}</p>`));
   else if (f && !special && personal('products') && PART('bytes') && files[f].length) showBytes(f, files[f]);
   else if (f && !special) $('view').append(el(`<p class="dim">${tr('{0} KB. There is nothing to show for this kind of file.', (files[f].length / 1024).toFixed(1))}</p>`));
   else if (!f) $('view').append(el(`<p class="dim">${tr('This project has no files yet. + makes one: a program, a picture, a tile map, music, a sound. Files can be dropped here too.')}</p>`));
@@ -467,6 +468,7 @@ const TYPES = () => {
     ...(editor('wave') ? [{ group: 'sound', ext: 'wav', name: 'sound', what: tr('Recording'), dim: tr('from the microphone') }] : []),
     { group: 'sound', id: 'pick-sound', pick: '.wav,.mp3,.ogg,.flac,.aiff,.aif,.opus,.m4a,.vsnd,audio/*', what: tr('From a sound file…'), dim: 'WAV, MP3, Ogg, FLAC, VSND' },
     { group: 'other', ext: 'txt', name: 'notes', what: tr('Text'), dim: '' },
+    { group: 'other', ext: 'memc', name: 'game', what: tr('Memory card'), dim: tr('an empty one, for Run to start with') },
     { group: 'other', id: 'other', ext: '', name: '', what: tr('Other'), dim: tr('its name says what it is: level1.dat, Makefile') },
     { group: 'other', id: 'pick-any', pick: '', what: tr('From a file…'), dim: tr('of any kind') }
   ].map(t => ({ id: t.ext, ...t })).filter(t => !t.pick && t.pick !== '' || may.import);
@@ -770,7 +772,7 @@ async function build() {
   busy = true; $('build').disabled = $('run').disabled = true; $('result').textContent = tr('Building…');
   try {
     await fromDisk(); await settled(); await save();
-    const r = await request({ build: { name: name.replace(/\s+/g, '_'), files, options: chosen(), only: LANGUAGES, products: personal('products') } });
+    const r = await request({ build: { name: name.replace(/\s+/g, '_'), files: Object.fromEntries(Object.entries(files).filter(([f]) => !isCard(f))), options: chosen(), only: LANGUAGES, products: personal('products') } });
     last = r;
     if (personal('products')) { listFiles(); if (product) products()[product] ? showProduct(product) : showFile(first()); }
     const errors = r.messages.filter(m => m.kind === 'error').length, warnings = r.messages.filter(m => m.kind === 'warning').length, nw = many(warnings, '{0} warning', '{0} warnings'), failed = many(errors, '{0} error', '{0} errors');
@@ -786,6 +788,30 @@ $('language').onchange = async e => { V32LANG.keep(e.target.value); await settle
 const wide = yes => { box.classList.toggle('wide', yes); $('wide').setAttribute('aria-pressed', yes); };
 on('wide', () => wide(!box.classList.contains('wide')));
 
+// ---- the memory card in the project: a .memc file. Run starts with a copy of it, the same each time; what the program writes gets into the file only when asked ----
+const isCard = f => /\.memc$/i.test(f), CARD_BYTES = 8 + 0x40000 * 4;
+const fineCard = d => d.length === CARD_BYTES && String.fromCharCode(...d.subarray(0, 8)) === 'V32-MEMC';
+const emptyCard = () => { const d = new Uint8Array(CARD_BYTES); d.set(bytes('V32-MEMC')); return d; };
+const cardFile = base => { const l = Object.keys(files).filter(isCard).sort(); return l.find(f => same(f, base + '.memc')) || l[0]; };      // of several, the one called as the cartridge
+function cardFor(base) {
+  const f = cardFile(base); if (!f) return undefined;
+  $('log').textContent += '\n' + (fineCard(files[f]) ? tr('memory card: a copy of {0}', f) : tr('{0} is not a Vircon32 memory card: it is not used', f));
+  return fineCard(files[f]) ? files[f] : undefined;
+}
+async function takeCard() {
+  const card = last && emulator() && emulator().card(); if (!card) return tell(tr('No memory card'), tr('Run the program first.'));
+  const there = cardFile(last.base), f = there || last.base + '.memc';
+  if (locked(f)) return tell(tr('Not saved'), tr('This file cannot be changed on this page'));
+  if (there && !await ask(tr('Replace {0}?', f), `<p>${tr('Run will start with the card as it is now.')}</p>`, tr('Replace'))) return;
+  files[f] = card.slice(); dirty.add(f); await save(); listFiles(); if (file === f) showFile(f);
+  $('result').textContent = tr('The memory card is in {0}', f);
+}
+function aboutCard(f) {
+  const d = files[f]; if (!fineCard(d)) return tr('{0} is not a Vircon32 memory card: it is not used', f);
+  const w = new Uint32Array(d.slice(8).buffer), n = w.reduce((n, x) => n + (x !== 0), 0);
+  return (n ? tr('A memory card. {0} of its {1} words are not zero.', n, w.length) : tr('An empty memory card.')) + ' ' + tr('Run starts with a copy of it, each time the same. Card to project, below the picture, puts the card here as the program has left it.');
+}
+
 // ---- running, and the debugger ----
 const emulator = () => window.v32emu;
 let stoppedAt = null, starting;
@@ -799,7 +825,7 @@ async function run() {
   for (const f in files) if (isText(f)) extra[nameOf(f)] = files[f];
   if (d.state() === 1) d.stop();
   if (d.state() !== 0) { d.key('b'); }                  // a new cartridge begins without what was set for the old one
-  await emulator().load(r.base + '.v32', r.rom, extra);
+  await emulator().load(r.base + '.v32', r.rom, extra, cardFor(r.base));
   await sync(true);
 }
 on('run', run);
@@ -812,6 +838,7 @@ async function runInWindow() {
   for (const f in files) if (isText(f)) extra[nameOf(f)] = files[f];
   const stops = Object.entries(breaks()).flatMap(([f, l]) => l.map(n => `${nameOf(f)}:${n}\n`)).join('');
   if (stops) extra[r.base + '.breakpoints'] = new TextEncoder().encode(stops);
+  const card = cardFor(r.base); if (card) extra[r.base + '.memc'] = card;
   try { await LOCAL.run([[r.base + '.v32', r.rom], ...Object.entries(extra).filter(([f]) => f[0] !== '.')]); $('result').textContent = tr('Built, and running in v32emu’s window'); } catch (e) { tell(tr('Not started'), e.message); }
 }
 if (LOCAL) on('window', runInWindow);
@@ -859,6 +886,8 @@ function startEmulator() {
   }).then(() => {
     let seen = '';
     emulator().debug.changed = debugState;
+    const after = slot.querySelector('[data-id=save]');
+    if (after && may.add) { const b = el(`<button title="${tr('The memory card, as a file of the project: Run then starts with it')}">${tr('Card to project')}</button>`); b.onclick = () => takeCard(); after.after(b); }
     setInterval(() => {                                 // a step ends where it began for the emulator: stopped. So look where
       const d = emulator().debug, w = d.state() === 2 && !quiet ? d.where() : '';
       if (w !== seen) { seen = w; if (w) debugState(2); }
