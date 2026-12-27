@@ -334,7 +334,7 @@ async function build({ name, files, options: chosen = {}, only, products }, tool
     const base = own ? stem(nameOf(definition(own.x).binary)) : name, input = Object.fromEntries(Object.keys(files).map(f => [f, files[f]]));
     const mapped = await layers(files, log);
     for (const m in mapped) if (!files[m]) input[m] = mapped[m];
-    // the optimizer: a level in Options, or -O2 among the options of v32cs, v32cc or V32BASIC as on their command lines
+    // the optimizer: a level in Options, or -O2 among the options of v32csharp, v32cc or V32BASIC as on their command lines
     const typed = (options.typed === false ? [] : words([options.cs, options.cc, options.cxx, options.bas, options.lua].join(' '))).filter(o => LEVELS.includes(o)).pop(), level = LEVELS.includes(options.optimize) ? options.optimize : typed;
     const optimize = level && language && tools.opt ? level : '', free = s => words(s).filter(o => !LEVELS.includes(o) && o !== '-O' && o !== '-O0'), hints = optimize ? ['--emit-hints'] : [];
     if (level && !optimize) log.push(tr('(this IDE was made without v32opt: built without {0})', level));
@@ -350,11 +350,11 @@ async function build({ name, files, options: chosen = {}, only, products }, tool
     if (cs.length) {
       cs.sort((a, b) => main(a) - main(b) || (a < b ? -1 : 1));
       const args = ['-g', '--no-build-scripts', '--keep-c', ...free(options.cs), ...cs, '-o', `obj/${base}.asm`, `--rom-xml=obj/${base}.xml`];
-      log.push('v32cs ' + args.join(' '));
+      log.push('v32csharp ' + args.join(' '));
       let r = await run(tools.cs, args, input, tools.sdk);
       log.push(...r.said); messages.push(...understand(r.said));
       const next = r.files['obj/next'];                              // see ide/handover.c
-      if (r.status !== 0 || !next) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', 'v32cs', r.status)); return result; }
+      if (r.status !== 0 || !next) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', 'v32csharp', r.status)); return result; }
       const then = text(next).split('\n').slice(0, -1);
       then.splice(then.indexOf('--rom-xml') + 2, 0, '--rom-xml-ext', ...hints);
       delete r.files['obj/next'];

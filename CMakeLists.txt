@@ -260,7 +260,17 @@ endif()
 #   INSTALL, UNINSTALL
 # ----------------------------------------------------------------------------
 
-install(TARGETS ${_programs} RUNTIME DESTINATION "${V32EMU_INSTALL_BINDIR}")
+# On Windows the DLLs the programs load from the toolchain (none when they are
+# linked -static) are installed beside them: cmake/V32WindowsRuntime.cmake.
+# CMake does not do this when cross-compiling (from Linux, say).
+if(WIN32 AND NOT CMAKE_CROSSCOMPILING)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/V32WindowsRuntime.cmake")
+    install(TARGETS ${_programs}
+            RUNTIME_DEPENDENCIES ${V32_WINDOWS_RUNTIME_OPTIONS}
+            RUNTIME DESTINATION "${V32EMU_INSTALL_BINDIR}")
+else()
+    install(TARGETS ${_programs} RUNTIME DESTINATION "${V32EMU_INSTALL_BINDIR}")
+endif()
 install(FILES "${V32SIM}/bios/StubBios.v32" README.md README.es.md README.fr.md CHANGES.md LICENSE
         DESTINATION "${V32EMU_INSTALL_DATADIR}")
 install(DIRECTORY docs tutorial DESTINATION "${V32EMU_INSTALL_DATADIR}")

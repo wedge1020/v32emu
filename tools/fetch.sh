@@ -17,7 +17,7 @@ choose() {                                             # -> main or dev, for aut
     v=$(curl -fsSL --retry 3 "https://raw.githubusercontent.com/wedge1020/$1/main/$2" | grep -E "VERSION|^20" | grep -oE '20[0-9]{6}-[a-z]+' | head -n 1 | cut -c1-8)
     if [ "${v:-0}" -ge "$3" ]; then echo main; else echo dev; fi
 }
-[ $# -gt 0 ] || set -- v32sim v32cc v32as v32lua v32cs v32cxx V32BASIC v32opt v32ref
+[ $# -gt 0 ] || set -- v32sim v32cc v32as v32lua v32csharp v32cxx V32BASIC v32opt v32ref
 for n in "$@"; do
     if [ ! -d "$to/$n" ]; then
         url=https://github.com/wedge1020/$n

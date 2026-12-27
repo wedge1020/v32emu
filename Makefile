@@ -103,8 +103,8 @@ $(W)/index.html: web/index.html | $(W)
 $(W)/v32emu.html: tools/v32page.py $(W)/embed.js
 	python3 -I tools/v32page.py --embed $(W)/embed.js -o $@
 
-# The IDE: v32cc, v32as, v32lua, v32cs, v32c++, V32BASIC and v32opt in WebAssembly, an editor, and the emulator. ide.js goes beside embed.js; v32ide.html is all in one file.
-#   make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt      the projects' trees, 20261224 or later; v32cc and v32as are built first if they are not
+# The IDE: v32cc, v32as, v32lua, v32csharp, v32c++, V32BASIC and v32opt in WebAssembly, an editor, and the emulator. ide.js goes beside embed.js; v32ide.html is all in one file.
+#   make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CSHARP=../v32csharp V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt      the projects' trees, 20261224 or later; v32cc and v32as are built first if they are not
 #   LANGS="c asm": the languages to put in, of c cpp cs bas lua asm (all). A smaller IDE; the page can offer fewer still (docs/IDE.md). V32OPT= : without the optimizer
 #   WITHOUT="tone wave vi": what else to leave out: pixels tiles tone wave (the editors for textures, tile maps, music, sounds), vi, reader (the tutorials), bytes (the viewer of what a build makes), es fr. `make ide` says what each part weighs
 #   LIBRARY=library/: where ide.html finds the tutorials of v32ref (data-library in docs/IDE.md). V32REF=../v32ref also puts them there: build/web/library/
@@ -123,7 +123,7 @@ V32AS  ?= $(call beside,v32as)
 I       = build/ide
 TOOLF   = -O2 -w -sMODULARIZE -sINVOKE_RUN=0 -sEXIT_RUNTIME -sEXPORTED_RUNTIME_METHODS=FS,callMain -sALLOW_MEMORY_GROWTH -sENVIRONMENT=worker,node -sSTACK_SIZE=4MB -sINITIAL_MEMORY=32MB
 V32LUA ?= $(call beside,v32lua)
-V32CS  ?= $(call beside,v32cs)
+V32CSHARP  ?= $(call beside,v32csharp)
 V32CXX ?= $(call beside,v32cxx)
 V32BASIC ?= $(call beside,V32BASIC)
 V32OPT ?= $(call beside,v32opt)
@@ -151,7 +151,7 @@ $(IDEOUT):
 $(IDEOUT)/embed.js: $(W)/embed.js | $(IDEOUT)
 	cp $< $@
 endif
-IDETOOLS = v32as $(if $(filter c cpp cs bas,$(LANGS)),v32cc) $(if $(filter cpp,$(LANGS)),v32cxx) $(if $(filter cs,$(LANGS)),v32cs) $(if $(filter bas,$(LANGS)),v32basic) $(if $(filter lua,$(LANGS)),v32lua) \
+IDETOOLS = v32as $(if $(filter c cpp cs bas,$(LANGS)),v32cc) $(if $(filter cpp,$(LANGS)),v32cxx) $(if $(filter cs,$(LANGS)),v32csharp) $(if $(filter bas,$(LANGS)),v32basic) $(if $(filter lua,$(LANGS)),v32lua) \
            $(if $(V32OPT),$(if $(filter-out asm,$(LANGS)),v32opt))
 $(IDEOUT)/ide.js: $(IDETOOLS:%=$(I)/%.js) $(I)/v32sound.js $(I)/langs $(if $(FFMPEG_WEB),$(I)/v32media.js) $(I)/sdk.made $(IDEOUT)/embed.js tools/ide.py $(wildcard ide/*) tools/lang.py lang/lang.js $(wildcard lang/ide.*)
 	python3 -I tools/ide.py $(I) $(IDEOUT) $(LANGS) $(if $(filter v32opt,$(IDETOOLS)),opt) $(if $(FFMPEG_WEB),media) $(if $(LIBRARY),library=$(LIBRARY)) $(if $(WITHOUT),without $(WITHOUT))
@@ -170,10 +170,10 @@ $(I)/v32lua.js: $(wildcard $(V32LUA)/src/*.[cS] $(V32LUA)/src/*/*.[cs] $(V32LUA)
 	python3 -I tools/luaruntime.py $(V32LUA)/src/runtime_embed.S > $(I)/runtime_embed.c
 	$(EMCC) -std=gnu17 -I$(V32LUA)/inc -I$(V32LUA)/src --embed-dir=$(V32LUA)/src -DV32LUA_INCLUDE_PATH='"/sdk/lua"' $(TOOLF) -sEXPORT_NAME=V32LUA -o $@ \
 	    $(filter-out %/v32tone.c,$(wildcard $(V32LUA)/src/*.c)) $(V32LUA)/src/node/*.c $(V32LUA)/src/intrinsics/*.c $(I)/runtime_embed.c -lm
-$(I)/v32cs.js: $(wildcard $(V32CS)/src/*.c $(V32CS)/inc/*.h) ide/handover.c | $(I)
-	@test -f $(V32CS)/src/sema.c || { echo "make ide: no v32cs at V32CS=$(V32CS)"; exit 2; }
-	$(EMCC) -std=gnu99 -I$(V32CS)/inc -DV32CS_LIBDIR='"/sdk/cs"' -Dfork=ide_fork -Dexecvp=ide_execvp -Dwaitpid=ide_waitpid $(TOOLF) -sEXPORT_NAME=V32CS -o $@ \
-	    $(V32CS)/src/*.c ide/handover.c -lm
+$(I)/v32csharp.js: $(wildcard $(V32CSHARP)/src/*.c $(V32CSHARP)/inc/*.h) ide/handover.c | $(I)
+	@test -f $(V32CSHARP)/src/sema.c || { echo "make ide: no v32csharp at V32CSHARP=$(V32CSHARP)"; exit 2; }
+	$(EMCC) -std=gnu99 -I$(V32CSHARP)/inc -DV32CSHARP_LIBDIR='"/sdk/cs"' -Dfork=ide_fork -Dexecvp=ide_execvp -Dwaitpid=ide_waitpid $(TOOLF) -sEXPORT_NAME=V32CSHARP -o $@ \
+	    $(V32CSHARP)/src/*.c ide/handover.c -lm
 $(I)/v32cxx.js: $(wildcard $(V32CXX)/src/*.[cly] $(V32CXX)/inc/*.h) ide/handover.c | $(I)
 	@test -f $(V32CXX)/src/parser.c -a -f $(V32CXX)/src/lexer.c || { echo "make ide: no v32cxx at V32CXX=$(V32CXX)"; exit 2; }
 	$(EMCC) -std=gnu17 -I$(V32CXX)/inc -DV32CXX_INCLUDE_PATH='"/sdk/cxx"' -DV32CXX_SDK_INCLUDE_PATH='"/sdk/include/vircon32"' -Dpopen=ide_popen -Dpclose=ide_pclose $(TOOLF) -sEXPORT_NAME=V32CXX -o $@ $(V32CXX)/src/*.c ide/handover.c -lm
@@ -192,13 +192,13 @@ $(I)/v32sound.js: ide/audio/audio.c $(wildcard ide/audio/*) $(V32LUA)/src/v32syn
 	    -sEXPORT_NAME=V32SOUND -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8,UTF8ToString -o $@ ide/audio/audio.c $(V32SIM)/core/pack.c $(V32LUA)/src/v32synth.c -lm
 CLIKE = $(filter c cpp cs bas,$(LANGS))
 $(I)/sdk.made: $(if $(CLIKE),$(V32CC)/bin/lib/libc.v32a $(wildcard $(V32CC)/inc/* $(V32CC)/inc/*/*)) $(wildcard $(V32AS)/lib/*) $(if $(filter lua,$(LANGS)),$(V32LUA)/doc/API.md $(wildcard $(V32LUA)/lib/*)) \
-    $(if $(filter cs,$(LANGS)),$(wildcard $(V32CS)/lib/v32cs/*)) $(if $(filter cpp,$(LANGS)),$(wildcard $(V32CXX)/v32/* $(V32CXX)/libc/*)) $(if $(filter bas,$(LANGS)),$(wildcard $(V32BASIC)/lib/V32BASIC/*)) \
+    $(if $(filter cs,$(LANGS)),$(wildcard $(V32CSHARP)/lib/v32csharp/*)) $(if $(filter cpp,$(LANGS)),$(wildcard $(V32CXX)/v32/* $(V32CXX)/libc/*)) $(if $(filter bas,$(LANGS)),$(wildcard $(V32BASIC)/lib/V32BASIC/*)) \
     tools/luawords.py tools/basicwords.py $(I)/langs | $(I)
 	rm -rf $(I)/sdk && mkdir -p $(I)/sdk/lib
 	cp -R $(V32AS)/lib $(I)/sdk/aslib
 	$(if $(CLIKE),cp -R $(V32CC)/inc $(I)/sdk/include && cp $(filter-out %-std.v32a $(wildcard $(V32CC)/bin/lib/libc-v32nix*),$(wildcard $(V32CC)/bin/lib/*.v32a)) $(I)/sdk/lib)
 	$(if $(filter lua,$(LANGS)),cp -R $(V32LUA)/lib $(I)/sdk/lua && python3 -I tools/luawords.py $(V32LUA)/doc/API.md > $(I)/sdk/lua/words.json)
-	$(if $(filter cs,$(LANGS)),cp -R $(V32CS)/lib/v32cs $(I)/sdk/cs)
+	$(if $(filter cs,$(LANGS)),cp -R $(V32CSHARP)/lib/v32csharp $(I)/sdk/cs)
 	$(if $(filter cpp,$(LANGS)),mkdir $(I)/sdk/cxx && cp -R $(V32CXX)/v32 $(V32CXX)/libc $(I)/sdk/cxx/)
 	$(if $(filter bas,$(LANGS)),cp -R $(V32BASIC)/lib/V32BASIC $(I)/sdk/basic && python3 -I tools/basicwords.py $(V32BASIC)/docs/USAGE.md > $(I)/sdk/basic/words.json)
 	touch $@

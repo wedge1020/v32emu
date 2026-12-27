@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """wave_page.py [SHOTS_DIR]: the sound editor in Chromium (needs playwright and numpy), and its loop code through the real tools.
-V32_SOUNDS: the files of tests/sounds.sh (/tmp/sounds); V32_TOOLS_SRC, V32CS, V32SIM: where the tools are."""
+V32_SOUNDS: the files of tests/sounds.sh (/tmp/sounds); V32_TOOLS_SRC, V32CSHARP, V32SIM: where the tools are."""
 import base64, io, os, subprocess, sys, tempfile, wave
 import numpy as np
 from playwright.sync_api import sync_playwright
 here = os.path.dirname(os.path.abspath(__file__)); ide = os.path.join(here, '..', 'ide'); built = os.path.join(here, '..', 'build', 'ide')
 tools = os.environ.get('V32_TOOLS_SRC', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-v32cs = os.environ.get('V32CS', os.path.join(tools, 'v32cs')); v32sim = os.environ.get('V32SIM', os.path.join(tools, 'v32sim'))
+v32csharp = os.environ.get('V32CSHARP', os.path.join(tools, 'v32csharp')); v32sim = os.environ.get('V32SIM', os.path.join(tools, 'v32sim'))
 sounds = os.environ.get('V32_SOUNDS', '/tmp/sounds')
 shots = sys.argv[1] if len(sys.argv) > 1 else None
 if shots: os.makedirs(shots, exist_ok=True)
@@ -264,9 +264,9 @@ with sync_playwright() as pw:
     put('d.cs', '#sound Ramp "ramp.wav"\nusing Vircon32;\n\n' + code['cs'] + '\nclass Program\n{\n    static void Main()\n    {\n        RampLoop.Set(Ramp);\n        Audio.PlaySoundInChannel(Ramp, 0);\n        while (true) Video.WaitForNextFrame();\n    }\n}\n')
     def run(*args):
         r = subprocess.run(args, cwd=T, capture_output=True, text=True); return r.returncode == 0, (r.stdout + r.stderr)[-600:]
-    cc, asm, lua, cs = tools + '/v32cc/bin/v32cc', tools + '/v32as/bin/v32as', tools + '/v32lua/bin/v32lua', v32cs + '/bin/v32cs'
+    cc, asm, lua, cs = tools + '/v32cc/bin/v32cc', tools + '/v32as/bin/v32as', tools + '/v32lua/bin/v32lua', v32csharp + '/bin/v32csharp'
     wait = 'end_frame' if 'WaitForNextFrame' else ''
-    if 'WaitForNextFrame' not in read(v32cs + '/lib/v32cs/Vircon32.cs').decode():
+    if 'WaitForNextFrame' not in read(v32csharp + '/lib/v32csharp/Vircon32.cs').decode():
         put('d.cs', read(os.path.join(T, 'd.cs')).decode().replace('Video.WaitForNextFrame()', 'Time.EndFrame()'))
     builds = {'c': [(cc, 'a.c', '-o', 'a.asm'), (asm, 'a.asm', '-o', 'a.vbin')], 'lua': [(lua, 'b.lua', '-o', 'b.asm'), (asm, 'b.asm', '-o', 'b.vbin')], 'asm': [(asm, 'c.asm', '-o', 'c.vbin')],
               'cs': [(cs, 'd.cs', '-o', 'd.vbin', '--cc=' + cc, '--as=' + asm)]}

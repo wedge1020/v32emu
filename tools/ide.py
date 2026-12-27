@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ide.py TOOLS OUT LANGUAGE... [without PART...] [library=ADDRESS]: put the IDE together. TOOLS: v32cc.js/.wasm, v32as.js/.wasm, v32lua.js/.wasm, v32cs, v32cxx, v32basic, v32opt, v32sound the same
+"""ide.py TOOLS OUT LANGUAGE... [without PART...] [library=ADDRESS]: put the IDE together. TOOLS: v32cc.js/.wasm, v32as.js/.wasm, v32lua.js/.wasm, v32csharp, v32cxx, v32basic, v32opt, v32sound the same
 way, and sdk/ (make ide). LANGUAGE: c cpp cs bas lua asm, and opt for the optimizer; only the tools these need go in. PART: pixels tiles tone wave (the editors), vi, reader (the
 tutorials), bytes (the viewer of build products), es fr (the translations). OUT gets ide.js, ide.html and, if embed.js is in OUT, v32ide.html, the whole IDE in one file. Says what each part of ide.js weighs.
 library: what data-library is in ide.html."""
@@ -18,7 +18,7 @@ for l in langs:
     if l not in ('c', 'cpp', 'cs', 'bas', 'lua', 'asm', 'opt'): sys.exit('make ide: LANGS=%s: the languages are c cpp cs bas lua asm' % l)
 # tool -> its files' name, the function that Emscripten made, the languages that need it, and its part of sdk/
 all_tools = {'cc': ('v32cc', 'V32CC', 'c cpp cs bas', ('include', 'lib')), 'as': ('v32as', 'V32AS', 'c cpp cs bas lua asm', ('aslib',)), 'lua': ('v32lua', 'V32LUA', 'lua', ('lua',)),
-             'cs': ('v32cs', 'V32CS', 'cs', ('cs',)), 'cxx': ('v32cxx', 'V32CXX', 'cpp', ('cxx',)), 'bas': ('v32basic', 'V32BASIC', 'bas', ('basic',)), 'opt': ('v32opt', 'V32OPT', 'opt', ())}
+             'cs': ('v32csharp', 'V32CSHARP', 'cs', ('cs',)), 'cxx': ('v32cxx', 'V32CXX', 'cpp', ('cxx',)), 'bas': ('v32basic', 'V32BASIC', 'bas', ('basic',)), 'opt': ('v32opt', 'V32OPT', 'opt', ())}
 mine = {k: t for k, t in all_tools.items() if set(t[2].split()) & set(langs)}
 parts = {p for t in mine.values() for p in t[3]}
 here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ide')
@@ -38,7 +38,7 @@ for d, _, files in sorted(os.walk(os.path.join(tools, 'sdk'))):
     for f in sorted(files):
         data = read(d, f); names.append([os.path.relpath(os.path.join(d, f), os.path.join(tools, 'sdk')).replace(os.sep, '/'), len(data)]); blob += data
 index = json.dumps(names).encode()
-label = {'cc': 'C: v32cc', 'as': 'assembly: v32as', 'lua': 'Lua: v32lua', 'cs': 'C#: v32cs', 'cxx': 'C++: v32c++', 'bas': 'BASIC: V32BASIC', 'opt': 'optimizer: v32opt'}
+label = {'cc': 'C: v32cc', 'as': 'assembly: v32as', 'lua': 'Lua: v32lua', 'cs': 'C#: v32csharp', 'cxx': 'C++: v32c++', 'bas': 'BASIC: V32BASIC', 'opt': 'optimizer: v32opt'}
 for k, t in mine.items(): label.setdefault(k, t[0])      # a tool that somebody added
 packs = {k: packed(read(tools, t[0] + '.wasm')) for k, t in mine.items()}
 sound = packed(read(tools, 'v32sound.wasm')); sdk = packed(struct.pack('<I', len(index)) + index + blob)
