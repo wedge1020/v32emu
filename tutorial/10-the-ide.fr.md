@@ -44,14 +44,14 @@ Le `Makefile` attend les projets côte à côte. Chacun a une variable pour indi
 | `V32CC` | `../v32cc` | sources du compilateur, en-têtes, bibliothèques C (`bin/lib/*.v32a`) | **oui** : les bibliothèques sont produites par sa propre compilation |
 | `V32AS` | `../v32as` | sources de l’assembleur, fichiers `.inc` | **oui** : `build/parser.tab.c` et `build/lexer.c` sont produits par bison et flex |
 | `V32LUA` | `../v32lua` | sources du compilateur et du runtime, bibliothèques Lua, `doc/API.md`, le synthétiseur `v32synth.c` | non |
-| `V32CS` | `../v32cs` | sources du compilateur, bibliothèque C# | non |
+| `V32CSHARP` | `../v32csharp` | sources du compilateur, bibliothèque C# | non |
 | `V32CXX` | `../v32cxx` | sources de v32c++, ses en-têtes et sa bibliothèque C | `src/parser.c` et `src/lexer.c` doivent exister |
 | `V32BASIC` | `../V32BASIC` | sources du traducteur, runtime, `docs/USAGE.md` | non |
 | `V32OPT` | `../v32opt` | sources de l’optimiseur ; donnez-lui la valeur vide (`V32OPT=`) pour laisser l’optimiseur de côté | non |
 | `MEDIACONV` | `../MEDIAtoVIRCON` | sources du convertisseur, seulement pour `media.js` | non |
 | `V32REF` | aucun | les tutoriels et exemples, copiés dans `library/` ; seulement si vous le nommez | non |
 
-Le `Makefile` demande des arbres d’outils datés du 20261224 ou plus récents. `LANGS="c asm"` n’inclut que certains langages, donne un `ide.js` plus petit et ne demande que les arbres de ces langages, plus v32as et v32lua ([chapitre 21](21-configuring-the-ide.fr.md#ce-que-make-ide-y-met)). Les pages de ce chapitre ont été produites avec v32cc et v32as `20261220-dev`, v32lua, v32cs et v32c++ `20261223-dev`, V32BASIC `20261222-dev` et MEDIAtoVIRCON `20261221-dev`.
+Le `Makefile` demande des arbres d’outils datés du 20261224 ou plus récents. `LANGS="c asm"` n’inclut que certains langages, donne un `ide.js` plus petit et ne demande que les arbres de ces langages, plus v32as et v32lua ([chapitre 21](21-configuring-the-ide.fr.md#ce-que-make-ide-y-met)). Les pages de ce chapitre ont été produites avec v32cc et v32as `20261220-dev`, v32lua, v32csharp et v32c++ `20261223-dev`, V32BASIC `20261222-dev` et MEDIAtoVIRCON `20261221-dev`.
 
 La raison pour laquelle deux arbres demandent d’abord une compilation native : les bibliothèques C de v32cc sont des archives d’objets Vircon32, produites en exécutant v32cc lui-même, et l’analyseur syntaxique de v32as est du code généré. La compilation de l’IDE traduit du C en WebAssembly ; elle n’exécute pas les étapes natives des autres projets. C’est pourquoi `make ide` lance d’abord `make` dans ces deux-là, sans aucune des options qu’on lui donne ; `BUILD_TOOLS=` s’en passe.
 
@@ -71,7 +71,7 @@ make ide SDL3_WEB=$HOME/sdl3-web
 
 ```sh
 make ide SDL3_WEB=$HOME/sdl3-web V32CC=/src/v32cc V32AS=/src/v32as V32LUA=/src/v32lua \
-         V32CS=/src/v32cs V32CXX=/src/v32cxx V32BASIC=/src/V32BASIC V32OPT=/src/v32opt
+         V32CSHARP=/src/v32csharp V32CXX=/src/v32cxx V32BASIC=/src/V32BASIC V32OPT=/src/v32opt
 ```
 
 `make ide` compile aussi `embed.js`, puisque l’IDE a besoin de l’émulateur. Les fichiers intermédiaires vont dans `build/ide/` : une paire `.js` et `.wasm` par outil (`.wasm` est le programme compilé, `.js` le code qui le charge ; chapitre [6](06-emscripten.fr.md)) et `sdk/`, les en-têtes et les bibliothèques que verront les outils. La dernière étape est un programme Python, `tools/ide.py`, qui assemble le tout et affiche les tailles :
@@ -319,7 +319,7 @@ La règle 2 a un cas qu’il est bon de connaître : avec `main.c` et `helper.c
 
 | langage | ce qui est donné au compilateur | puis |
 |---|---|---|
-| C# | tous les fichiers `.cs` | v32cs, v32cc, v32as |
+| C# | tous les fichiers `.cs` | v32csharp, v32cc, v32as |
 | C++ | tout fichier `.cpp` qu’aucun autre fichier n’inclut ; les fichiers `.c` sans `main()` passent par v32cc et sont liés | v32c++, v32cc, v32as |
 | BASIC | l’unique fichier `.bas` qu’aucun autre ne nomme dans `'$INCLUDE` ; s’il y en a plusieurs, `main.bas` ou le mieux classé | V32BASIC, v32cc, v32as |
 | C | tout fichier `.c` qu’aucun autre fichier `.c` n’inclut | v32cc, v32as |
@@ -347,11 +347,11 @@ Toute carte `.tmx` est convertie avant tout cela, quel que soit le langage : ch
 | Utiliser la bibliothèque C | `v32cc --hosted` |
 | Compiler le C avec v32c | le C de l’ancien Unix, avec la bibliothèque C de v32c++ |
 | Optimiser avec v32opt | non, `-O1`, `-O2`, `-O3` ou `-Os` : `v32opt` entre le compilateur et `v32as` (pour l’assembleur : entre le préprocesseur de `v32as` et `v32as`) |
-| Autres options pour v32c, v32c++, V32BASIC, v32lua, v32cs, v32cc, v32as, v32opt | ajoutées à la ligne de commande de cet outil ; des guillemets doubles gardent ensemble un mot contenant des espaces |
+| Autres options pour v32c, v32c++, V32BASIC, v32lua, v32csharp, v32cc, v32as, v32opt | ajoutées à la ligne de commande de cet outil ; des guillemets doubles gardent ensemble un mot contenant des espaces |
 | touches de vi dans l’éditeur | les touches de l’éditeur, pour tous les projets de ce navigateur ([chapitre 12](12-editor-and-projects.fr.md#les-touches-de-vi)) |
 | Supprimer ce projet | le retire avec ses fichiers ; pour un dossier ouvert, seulement l’entrée de la liste |
 
-`-O2` et ses semblables, tapés parmi les options de v32cc, v32cs, v32c++, V32BASIC ou v32lua, activent aussi l’optimiseur si le menu dit non (sauf si la page fige le niveau). Avec lui, les compilateurs écrivent leurs indications (`--emit-hints`), le panneau de sortie a une ligne `v32opt`, et les points d’arrêt fonctionnent toujours, dans la mesure où les lignes existent encore.
+`-O2` et ses semblables, tapés parmi les options de v32cc, v32csharp, v32c++, V32BASIC ou v32lua, activent aussi l’optimiseur si le menu dit non (sauf si la page fige le niveau). Avec lui, les compilateurs écrivent leurs indications (`--emit-hints`), le panneau de sortie a une ligne `v32opt`, et les points d’arrêt fonctionnent toujours, dans la mesure où les lignes existent encore.
 
 Une page peut ne montrer que certains de ces champs, les régler à l’avance ou les figer ; un champ figé est grisé ([chapitre 21](21-configuring-the-ide.fr.md#data-options-data-defaults-data-fixed)).
 

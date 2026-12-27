@@ -67,7 +67,7 @@ Hay una propiedad más que sale gratis: la herramienta no tiene por qué ser ree
 
 ### Si arranca otros programas
 
-v32cs y V32BASIC ejecutan v32cc ellos mismos. En un navegador no hay procesos. Esto es lo que hace Emscripten con esas llamadas, visto con un programa compilado con 4.0.9 y ejecutado en Node:
+v32csharp y V32BASIC ejecutan v32cc ellos mismos. En un navegador no hay procesos. Esto es lo que hace Emscripten con esas llamadas, visto con un programa compilado con 4.0.9 y ejecutado en Node:
 
 ```text
 fork -1 Function not implemented
@@ -125,7 +125,7 @@ Para un traductor corto en un lenguaje interpretado, reescribirlo en C o en Java
 
 | el traductor escribe | después el IDE ejecuta | ejemplos | los errores y las líneas vienen de |
 |---|---|---|---|
-| C | v32cc, v32as | v32cs, v32c++, V32BASIC, v32pic | el traductor, y v32cc a través de `#line` |
+| C | v32cc, v32as | v32csharp, v32c++, V32BASIC, v32pic | el traductor, y v32cc a través de `#line` |
 | ensamblador | v32as | v32lua | el traductor, y los comentarios `;@src` |
 | el propio programa (`.vbin`) | nada | `v32as --hex` (capítulo [17](17-machine-code.es.md)) | el traductor, que además tiene que escribir `NOMBRE.vbin.debug` |
 

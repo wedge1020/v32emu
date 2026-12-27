@@ -111,7 +111,7 @@ entre deux instructions quelconques ; tant qu’il est actif, le programme calc
 | `NAME.vbin.sym` | `v32as -g` | la même chose avec les adresses finales, et les données en ROM |
 | `NAME.vbin.vars` | `v32as -g`, à partir des commentaires que `v32cc -g` et `v32lua -g` mettent dans l’assembleur | les variables locales |
 
-`v32c++`, `v32cs` et `V32BASIC` produisent du C qui passe par `v32cc` ; l’IDE passe `-g` à chacun d’eux.
+`v32c++`, `v32csharp` et `V32BASIC` produisent du C qui passe par `v32cc` ; l’IDE passe `-g` à chacun d’eux.
 
 ### D’une ligne à une adresse
 

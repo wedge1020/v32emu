@@ -153,7 +153,7 @@ Translations used as `printf` formats must keep the same conversions in the same
 
 | text | why |
 |---|---|
-| messages of v32cc, v32as, v32lua, v32cs, v32c++, V32BASIC, MEDIAtoVIRCON | they are those projects' programs, used unchanged; the IDE shows what they print. Translating them belongs in their sources |
+| messages of v32cc, v32as, v32lua, v32csharp, v32c++, V32BASIC, MEDIAtoVIRCON | they are those projects' programs, used unchanged; the IDE shows what they print. Translating them belongs in their sources |
 | the debugger's commands and answers | it is v32sim's debugger, the same text as in v32sim |
 | `v32emu-headless` | it is for scripts, which compare its output; `host/headless.c` has no `T()` |
 | command lines in the build log, file names, option names | they are input, not prose |

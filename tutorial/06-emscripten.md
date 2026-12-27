@@ -259,7 +259,7 @@ printf("fork: %d, %s\n", (int)p, p < 0 ? strerror(errno) : "");
 fork: -1, Function not implemented
 ```
 
-It compiles and links, and fails when run. The same holds for `exec` and pipes between programs. A compiler driver that runs other programs needs changing. The IDE compiles v32cs and V32BASIC, which start v32cc when they finish, with `-Dfork=ide_fork -Dexecvp=ide_execvp -Dwaitpid=ide_waitpid`, and [ide/handover.c](../ide/handover.c) writes the command line to a file for JavaScript to run next. No source of the tools is edited.
+It compiles and links, and fails when run. The same holds for `exec` and pipes between programs. A compiler driver that runs other programs needs changing. The IDE compiles v32csharp and V32BASIC, which start v32cc when they finish, with `-Dfork=ide_fork -Dexecvp=ide_execvp -Dwaitpid=ide_waitpid`, and [ide/handover.c](../ide/handover.c) writes the command line to a file for JavaScript to run next. No source of the tools is edited.
 
 Blocking input is the other absence. The page's thread cannot wait ([chapter 5](05-the-browser-as-a-platform.md#why-nothing-may-block)), so a `scanf` in a page asks with the browser's modal dialog (`window.prompt`), which is no interface at all. Under Node, standard input from a pipe works. An interactive program has to be turned inside out: JavaScript calls a C function with each line. That is what `debug_line()` in host/main.c is for the debugger.
 

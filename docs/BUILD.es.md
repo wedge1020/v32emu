@@ -183,7 +183,7 @@ Lo que se hace con Emscripten y Python sigue siendo del Makefile. Los objetivos 
 | `V32CC` v32cc (C, C++, C#, BASIC) | el compilador; sus cabeceras y la biblioteca de C, compilada por el v32cc nativo | sí; lo hace `make ide` |
 | `V32AS` v32as (en todo IDE) | el ensamblador y sus archivos incluidos | sí, por su analizador generado; lo hace `make ide` |
 | `V32LUA` v32lua | el compilador y `lib/`; `v32synth.c`, para el sonido en **todo** IDE; su documento de la API, para completar | no, pero su analizador generado tiene que estar (`src/parser.c`, `src/lexer.c`: `make` en él una vez) |
-| `V32CS` v32cs | el compilador y `lib/v32cs/` | no |
+| `V32CSHARP` v32csharp | el compilador y `lib/v32csharp/` | no |
 | `V32CXX` v32c++ y v32c | el compilador, `v32/` y `libc/` | lo mismo |
 | `V32BASIC` | el compilador y `lib/V32BASIC/` | no |
 | `V32OPT` v32opt | el optimizador | no |

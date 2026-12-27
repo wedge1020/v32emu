@@ -153,7 +153,7 @@ Les traductions employées comme formats de `printf` doivent garder les mêmes c
 
 | texte | pourquoi |
 |---|---|
-| les messages de v32cc, v32as, v32lua, v32cs, v32c++, V32BASIC, MEDIAtoVIRCON | ce sont les programmes de ces projets, employés sans modification ; l’IDE montre ce qu’ils affichent. Leur traduction a sa place dans leurs sources |
+| les messages de v32cc, v32as, v32lua, v32csharp, v32c++, V32BASIC, MEDIAtoVIRCON | ce sont les programmes de ces projets, employés sans modification ; l’IDE montre ce qu’ils affichent. Leur traduction a sa place dans leurs sources |
 | les commandes et les réponses du débogueur | c’est le débogueur de v32sim, avec le même texte que dans v32sim |
 | `v32emu-headless` | il est destiné aux scripts, qui comparent sa sortie ; `host/headless.c` n’a pas de `T()` |
 | les lignes de commande du journal de compilation, les noms de fichiers, les noms d’options | ce sont des entrées, pas de la prose |

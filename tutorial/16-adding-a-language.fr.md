@@ -67,7 +67,7 @@ Une propriété de plus est offerte : l’outil n’a pas besoin d’être rée
 
 ### S’il lance d’autres programmes
 
-v32cs et V32BASIC lancent eux-mêmes v32cc. Il n’y a pas de processus dans un navigateur. Voici ce qu’Emscripten fait de ces appels, observé avec un programme compilé avec la 4.0.9 et exécuté dans Node :
+v32csharp et V32BASIC lancent eux-mêmes v32cc. Il n’y a pas de processus dans un navigateur. Voici ce qu’Emscripten fait de ces appels, observé avec un programme compilé avec la 4.0.9 et exécuté dans Node :
 
 ```text
 fork -1 Function not implemented
@@ -125,7 +125,7 @@ Pour un traducteur court dans un langage interprété, le réécrire en C ou en 
 
 | le traducteur écrit | l’IDE exécute ensuite | exemples | les erreurs et les lignes viennent de |
 |---|---|---|---|
-| du C | v32cc, v32as | v32cs, v32c++, V32BASIC, v32pic | le traducteur, et v32cc grâce à `#line` |
+| du C | v32cc, v32as | v32csharp, v32c++, V32BASIC, v32pic | le traducteur, et v32cc grâce à `#line` |
 | de l’assembleur | v32as | v32lua | le traducteur, et les commentaires `;@src` |
 | le programme lui-même (`.vbin`) | rien | `v32as --hex` (chapitre [17](17-machine-code.fr.md)) | le traducteur, qui doit aussi écrire `NAME.vbin.debug` |
 

@@ -250,7 +250,7 @@ Dos efectos que sorprenden:
   Volver a poner una casilla como piden los archivos quita el valor guardado.
 - **Ocultar no es fijar.** Una opción que `data-options` omite puede seguir teniendo un valor guardado, procedente de `data-defaults` o de antes de que se cambiara la página.
 
-El nivel del optimizador tiene una regla más. Si `optimize` está vacío, un nivel tecleado entre las opciones de v32cc, v32cs, v32c++, V32BASIC o v32lua (`-O2`) activa el optimizador. Fijar `optimize`, también a `""`, desactiva esta
+El nivel del optimizador tiene una regla más. Si `optimize` está vacío, un nivel tecleado entre las opciones de v32cc, v32csharp, v32c++, V32BASIC o v32lua (`-O2`) activa el optimizador. Fijar `optimize`, también a `""`, desactiva esta
 regla: con `data-fixed='{"optimize":""}'` no hay optimizador, teclee lo que teclee el visitante.
 
 ## Las opciones, una a una
@@ -267,7 +267,7 @@ regla: con `data-fixed='{"optimize":""}'` no hay optimizador, teclee lo que tecl
 | `cxx` | texto | C++; C | palabras que se añaden a `v32c++` o `v32c`. Los niveles se quitan |
 | `bas` | texto | BASIC | palabras que se añaden a `V32BASIC`; los niveles se quitan |
 | `lua` | texto | Lua | palabras que se añaden a `v32lua`; los niveles se quitan |
-| `cs` | texto | C# | palabras que se añaden a `v32cs`; los niveles se quitan |
+| `cs` | texto | C# | palabras que se añaden a `v32csharp`; los niveles se quitan |
 | `as` | texto | todos | palabras que se añaden a `v32as`, en todos los lenguajes |
 | `opt` | texto | lenguajes compilados | palabras que se añaden a `v32opt`, solo cuando se ejecuta |
 | `vi` | casilla | todos, si `ide.js` tiene las teclas de vi | ninguna: las teclas del editor. `true` o `false` en `data-defaults` y `data-fixed` |

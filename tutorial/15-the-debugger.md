@@ -111,7 +111,7 @@ between any two instructions; while it is on, the program computes the same resu
 | `NAME.vbin.sym` | `v32as -g` | the same with final addresses, and ROM data |
 | `NAME.vbin.vars` | `v32as -g`, from comments that `v32cc -g` and `v32lua -g` put in the assembly | local variables |
 
-`v32c++`, `v32cs` and `V32BASIC` produce C that goes through `v32cc`; the IDE passes `-g` to each of them.
+`v32c++`, `v32csharp` and `V32BASIC` produce C that goes through `v32cc`; the IDE passes `-g` to each of them.
 
 ### From a line to an address
 

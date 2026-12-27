@@ -250,7 +250,7 @@ Deux effets qui surprennent :
   Une case remise à ce que demandent les fichiers efface la valeur enregistrée.
 - **Masquer n’est pas imposer.** Une option que `data-options` omet peut quand même avoir une valeur enregistrée, venue de `data-defaults` ou d’avant la modification de la page.
 
-Le niveau de l’optimiseur suit une règle de plus. Si `optimize` est vide, un niveau tapé parmi les options de v32cc, v32cs, v32c++, V32BASIC ou v32lua (`-O2`) met l’optimiseur en marche. Imposer `optimize`, même à `""`, désactive cette
+Le niveau de l’optimiseur suit une règle de plus. Si `optimize` est vide, un niveau tapé parmi les options de v32cc, v32csharp, v32c++, V32BASIC ou v32lua (`-O2`) met l’optimiseur en marche. Imposer `optimize`, même à `""`, désactive cette
 règle : avec `data-fixed='{"optimize":""}'`, il n’y a pas d’optimiseur, quoi que tape le visiteur.
 
 ## Les options, une par une
@@ -267,7 +267,7 @@ règle : avec `data-fixed='{"optimize":""}'`, il n’y a pas d’optimiseur, qu
 | `cxx` | texte | C++ ; C | des mots ajoutés à `v32c++` ou `v32c`. Les niveaux sont retirés |
 | `bas` | texte | BASIC | des mots ajoutés à `V32BASIC` ; niveaux retirés |
 | `lua` | texte | Lua | des mots ajoutés à `v32lua` ; niveaux retirés |
-| `cs` | texte | C# | des mots ajoutés à `v32cs` ; niveaux retirés |
+| `cs` | texte | C# | des mots ajoutés à `v32csharp` ; niveaux retirés |
 | `as` | texte | tous | des mots ajoutés à `v32as`, dans tous les langages |
 | `opt` | texte | langages compilés | des mots ajoutés à `v32opt`, seulement quand il s’exécute |
 | `vi` | case | tous, si `ide.js` a les touches de vi | aucune : les touches de l’éditeur. `true` ou `false` dans `data-defaults` et `data-fixed` |

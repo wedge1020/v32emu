@@ -47,7 +47,7 @@ web server. **Pages for one cartridge, pages with fewer controls, one emulator f
 [docs/WEB.md](docs/WEB.md)**, and `tools/v32page.py` makes them.
 
 ```
-make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt     # with the same options: ide.html, ide.js, v32ide.html (all in one file)
+make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CSHARP=../v32csharp V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt     # with the same options: ide.html, ide.js, v32ide.html (all in one file)
 ```
 
 On **Windows** use MSYS2's UCRT64 shell, with `mingw-w64-ucrt-x86_64-gcc`, `-cmake`, `-ninja`, `-pkgconf` and `make`: `sh tools/sdl3-native.sh SDL_SOURCE PREFIX`, then `make CC=gcc SDL3=PREFIX`. The program has SDL3 inside. The same works on every system, for a program that runs
@@ -229,7 +229,7 @@ by `tests/baseline.sh V32SIM_BINARY DIR` from two games.
 - `tests/page.py`: the web page in Chromium: devices, disks, terminal, debugger (needs playwright)
 - `tests/ide.js`: a folder of projects built by the IDE's builder and by the native tools: the same cartridges
 - `tests/ide_lua.js`: v32lua's tests and demos, compiled by the IDE and natively: the same assembly and `.vbin`
-- `tests/ide_cs.js`: the same for v32cs
+- `tests/ide_cs.js`: the same for v32csharp
 - `tests/ide_cxx.js`: v32c++'s demos and tests, V32BASIC's samples and tests, likewise
 - `tests/ide_libs.js`: C beside C++, objects (`.v32o`) and libraries (`.v32a`) of both compilers, run in the headless emulator
 - `tests/ide_asm_opt.js`: v32ref's assembly examples with and without v32opt, played

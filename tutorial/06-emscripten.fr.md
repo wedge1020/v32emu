@@ -259,7 +259,7 @@ printf("fork: %d, %s\n", (int)p, p < 0 ? strerror(errno) : "");
 fork: -1, Function not implemented
 ```
 
-Cela se compile et se lie, et échoue à l’exécution. Il en va de même pour `exec` et les tubes entre programmes. Un pilote de compilateur qui exécute d’autres programmes doit être adapté. L’IDE compile v32cs et V32BASIC, qui démarrent v32cc quand ils ont fini, avec `-Dfork=ide_fork -Dexecvp=ide_execvp -Dwaitpid=ide_waitpid`, et [ide/handover.c](../ide/handover.c) écrit la ligne de commande dans un fichier pour que JavaScript l’exécute ensuite. Aucune source des outils n’est modifiée.
+Cela se compile et se lie, et échoue à l’exécution. Il en va de même pour `exec` et les tubes entre programmes. Un pilote de compilateur qui exécute d’autres programmes doit être adapté. L’IDE compile v32csharp et V32BASIC, qui démarrent v32cc quand ils ont fini, avec `-Dfork=ide_fork -Dexecvp=ide_execvp -Dwaitpid=ide_waitpid`, et [ide/handover.c](../ide/handover.c) écrit la ligne de commande dans un fichier pour que JavaScript l’exécute ensuite. Aucune source des outils n’est modifiée.
 
 La saisie bloquante est l’autre absence. Le fil de la page ne peut pas attendre ([chapitre 5](05-the-browser-as-a-platform.fr.md#pourquoi-rien-ne-doit-bloquer)) ; un `scanf` dans une page interroge donc avec la boîte de dialogue modale du navigateur (`window.prompt`), qui n’est en rien une interface. Sous Node, l’entrée standard depuis un tube fonctionne. Un programme interactif doit être retourné comme un gant : JavaScript appelle une fonction C avec chaque ligne. C’est à cela que sert `debug_line()` dans host/main.c pour le débogueur.
 

@@ -437,7 +437,7 @@ These are not part of `make test`. The `.js` files run under Node against `build
 |---|---|
 | `ide.js TOOLS V32CC V32AS FOLDER PACKROM` | every project of a folder, built by the IDE's builder and natively: identical cartridges |
 | `ide_lua.js TOOLS V32LUA V32AS` | v32lua's tests and demos: identical output |
-| `ide_cs.js TOOLS V32CS V32CC V32AS` | the same for C# |
+| `ide_cs.js TOOLS V32CSHARP V32CC V32AS` | the same for C# |
 | `ide_cxx.js TOOLS V32CXX V32BASIC V32CC V32AS` | the same for C++ and BASIC |
 | `ide_libs.js TOOLS V32CC HEADLESS BIOS` | C beside C++, objects (`.v32o`) and libraries (`.v32a`) of both compilers, run in the headless emulator |
 | `ide_asm_opt.js TOOLS V32REF HEADLESS BIOS` | v32ref's assembly examples with and without v32opt, played |

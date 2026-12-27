@@ -116,7 +116,7 @@ git clone https://github.com/wedge1020/v32emu
 cd v32emu && sh tools/fetch.sh
 ```
 
-Clona v32sim, v32cc, v32as, v32lua, v32cs, v32cxx, V32BASIC, v32opt y v32ref en la carpeta de arriba, deja como está lo que ya haya, e imprime en qué commit está cada uno. `sh tools/fetch.sh v32sim` trae solo lo que necesita el programa de escritorio; `-b BRANCH` toma esa rama donde un repositorio la tenga, y `-d FOLDER` pone los clones en otro sitio.
+Clona v32sim, v32cc, v32as, v32lua, v32csharp, v32cxx, V32BASIC, v32opt y v32ref en la carpeta de arriba, deja como está lo que ya haya, e imprime en qué commit está cada uno. `sh tools/fetch.sh v32sim` trae solo lo que necesita el programa de escritorio; `-b BRANCH` toma esa rama donde un repositorio la tenga, y `-d FOLDER` pone los clones en otro sitio.
 
 ## La primera comprobación: make test
 

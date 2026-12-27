@@ -153,7 +153,7 @@ Las traducciones que se usan como formatos de `printf` deben conservar las misma
 
 | texto | por qué |
 |---|---|
-| mensajes de v32cc, v32as, v32lua, v32cs, v32c++, V32BASIC, MEDIAtoVIRCON | son los programas de esos proyectos, usados sin cambios; el IDE muestra lo que imprimen. Traducirlos corresponde a sus fuentes |
+| mensajes de v32cc, v32as, v32lua, v32csharp, v32c++, V32BASIC, MEDIAtoVIRCON | son los programas de esos proyectos, usados sin cambios; el IDE muestra lo que imprimen. Traducirlos corresponde a sus fuentes |
 | las órdenes y respuestas del depurador | es el depurador de v32sim, con el mismo texto que en v32sim |
 | `v32emu-headless` | es para scripts, que comparan su salida; `host/headless.c` no tiene `T()` |
 | líneas de órdenes en el registro de compilación, nombres de archivo, nombres de opciones | son entrada, no prosa |

@@ -120,7 +120,7 @@ flowchart TB
         ide[ide/<br>éditeur et compilation]
     end
     sdl[SDL3]
-    tools[v32cc, v32as, v32lua, v32cs,<br>v32c++, V32BASIC, v32opt]
+    tools[v32cc, v32as, v32lua, v32csharp,<br>v32c++, V32BASIC, v32opt]
 
     core --> hostapp
     dev --> hostapp

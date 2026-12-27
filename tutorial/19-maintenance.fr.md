@@ -8,7 +8,7 @@ Les commandes s’exécutent dans `v32emu/`, avec les autres projets à côté (
 
 ```sh
 build() {
-  make web ide SDL3_WEB=$HOME/sdl3-web V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs \
+  make web ide SDL3_WEB=$HOME/sdl3-web V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CSHARP=../v32csharp \
        V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt MEDIACONV=../MEDIAtoVIRCON FFMPEG_WEB=$HOME/ffmpeg-web "$@"
 }
 ```
@@ -67,7 +67,7 @@ Les noms des tests sont expliqués sous [Les tests](#les-tests). « Tests de l�
 | `ide/bytes.js`, `ide/bytes.css` | `build` | `tests/bytes_page.py` |
 | `ide/reader.js`, `ide/markdown.js`, `ide/reader.css` | `build` | `tests/reader_page.py` |
 | `host/windows/` | `make` pour Windows | regardez les propriétés du `.exe` |
-| `ide/handover.c` | `build` (v32cs, V32BASIC et v32c++ sont recompilés) | `ide_cs.js`, `ide_cxx.js`, `ide_libs.js` |
+| `ide/handover.c` | `build` (v32csharp, V32BASIC et v32c++ sont recompilés) | `ide_cs.js`, `ide_cxx.js`, `ide_libs.js` |
 | `ide/audio/` | `build` | `tests/audio.js`, `wave_page.py`, `tone_page.py` |
 | `lang/` | `build` | `make langcheck`, `tests/ide_page.py` |
 | un compilateur ou l’assembleur | `build`, voyez [plus bas](#un-outil-de-lide) | le test de l’IDE de cet outil |
@@ -95,7 +95,7 @@ Le dernier est la surprise habituelle, parce que la décompression d’une archi
 
 ### Un outil de l’IDE
 
-v32cc, v32as, v32lua, v32cs, v32c++, V32BASIC et v32opt sont compilés à partir de leurs propres arborescences ; v32emu ne détient aucune copie de leurs sources. Pour prendre une nouvelle version :
+v32cc, v32as, v32lua, v32csharp, v32c++, V32BASIC et v32opt sont compilés à partir de leurs propres arborescences ; v32emu ne détient aucune copie de leurs sources. Pour prendre une nouvelle version :
 
 1. Gardez l’ancienne compilation, pour comparer : `cp -a build/ide /tmp/ide.old`.
 2. Décompressez ou récupérez la nouvelle arborescence. Compilez-la en natif (`make` dans son répertoire) : l’IDE a besoin du `libc.v32a` de v32cc et des `parser.tab.c` et `lexer.c` générés de v32as, et les tests de l’IDE ont besoin des programmes natifs.
@@ -200,7 +200,7 @@ C’est avec elles que les chiffres de ce chapitre ont été mesurés, sous Linu
 | v32emu | 20261224-dev |
 | v32sim | 20261224-dev |
 | v32cc, v32as | 20261224-dev |
-| v32lua, v32cs, v32c++, V32BASIC | 20261224-dev |
+| v32lua, v32csharp, v32c++, V32BASIC | 20261224-dev |
 | v32opt | 20261219-dev |
 | MEDIAtoVIRCON | 20261224-dev |
 | Emscripten | 4.0.9 (la 3.1.6 est trop ancienne) |
@@ -274,7 +274,7 @@ Chacun compile des projets avec le constructeur de l’IDE sous Node et avec les
 | Commande | Demande | Durée | Résultat ici |
 |---|---|---|---|
 | `node tests/ide_lua.js build/ide ../v32lua ../v32as` | | 6 min 50 s | 245 identiques, 33 refusés par les deux |
-| `node tests/ide_cs.js build/ide ../v32cs ../v32cc ../v32as` | | 18 s | 36 identiques, 4 refusés par les deux |
+| `node tests/ide_cs.js build/ide ../v32csharp ../v32cc ../v32as` | | 18 s | 36 identiques, 4 refusés par les deux |
 | `node tests/ide_cxx.js build/ide ../v32cxx ../V32BASIC ../v32cc ../v32as` | | 75 s | 217 identiques, 49 refusés par les deux |
 | `node tests/ide_libs.js build/ide ../v32cc build/native/v32emu-headless ../v32sim/bios/StubBios.v32` | | 10 s | 23 vérifications |
 | `node tests/ide.js build/ide ../v32cc ../v32as ../ConsoleSoftware PACKROM` | Pillow ; `PACKROM` est le chemin de `packrom` | 24 s | 46 identiques, 6 compilés seulement par l’IDE, 10 par aucun des deux |
@@ -291,14 +291,14 @@ Les trois tests des éditeurs cherchent les outils à côté du dossier de v32em
 
 ```sh
 export V32_TOOLS_SRC=$(cd .. && pwd)          # contient v32cc/, v32as/, v32lua/
-export V32CS=$V32_TOOLS_SRC/v32cs V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/sounds
+export V32CSHARP=$V32_TOOLS_SRC/v32csharp V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/sounds
 ```
 
 | Commande | Demande aussi | Durée |
 |---|---|---|
 | `python3 tests/pixels_page.py` | Pillow, les compilateurs natifs | 21 s |
 | `python3 tests/tone_page.py` | `build/ide/v32sound.js` | 34 s |
-| `python3 tests/wave_page.py` | numpy, les sons, v32cs | 49 s |
+| `python3 tests/wave_page.py` | numpy, les sons, v32csharp | 49 s |
 | `python3 tests/ide_page.py build/web` | | 48 s |
 | `python3 tests/local_page.py build/native/v32emu ../v32sim/bios/StubBios.v32` | Xvfb, ImageMagick, xwininfo, python-xlib | 60 s |
 | `python3 tests/tiles_page.py build/web` | Pillow | 15 s |

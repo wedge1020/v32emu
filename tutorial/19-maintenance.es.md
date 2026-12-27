@@ -10,7 +10,7 @@ es larga, así que este capítulo da por definida una función del intérprete d
 
 ```sh
 build() {
-  make web ide SDL3_WEB=$HOME/sdl3-web V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs \
+  make web ide SDL3_WEB=$HOME/sdl3-web V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CSHARP=../v32csharp \
        V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt MEDIACONV=../MEDIAtoVIRCON FFMPEG_WEB=$HOME/ffmpeg-web "$@"
 }
 ```
@@ -69,7 +69,7 @@ Los nombres de las pruebas se explican en [Las pruebas](#las-pruebas). "Pruebas 
 | `ide/bytes.js`, `ide/bytes.css` | `build` | `tests/bytes_page.py` |
 | `ide/reader.js`, `ide/markdown.js`, `ide/reader.css` | `build` | `tests/reader_page.py` |
 | `host/windows/` | `make` para Windows | mira las propiedades del `.exe` |
-| `ide/handover.c` | `build` (se recompilan v32cs, V32BASIC y v32c++) | `ide_cs.js`, `ide_cxx.js`, `ide_libs.js` |
+| `ide/handover.c` | `build` (se recompilan v32csharp, V32BASIC y v32c++) | `ide_cs.js`, `ide_cxx.js`, `ide_libs.js` |
 | `ide/audio/` | `build` | `tests/audio.js`, `wave_page.py`, `tone_page.py` |
 | `lang/` | `build` | `make langcheck`, `tests/ide_page.py` |
 | un compilador o el ensamblador | `build`, véase [más abajo](#una-herramienta-del-ide) | la prueba del IDE de esa herramienta |
@@ -98,7 +98,7 @@ El último es la sorpresa habitual, porque al descomprimir un archivo se conserv
 
 ### Una herramienta del IDE
 
-v32cc, v32as, v32lua, v32cs, v32c++, V32BASIC y v32opt se compilan desde sus propios árboles; v32emu no guarda copia de su código fuente. Para
+v32cc, v32as, v32lua, v32csharp, v32c++, V32BASIC y v32opt se compilan desde sus propios árboles; v32emu no guarda copia de su código fuente. Para
 tomar una versión nueva:
 
 1. Conserva la construcción anterior, para comparar: `cp -a build/ide /tmp/ide.old`.
@@ -225,7 +225,7 @@ Con estas se midieron las cifras de este capítulo, en Linux x86-64. Otras versi
 | v32emu | 20261224-dev |
 | v32sim | 20261224-dev |
 | v32cc, v32as | 20261224-dev |
-| v32lua, v32cs, v32c++, V32BASIC | 20261224-dev |
+| v32lua, v32csharp, v32c++, V32BASIC | 20261224-dev |
 | v32opt | 20261219-dev |
 | MEDIAtoVIRCON | 20261224-dev |
 | Emscripten | 4.0.9 (3.1.6 es demasiado antiguo) |
@@ -306,7 +306,7 @@ Cada una compila proyectos con el constructor del IDE bajo Node y con las herram
 | Orden | Necesita | Tiempo | Resultado aquí |
 |---|---|---|---|
 | `node tests/ide_lua.js build/ide ../v32lua ../v32as` | | 6 min 50 s | 245 the same, 33 refused by both |
-| `node tests/ide_cs.js build/ide ../v32cs ../v32cc ../v32as` | | 18 s | 36 the same, 4 refused by both |
+| `node tests/ide_cs.js build/ide ../v32csharp ../v32cc ../v32as` | | 18 s | 36 the same, 4 refused by both |
 | `node tests/ide_cxx.js build/ide ../v32cxx ../V32BASIC ../v32cc ../v32as` | | 75 s | 217 the same, 49 refused by both |
 | `node tests/ide_libs.js build/ide ../v32cc build/native/v32emu-headless ../v32sim/bios/StubBios.v32` | | 10 s | 23 comprobaciones |
 | `node tests/ide.js build/ide ../v32cc ../v32as ../ConsoleSoftware PACKROM` | Pillow; `PACKROM` es la ruta de `packrom` | 24 s | 46 the same, 6 built only by the IDE, 10 by neither |
@@ -325,14 +325,14 @@ Las tres pruebas de los editores buscan las herramientas junto a la carpeta de v
 
 ```sh
 export V32_TOOLS_SRC=$(cd .. && pwd)          # contiene v32cc/, v32as/, v32lua/
-export V32CS=$V32_TOOLS_SRC/v32cs V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/sounds
+export V32CSHARP=$V32_TOOLS_SRC/v32csharp V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/sounds
 ```
 
 | Orden | Además necesita | Tiempo |
 |---|---|---|
 | `python3 tests/pixels_page.py` | Pillow, compiladores nativos | 21 s |
 | `python3 tests/tone_page.py` | `build/ide/v32sound.js` | 34 s |
-| `python3 tests/wave_page.py` | numpy, los sonidos, v32cs | 49 s |
+| `python3 tests/wave_page.py` | numpy, los sonidos, v32csharp | 49 s |
 | `python3 tests/ide_page.py build/web` | | 48 s |
 | `python3 tests/local_page.py build/native/v32emu ../v32sim/bios/StubBios.v32` | Xvfb, ImageMagick, xwininfo, python-xlib | 60 s |
 | `python3 tests/page.py build/web ROMS ../v32io BENCH` | cartuchos hechos como describen las primeras líneas del script | 94 s |

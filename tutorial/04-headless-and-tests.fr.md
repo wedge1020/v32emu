@@ -437,7 +437,7 @@ Ils ne font pas partie de `make test`. Les fichiers `.js` s’exécutent sous No
 |---|---|
 | `ide.js TOOLS V32CC V32AS FOLDER PACKROM` | chaque projet d’un dossier, compilé par le compilateur de l’IDE et en natif : cartouches identiques |
 | `ide_lua.js TOOLS V32LUA V32AS` | les tests et démos de v32lua : sortie identique |
-| `ide_cs.js TOOLS V32CS V32CC V32AS` | la même chose pour le C# |
+| `ide_cs.js TOOLS V32CSHARP V32CC V32AS` | la même chose pour le C# |
 | `ide_cxx.js TOOLS V32CXX V32BASIC V32CC V32AS` | la même chose pour le C++ et le BASIC |
 | `ide_libs.js TOOLS V32CC HEADLESS BIOS` | le C à côté du C++, les objets (`.v32o`) et les bibliothèques (`.v32a`) des deux compilateurs, exécutés dans l’émulateur sans écran |
 | `ide_asm_opt.js TOOLS V32REF HEADLESS BIOS` | les exemples en assembleur de v32ref avec et sans v32opt, exécutés |

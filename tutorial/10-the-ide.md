@@ -44,7 +44,7 @@ The `Makefile` expects the projects side by side. Each has a variable for anothe
 | `V32CC` | `../v32cc` | compiler sources, headers, C libraries (`bin/lib/*.v32a`) | **yes**: the libraries are made by its own build |
 | `V32AS` | `../v32as` | assembler sources, `.inc` files | **yes**: `build/parser.tab.c` and `build/lexer.c` are made by bison and flex |
 | `V32LUA` | `../v32lua` | compiler and runtime sources, Lua libraries, `doc/API.md`, the synthesizer `v32synth.c` | no |
-| `V32CS` | `../v32cs` | compiler sources, C# library | no |
+| `V32CSHARP` | `../v32csharp` | compiler sources, C# library | no |
 | `V32CXX` | `../v32cxx` | v32c++ sources, its headers and C library | `src/parser.c` and `src/lexer.c` must exist |
 | `V32OPT` | `../v32opt` | optimizer sources; set it empty (`V32OPT=`) to leave the optimizer out | no |
 | `V32BASIC` | `../V32BASIC` | translator sources, runtime, `docs/USAGE.md` | no |
@@ -71,7 +71,7 @@ make ide SDL3_WEB=$HOME/sdl3-web
 
 ```sh
 make ide SDL3_WEB=$HOME/sdl3-web V32CC=/src/v32cc V32AS=/src/v32as V32LUA=/src/v32lua \
-         V32CS=/src/v32cs V32CXX=/src/v32cxx V32BASIC=/src/V32BASIC V32OPT=/src/v32opt
+         V32CSHARP=/src/v32csharp V32CXX=/src/v32cxx V32BASIC=/src/V32BASIC V32OPT=/src/v32opt
 ```
 
 `make ide` builds `embed.js` as well, since the IDE needs the emulator. Intermediate files go into `build/ide/`: one `.js` and `.wasm` pair per tool (`.wasm` is the compiled program, `.js` is the code that loads it; chapter [6](06-emscripten.md)) and `sdk/`, the headers and libraries the tools will see. The last step is a Python program, `tools/ide.py`, which puts everything together and prints the sizes:
@@ -319,7 +319,7 @@ Rule 2 has a case worth knowing: with `main.c` and `helper.cpp`, the `.c` file r
 
 | language | what is handed to the compiler | then |
 |---|---|---|
-| C# | all `.cs` files | v32cs, v32cc, v32as |
+| C# | all `.cs` files | v32csharp, v32cc, v32as |
 | C++ | every `.cpp` file that no other file includes; `.c` files without a `main()` go through v32cc and are linked in | v32c++, v32cc, v32as |
 | BASIC | the one `.bas` file that no other names in `'$INCLUDE`; of several, `main.bas` or the best-ranked | V32BASIC, v32cc, v32as |
 | C | every `.c` file that no other `.c` file includes | v32cc, v32as |
@@ -347,11 +347,11 @@ Every `.tmx` map is converted before any of this, whatever the language: each la
 | Use the C library | `v32cc --hosted` |
 | Compile C through v32c | old Unix C, with v32c++'s C library |
 | Optimize with v32opt | no, `-O1`, `-O2`, `-O3` or `-Os`: `v32opt` between the compiler and `v32as` (for assembly: between `v32as`'s preprocessor and `v32as`) |
-| More options for v32c, v32c++, V32BASIC, v32lua, v32cs, v32cc, v32as, v32opt | added to that tool's command line; double quotes keep a word with spaces together |
+| More options for v32c, v32c++, V32BASIC, v32lua, v32csharp, v32cc, v32as, v32opt | added to that tool's command line; double quotes keep a word with spaces together |
 | vi keys in the editor | the keys of the editor, for all projects in this browser ([chapter 12](12-editor-and-projects.md#vi-keys)) |
 | Delete this project | removes it and its files; for an opened folder, only the list entry |
 
-`-O2` and the like typed among the options of v32cc, v32cs, v32c++, V32BASIC or v32lua turn the optimizer on as well, if the menu says no (unless the page fixes the level). With it, the compilers write their hints (`--emit-hints`), the output pane has a `v32opt` line, and breakpoints still work as far as the lines still exist.
+`-O2` and the like typed among the options of v32cc, v32csharp, v32c++, V32BASIC or v32lua turn the optimizer on as well, if the menu says no (unless the page fixes the level). With it, the compilers write their hints (`--emit-hints`), the output pane has a `v32opt` line, and breakpoints still work as far as the lines still exist.
 
 A page can show only some of these fields, set them beforehand or fix them; a fixed one is greyed ([chapter 21](21-configuring-the-ide.md#data-options-data-defaults-data-fixed)).
 

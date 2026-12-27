@@ -183,7 +183,7 @@ Their sources are compiled to WebAssembly by `make ide`, those of the languages 
 | `V32CC` v32cc (C, C++, C#, BASIC) | the compiler; its headers and the C library, compiled by the native v32cc | yes; `make ide` does it |
 | `V32AS` v32as (every IDE) | the assembler, and its includes | yes, for its generated parser; `make ide` does it |
 | `V32LUA` v32lua | the compiler and `lib/`; `v32synth.c`, for sound in **every** IDE; its API document, for completion | no, but its generated parser must be there (`src/parser.c`, `src/lexer.c`: `make` in it once) |
-| `V32CS` v32cs | the compiler and `lib/v32cs/` | no |
+| `V32CSHARP` v32csharp | the compiler and `lib/v32csharp/` | no |
 | `V32CXX` v32c++ and v32c | the compiler, `v32/` and `libc/` | the same |
 | `V32BASIC` | the compiler and `lib/V32BASIC/` | no |
 | `V32OPT` v32opt | the optimizer | no |

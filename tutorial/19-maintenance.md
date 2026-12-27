@@ -10,7 +10,7 @@ long, so this chapter assumes a shell function for it:
 
 ```sh
 build() {
-  make web ide SDL3_WEB=$HOME/sdl3-web V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs \
+  make web ide SDL3_WEB=$HOME/sdl3-web V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CSHARP=../v32csharp \
        V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt MEDIACONV=../MEDIAtoVIRCON FFMPEG_WEB=$HOME/ffmpeg-web "$@"
 }
 ```
@@ -69,7 +69,7 @@ The test names are explained under [The tests](#the-tests). "IDE tests" means th
 | `ide/bytes.js`, `ide/bytes.css` | `build` | `tests/bytes_page.py` |
 | `ide/reader.js`, `ide/markdown.js`, `ide/reader.css` | `build` | `tests/reader_page.py` |
 | `host/windows/` | `make` for Windows | look at the `.exe`'s properties |
-| `ide/handover.c` | `build` (v32cs, V32BASIC and v32c++ are recompiled) | `ide_cs.js`, `ide_cxx.js`, `ide_libs.js` |
+| `ide/handover.c` | `build` (v32csharp, V32BASIC and v32c++ are recompiled) | `ide_cs.js`, `ide_cxx.js`, `ide_libs.js` |
 | `ide/audio/` | `build` | `tests/audio.js`, `wave_page.py`, `tone_page.py` |
 | `lang/` | `build` | `make langcheck`, `tests/ide_page.py` |
 | a compiler or the assembler | `build`, see [below](#a-tool-in-the-ide) | that tool's IDE test |
@@ -98,7 +98,7 @@ The last one is the usual surprise, because unpacking an archive keeps the times
 
 ### A tool in the IDE
 
-v32cc, v32as, v32lua, v32cs, v32c++, V32BASIC and v32opt are compiled from their own trees; v32emu holds no copy of their source. To
+v32cc, v32as, v32lua, v32csharp, v32c++, V32BASIC and v32opt are compiled from their own trees; v32emu holds no copy of their source. To
 take a new version:
 
 1. Keep the old build, to compare with: `cp -a build/ide /tmp/ide.old`.
@@ -225,7 +225,7 @@ These are what the figures in this chapter were measured with, on Linux x86-64. 
 | v32emu | 20261224-dev |
 | v32sim | 20261224-dev |
 | v32cc, v32as | 20261224-dev |
-| v32lua, v32cs, v32c++, V32BASIC | 20261224-dev |
+| v32lua, v32csharp, v32c++, V32BASIC | 20261224-dev |
 | v32opt | 20261219-dev |
 | MEDIAtoVIRCON | 20261224-dev |
 | Emscripten | 4.0.9 (3.1.6 is too old) |
@@ -306,7 +306,7 @@ Each builds projects with the IDE's builder under Node and with the native tools
 | Command | Needs | Time | Result here |
 |---|---|---|---|
 | `node tests/ide_lua.js build/ide ../v32lua ../v32as` | | 6 min 50 s | 245 the same, 33 refused by both |
-| `node tests/ide_cs.js build/ide ../v32cs ../v32cc ../v32as` | | 18 s | 36 the same, 4 refused by both |
+| `node tests/ide_cs.js build/ide ../v32csharp ../v32cc ../v32as` | | 18 s | 36 the same, 4 refused by both |
 | `node tests/ide_cxx.js build/ide ../v32cxx ../V32BASIC ../v32cc ../v32as` | | 75 s | 217 the same, 49 refused by both |
 | `node tests/ide_libs.js build/ide ../v32cc build/native/v32emu-headless ../v32sim/bios/StubBios.v32` | | 10 s | 23 checks |
 | `node tests/ide.js build/ide ../v32cc ../v32as ../ConsoleSoftware PACKROM` | Pillow; `PACKROM` is the path of `packrom` | 24 s | 46 the same, 6 built only by the IDE, 10 by neither |
@@ -325,14 +325,14 @@ The three editor tests look for the tools beside the folder of v32emu. If they a
 
 ```sh
 export V32_TOOLS_SRC=$(cd .. && pwd)          # holds v32cc/, v32as/, v32lua/
-export V32CS=$V32_TOOLS_SRC/v32cs V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/sounds
+export V32CSHARP=$V32_TOOLS_SRC/v32csharp V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUNDS=/tmp/sounds
 ```
 
 | Command | Also needs | Time |
 |---|---|---|
 | `python3 tests/pixels_page.py` | Pillow, native compilers | 21 s |
 | `python3 tests/tone_page.py` | `build/ide/v32sound.js` | 34 s |
-| `python3 tests/wave_page.py` | numpy, the sounds, v32cs | 49 s |
+| `python3 tests/wave_page.py` | numpy, the sounds, v32csharp | 49 s |
 | `python3 tests/ide_page.py build/web` | | 48 s |
 | `python3 tests/local_page.py build/native/v32emu ../v32sim/bios/StubBios.v32` | Xvfb, ImageMagick, xwininfo, python-xlib | 60 s |
 | `python3 tests/tiles_page.py build/web` | Pillow | 15 s |

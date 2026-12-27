@@ -44,14 +44,14 @@ El `Makefile` espera los proyectos uno al lado del otro. Cada uno tiene una vari
 | `V32CC` | `../v32cc` | fuentes del compilador, cabeceras, bibliotecas de C (`bin/lib/*.v32a`) | **sí**: las bibliotecas las genera su propia compilación |
 | `V32AS` | `../v32as` | fuentes del ensamblador, archivos `.inc` | **sí**: `build/parser.tab.c` y `build/lexer.c` los generan bison y flex |
 | `V32LUA` | `../v32lua` | fuentes del compilador y del runtime, bibliotecas de Lua, `doc/API.md`, el sintetizador `v32synth.c` | no |
-| `V32CS` | `../v32cs` | fuentes del compilador, biblioteca de C# | no |
+| `V32CSHARP` | `../v32csharp` | fuentes del compilador, biblioteca de C# | no |
 | `V32CXX` | `../v32cxx` | fuentes de v32c++, sus cabeceras y biblioteca de C | deben existir `src/parser.c` y `src/lexer.c` |
 | `V32BASIC` | `../V32BASIC` | fuentes del traductor, runtime, `docs/USAGE.md` | no |
 | `V32OPT` | `../v32opt` | fuentes del optimizador; déjala vacía (`V32OPT=`) para prescindir del optimizador | no |
 | `MEDIACONV` | `../MEDIAtoVIRCON` | fuentes del conversor, solo para `media.js` | no |
 | `V32REF` | ninguno | los tutoriales y ejemplos, copiados en `library/`; solo si lo indicas | no |
 
-El `Makefile` pide árboles de las herramientas con fecha 20261224 o posterior. `LANGS="c asm"` incluye solo algunos lenguajes, genera un `ide.js` más pequeño y necesita únicamente los árboles de esos lenguajes, además de v32as y v32lua ([capítulo 21](21-configuring-the-ide.es.md#qué-mete-make-ide)). Las páginas de este capítulo se produjeron con v32cc y v32as `20261220-dev`, v32lua, v32cs y v32c++ `20261223-dev`, V32BASIC `20261222-dev` y MEDIAtoVIRCON `20261221-dev`.
+El `Makefile` pide árboles de las herramientas con fecha 20261224 o posterior. `LANGS="c asm"` incluye solo algunos lenguajes, genera un `ide.js` más pequeño y necesita únicamente los árboles de esos lenguajes, además de v32as y v32lua ([capítulo 21](21-configuring-the-ide.es.md#qué-mete-make-ide)). Las páginas de este capítulo se produjeron con v32cc y v32as `20261220-dev`, v32lua, v32csharp y v32c++ `20261223-dev`, V32BASIC `20261222-dev` y MEDIAtoVIRCON `20261221-dev`.
 
 La razón por la que dos árboles necesitan antes una compilación nativa: las bibliotecas de C de v32cc son archivos de objetos de Vircon32, que se generan ejecutando el propio v32cc, y el analizador de v32as es código generado. La construcción del IDE compila C a WebAssembly; no ejecuta los pasos nativos de otros proyectos. Por eso `make ide` ejecuta antes `make` en estos dos, sin ninguna de las opciones que se le dan; `BUILD_TOOLS=` lo omite.
 
@@ -71,7 +71,7 @@ make ide SDL3_WEB=$HOME/sdl3-web
 
 ```sh
 make ide SDL3_WEB=$HOME/sdl3-web V32CC=/src/v32cc V32AS=/src/v32as V32LUA=/src/v32lua \
-         V32CS=/src/v32cs V32CXX=/src/v32cxx V32BASIC=/src/V32BASIC V32OPT=/src/v32opt
+         V32CSHARP=/src/v32csharp V32CXX=/src/v32cxx V32BASIC=/src/V32BASIC V32OPT=/src/v32opt
 ```
 
 `make ide` construye también `embed.js`, ya que el IDE necesita el emulador. Los archivos intermedios van a `build/ide/`: un par `.js` y `.wasm` por herramienta (`.wasm` es el programa compilado, `.js` es el código que lo carga; capítulo [6](06-emscripten.es.md)) y `sdk/`, las cabeceras y bibliotecas que verán las herramientas. El último paso es un programa de Python, `tools/ide.py`, que lo junta todo e imprime los tamaños:
@@ -319,7 +319,7 @@ La regla 2 tiene un caso que conviene conocer: con `main.c` y `helper.cpp`, el a
 
 | lenguaje | qué se entrega al compilador | después |
 |---|---|---|
-| C# | todos los archivos `.cs` | v32cs, v32cc, v32as |
+| C# | todos los archivos `.cs` | v32csharp, v32cc, v32as |
 | C++ | todos los archivos `.cpp` que ningún otro archivo incluye; los `.c` sin `main()` pasan por v32cc y se enlazan | v32c++, v32cc, v32as |
 | BASIC | el único archivo `.bas` que ningún otro nombra en `'$INCLUDE`; si hay varios, `main.bas` o el de mejor rango | V32BASIC, v32cc, v32as |
 | C | todos los archivos `.c` que ningún otro archivo `.c` incluye | v32cc, v32as |
@@ -347,11 +347,11 @@ Antes de todo esto, sea cual sea el lenguaje, se convierten todos los mapas `.tm
 | Usar la biblioteca de C | `v32cc --hosted` |
 | Compilar C con v32c | C del Unix antiguo, con la biblioteca de C de v32c++ |
 | Optimizar con v32opt | no, `-O1`, `-O2`, `-O3` o `-Os`: `v32opt` entre el compilador y `v32as` (en ensamblador: entre el preprocesador de `v32as` y `v32as`) |
-| Más opciones para v32c, v32c++, V32BASIC, v32lua, v32cs, v32cc, v32as, v32opt | se añaden a la línea de órdenes de esa herramienta; las comillas dobles mantienen junta una palabra con espacios |
+| Más opciones para v32c, v32c++, V32BASIC, v32lua, v32csharp, v32cc, v32as, v32opt | se añaden a la línea de órdenes de esa herramienta; las comillas dobles mantienen junta una palabra con espacios |
 | teclas de vi en el editor | las teclas del editor, para todos los proyectos de este navegador ([capítulo 12](12-editor-and-projects.es.md#teclas-de-vi)) |
 | Borrar este proyecto | lo quita junto con sus archivos; en una carpeta abierta, solo la entrada de la lista |
 
-`-O2` y similares, escritas entre las opciones de v32cc, v32cs, v32c++, V32BASIC o v32lua, activan también el optimizador si el menú dice no (salvo que la página fije el nivel). Con él, los compiladores escriben sus indicaciones (`--emit-hints`), el panel de salida tiene una línea `v32opt` y los puntos de interrupción siguen funcionando mientras las líneas sigan existiendo.
+`-O2` y similares, escritas entre las opciones de v32cc, v32csharp, v32c++, V32BASIC o v32lua, activan también el optimizador si el menú dice no (salvo que la página fije el nivel). Con él, los compiladores escriben sus indicaciones (`--emit-hints`), el panel de salida tiene una línea `v32opt` y los puntos de interrupción siguen funcionando mientras las líneas sigan existiendo.
 
 Una página puede mostrar solo algunos de estos campos, ajustarlos de antemano o fijarlos; uno fijado aparece en gris ([capítulo 21](21-configuring-the-ide.es.md#data-options-data-defaults-data-fixed)).
 

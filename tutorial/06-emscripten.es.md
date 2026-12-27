@@ -259,7 +259,7 @@ printf("fork: %d, %s\n", (int)p, p < 0 ? strerror(errno) : "");
 fork: -1, Function not implemented
 ```
 
-Compila y enlaza, y falla al ejecutarse. Lo mismo vale para `exec` y las tuberías entre programas. Un conductor de compilador que ejecute otros programas necesita cambios. El IDE compila v32cs y V32BASIC, que arrancan v32cc cuando terminan, con `-Dfork=ide_fork -Dexecvp=ide_execvp -Dwaitpid=ide_waitpid`, e [ide/handover.c](../ide/handover.c) escribe la línea de órdenes en un archivo para que JavaScript la ejecute después. No se edita ningún fuente de las herramientas.
+Compila y enlaza, y falla al ejecutarse. Lo mismo vale para `exec` y las tuberías entre programas. Un conductor de compilador que ejecute otros programas necesita cambios. El IDE compila v32csharp y V32BASIC, que arrancan v32cc cuando terminan, con `-Dfork=ide_fork -Dexecvp=ide_execvp -Dwaitpid=ide_waitpid`, e [ide/handover.c](../ide/handover.c) escribe la línea de órdenes en un archivo para que JavaScript la ejecute después. No se edita ningún fuente de las herramientas.
 
 La entrada bloqueante es la otra ausencia. El hilo de la página no puede esperar ([capítulo 5](05-the-browser-as-a-platform.es.md#por-qué-nada-puede-bloquear)), así que un `scanf` en una página pregunta con el diálogo modal del navegador (`window.prompt`), que no es interfaz alguna. Bajo Node, la entrada estándar desde una tubería funciona. A un programa interactivo hay que darle la vuelta: JavaScript llama a una función de C con cada línea. Eso es `debug_line()` en host/main.c para el depurador.
 

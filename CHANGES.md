@@ -1,5 +1,11 @@
 # Changes
 
+## 20261227-dev
+- Release check, no change to the programs: `make test` with the oracle (smoke, 28 CPU cases, 3 GPU seeds, 8 trace cases) passes.
+  The note of 20261224-dev about `actions/checkout@v6` says the repository *had* SHA-256 ids, ahead of its move to SHA-1.
+- Docs: the C# translator is v32csharp now (it was v32cs): `make ide V32CSHARP=../v32csharp`, and the README, docs/ and the
+  tutorial in all three languages say v32csharp.
+
 ## 20261226-dev
 - **Compressed cartridges, a trial** (with v32sim 20261226-dev, which has the tool `v32pack` and `docs/PACKED-ROM.md`): v32emu, its page and the IDE take them like any other. With Vorbis music V32Racer is 23.6 MB instead of 271, ARCAVITA 19.6 instead of 240, and the page starts them after seconds. The player grows by about 43 KB (gzip). Long sounds are expanded as they are played: no pause, and V32Racer takes 90 MB of memory instead of 528.
 - **Ctrl+R restarts**, like F2, on the desktop and in the page (when the picture has the keyboard; the browser does not load the page again then). With a v32kbd in use Ctrl+Alt+R.
@@ -63,7 +69,7 @@
 
 ## 20261224-dev, seventh build
 - **`pages.yml` finds the branch of the tools itself**: `main`, or `dev` as long as v32sim's `main` has no `core/`. A push to `main` failed until then.
-- The workflows use `actions/checkout@v6`: this repository has SHA-256 commit ids, which v4 cannot check out.
+- The workflows use `actions/checkout@v6`: this repository had SHA-256 commit ids then, which v4 cannot check out (v6 checks out SHA-1 repositories too).
 - `tools/fetch.sh -b auto` finds the branch in the same way; `ci.yml` uses it on `main`.
 - `pages.yml` and `release-builds.yml` build v32as without readline, which the runners do not have.
 - IDE: "Load them from GitHub" takes the tutorials from v32ref's `main`, and from `dev` as long as `main` has no `library.json`.

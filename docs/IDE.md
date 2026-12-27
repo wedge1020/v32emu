@@ -2,7 +2,7 @@
 
 # The IDE
 
-An editor, `v32cc`, `v32c++`, `v32cs`, `V32BASIC`, `v32lua`, `v32as` and `v32opt`, editors for textures, tile maps, music and sounds, a cartridge packer, the emulator and its debugger in one web page. Everything runs in the browser: no
+An editor, `v32cc`, `v32c++`, `v32csharp`, `V32BASIC`, `v32lua`, `v32as` and `v32opt`, editors for textures, tile maps, music and sounds, a cartridge packer, the emulator and its debugger in one web page. Everything runs in the browser: no
 server program, nothing to install.
 
 | file | what |
@@ -11,14 +11,14 @@ server program, nothing to install.
 | `v32ide.html` | all in one file, also works from disk |
 
 ```
-make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt     # with the options of `make web`; v32cc and v32as built before (make in each)
+make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CSHARP=../v32csharp V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt     # with the options of `make web`; v32cc and v32as built before (make in each)
 ```
 
 A smaller IDE, or several: see "What goes into ide.js". A page can offer fewer things still: see "What a page can decide".
 
 For `media.js`, once `tools/ffmpeg-web.sh FFMPEG_SOURCE PREFIX`, then `FFMPEG_WEB=PREFIX MEDIACONV=../MEDIAtoVIRCON` as well.
 
-`v32cc`, `v32c++`, `v32cs`, `V32BASIC`, `v32lua`, `v32as` and `v32opt` are those projects' own sources, compiled to WebAssembly, so what they accept and produce is what the
+`v32cc`, `v32c++`, `v32csharp`, `V32BASIC`, `v32lua`, `v32as` and `v32opt` are those projects' own sources, compiled to WebAssembly, so what they accept and produce is what the
 command line does.
 
 ## What goes into ide.js
@@ -148,7 +148,7 @@ A link to `lab1/main.c` in `lab1.md` then opens that project. `tools/library.py`
   `v32c++` or `v32c` (`--mklib`) is a list of source files, which have to be in the project where it says. Of a library only what the program needs goes in. An object beside its source (`calc.v32o`, `calc.c`) is not used: the source is compiled anew. The
   stock dialect has neither.
 - **BASIC**: a project with `.bas` files goes through `V32BASIC -g`, `v32cc` and `v32as`. The program is `main.bas`, or the only file that no other one names in `'$INCLUDE`.
-- **C#**: a project with `.cs` files goes through `v32cs -g`, all of them together, then `v32cc` and `v32as`. `--exceptions`, `--alloc=gc` and the like
+- **C#**: a project with `.cs` files goes through `v32csharp -g`, all of them together, then `v32cc` and `v32as`. `--exceptions`, `--alloc=gc` and the like
   go into Options.
 - **Lua**: a project with `.lua` files and none of the above goes through `v32lua -g`. The program is `main.lua`, or the only file that no other one
   names in `--#include`. `--#texture`, `--#sound`, `--#tilemap` and `--#tone` work as on the command line; more options (`--int`, `--gc arena`...)
@@ -180,7 +180,7 @@ The debugger knows files by name without their folder: two files of one name in 
 ## What a build makes: the assembly, the binary, the cartridge
 
 Options, *Show what a build makes*, adds a group **Build products** below the files. It is off until somebody turns it on: a choice of the person, for all projects in this browser. After a build the group has the cartridge (`game.v32`), the binary (`obj/game.vbin`), the
-assembly that the compiler wrote (also the C that `v32c++`, `v32cs` and `V32BASIC` write, and the assembly before v32opt), the pictures and sounds that were converted (`.vtex`, `.vsnd`), the layers of tile maps (`.vmap`), the ROM definition and the debug files. They can be read and saved
+assembly that the compiler wrote (also the C that `v32c++`, `v32csharp` and `V32BASIC` write, and the assembly before v32opt), the pictures and sounds that were converted (`.vtex`, `.vsnd`), the layers of tile maps (`.vmap`), the ROM definition and the debug files. They can be read and saved
 (**Save a copy**), not changed. They are not files of the project: they are not exported, they are not written into a folder, and the next build replaces them. If a build fails halfway, what was made until then is there, and an error in generated assembly opens it at the line.
 
 Text opens in the editor. `.v32`, `.vbin`, `.vtex`, `.vsnd` and `.vmap` open in a viewer that shows them word by word, after `v32ls` and `v32cat`:

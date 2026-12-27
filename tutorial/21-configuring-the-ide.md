@@ -250,7 +250,7 @@ Two effects that surprise:
   A box set back to what the files call for removes the stored value.
 - **Hiding is not fixing.** An option that `data-options` leaves out can still have a stored value, from `data-defaults` or from before the page was changed.
 
-The optimizer level has one more rule. If `optimize` is empty, a level typed among the options of v32cc, v32cs, v32c++, V32BASIC or v32lua (`-O2`) turns the optimizer on. Fixing `optimize`, also to `""`, switches this
+The optimizer level has one more rule. If `optimize` is empty, a level typed among the options of v32cc, v32csharp, v32c++, V32BASIC or v32lua (`-O2`) turns the optimizer on. Fixing `optimize`, also to `""`, switches this
 rule off: with `data-fixed='{"optimize":""}'` there is no optimizer, whatever the visitor types.
 
 ## The options, one by one
@@ -267,7 +267,7 @@ rule off: with `data-fixed='{"optimize":""}'` there is no optimizer, whatever th
 | `cxx` | text | C++; C | words added to `v32c++` or `v32c`. Levels are taken out |
 | `bas` | text | BASIC | words added to `V32BASIC`; levels taken out |
 | `lua` | text | Lua | words added to `v32lua`; levels taken out |
-| `cs` | text | C# | words added to `v32cs`; levels taken out |
+| `cs` | text | C# | words added to `v32csharp`; levels taken out |
 | `as` | text | all | words added to `v32as`, in every language |
 | `opt` | text | compiled languages | words added to `v32opt`, only when it runs |
 | `vi` | tick | all, if `ide.js` has the vi keys | none: the keys of the editor. `true` or `false` in `data-defaults` and `data-fixed` |

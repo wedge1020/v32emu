@@ -116,7 +116,7 @@ git clone https://github.com/wedge1020/v32emu
 cd v32emu && sh tools/fetch.sh
 ```
 
-It clones v32sim, v32cc, v32as, v32lua, v32cs, v32cxx, V32BASIC, v32opt and v32ref into the folder above, leaves alone what is there already, and prints the commit each one is at. `sh tools/fetch.sh v32sim` gets only what the desktop program needs; `-b BRANCH` takes that branch where a repository has one, and `-d FOLDER` puts the clones elsewhere.
+It clones v32sim, v32cc, v32as, v32lua, v32csharp, v32cxx, V32BASIC, v32opt and v32ref into the folder above, leaves alone what is there already, and prints the commit each one is at. `sh tools/fetch.sh v32sim` gets only what the desktop program needs; `-b BRANCH` takes that branch where a repository has one, and `-d FOLDER` puts the clones elsewhere.
 
 ## The first check: make test
 

@@ -88,7 +88,7 @@ A tool needs its headers and libraries. The `Makefile` rule for `build/ide/sdk.m
 | `lib/` | v32cc's C libraries (`.v32a`), without the stock-dialect and v32nix ones | `V32CC/bin/lib` |
 | `aslib/` | `.inc` files of v32as | `V32AS/lib` |
 | `lua/` | v32lua's Lua libraries, and `words.json` for completion | `V32LUA/lib`, `doc/API.md` |
-| `cs/` | the C# library and runtime | `V32CS/lib/v32cs` |
+| `cs/` | the C# library and runtime | `V32CSHARP/lib/v32csharp` |
 | `cxx/` | `<v32/...>` headers and v32c++'s C library | `V32CXX` |
 | `basic/` | BASIC's runtime and `words.json` | `V32BASIC` |
 
@@ -147,7 +147,7 @@ Memory: an instance starts with 32 MB and may grow up to Emscripten's default li
 
 ## Where there were processes
 
-v32cs and V32BASIC are translators: they write C, then `fork()` and `execvp()` v32cc and wait for it. WebAssembly has no processes. The `Makefile` renames the three calls at compile time, for these two tools:
+v32csharp and V32BASIC are translators: they write C, then `fork()` and `execvp()` v32cc and wait for it. WebAssembly has no processes. The `Makefile` renames the three calls at compile time, for these two tools:
 
 ```makefile
 -Dfork=ide_fork -Dexecvp=ide_execvp -Dwaitpid=ide_waitpid
@@ -171,10 +171,10 @@ int ide_execvp(const char *file, char *const *argv)
 
 `ide_fork` returns 0, so the program believes it is the child and takes the path that execs. `ide_execvp` writes the argument list, one per line, to `obj/next` and exits successfully. The builder then reads that file and runs v32cc with exactly those arguments, on the files the translator left. The parent's branch never runs; whatever a tool did after its compiler returned would have to be done by `build()`.
 
-The argument list being the tool's own, the IDE does not have to know how v32cs calls v32cc. The log of a C# build shows it:
+The argument list being the tool's own, the IDE does not have to know how v32csharp calls v32cc. The log of a C# build shows it:
 
 ```text
-v32cs -g --no-build-scripts --keep-c main.cs -o obj/game.asm --rom-xml=obj/game.xml
+v32csharp -g --no-build-scripts --keep-c main.cs -o obj/game.asm --rom-xml=obj/game.xml
 v32cc --hosted -I /sdk/cs -g --rom-xml obj/game.xml --rom-xml-ext --no-build-scripts obj/game.c -o obj/game.asm
 v32as -g obj/game.asm -o obj/game.vbin --no-build-scripts
 ```
@@ -250,7 +250,7 @@ The choice of language is described in chapter [10](10-the-ide.md#how-the-ide-de
 flowchart TD
     tmx[.tmx maps] -->|maps| files[project files + obj/*.vmap]
     files --> lang{language}
-    lang -->|.cs| cs[v32cs] -->|obj/next| cc1[v32cc]
+    lang -->|.cs| cs[v32csharp] -->|obj/next| cc1[v32cc]
     lang -->|.bas| bas[V32BASIC] -->|obj/next| cc2[v32cc]
     lang -->|.cpp, or C via v32c| cxx[v32c++] -->|obj/NAME.c| cc3[v32cc]
     lang -->|.c| cc4[v32cc]
@@ -285,7 +285,7 @@ Lines that match neither (summaries, context) stay in the log and make no entry.
 
 ### The optimizer step
 
-The level is `options.optimize`, or else a `-O1`, `-O2`, `-O3` or `-Os` found among the option words for v32cs, v32cc, V32BASIC or v32lua. It is used if the language is not assembly and `tools.opt` exists. Then those words
+The level is `options.optimize`, or else a `-O1`, `-O2`, `-O3` or `-Os` found among the option words for v32csharp, v32cc, V32BASIC or v32lua. It is used if the language is not assembly and `tools.opt` exists. Then those words
 are taken out of the compilers' lines, v32cc gets `--emit-hints`, and between compiler and assembler the compiler's assembly is set aside as `obj/NAME.unopt.asm` and v32opt writes `obj/NAME.asm` from it:
 
 ```text
@@ -420,7 +420,7 @@ The claim that the IDE accepts and produces what the command line does is checke
 | script | corpus | compared |
 |---|---|---|
 | `ide.js TOOLS V32CC V32AS FOLDER PACKROM` | every project with a ROM definition below FOLDER | whole cartridges; needs Python with Pillow for the native textures |
-| `ide_cs.js TOOLS V32CS V32CC V32AS` | v32cs's samples and tests | `.vbin` |
+| `ide_cs.js TOOLS V32CSHARP V32CC V32AS` | v32csharp's samples and tests | `.vbin` |
 | `ide_cxx.js TOOLS V32CXX V32BASIC V32CC V32AS` | demos, samples and tests of both | `.vbin`, or refused by both |
 | `ide_libs.js TOOLS V32CC HEADLESS BIOS` | C beside C++, objects (`.v32o`) and libraries (`.v32a`) of both compilers, run in the headless emulator | the right answer in RAM, or the right error |
 | `ide_asm_opt.js TOOLS V32REF HEADLESS BIOS` | v32ref's assembly examples with and without v32opt, played | the same pictures |
@@ -430,11 +430,11 @@ The claim that the IDE accepts and produces what the command line does is checke
 `ide.js` takes the command lines from the builder's own log and runs them with the native binaries, so the comparison is of the tools, not of two ideas about their options.
 
 ```sh
-$ node tests/ide_cs.js build/ide ../v32cs ../v32cc ../v32as
-v32cs in the IDE: 36 programs the same, 4 refused by both, 0 different; the slowest took 1531 ms
+$ node tests/ide_cs.js build/ide ../v32csharp ../v32cc ../v32as
+v32csharp in the IDE: 36 programs the same, 4 refused by both, 0 different; the slowest took 1531 ms
 ```
 
-`ide_cs.js` asks for the native v32cs to be built with clang, as the WebAssembly one is: gcc orders two prototypes differently.
+`ide_cs.js` asks for the native v32csharp to be built with clang, as the WebAssembly one is: gcc orders two prototypes differently.
 
 ## Try it
 

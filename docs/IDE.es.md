@@ -2,7 +2,7 @@
 
 # El IDE
 
-Un editor, `v32cc`, `v32c++`, `v32cs`, `V32BASIC`, `v32lua`, `v32as` y `v32opt`, editores de texturas, mapas de baldosas, música y sonidos, un empaquetador de cartuchos, el emulador y su depurador en una sola página web. Todo se ejecuta en el navegador: sin
+Un editor, `v32cc`, `v32c++`, `v32csharp`, `V32BASIC`, `v32lua`, `v32as` y `v32opt`, editores de texturas, mapas de baldosas, música y sonidos, un empaquetador de cartuchos, el emulador y su depurador en una sola página web. Todo se ejecuta en el navegador: sin
 programa de servidor y sin nada que instalar.
 
 | archivo | qué es |
@@ -11,14 +11,14 @@ programa de servidor y sin nada que instalar.
 | `v32ide.html` | todo en un archivo, que funciona también desde el disco |
 
 ```
-make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt     # con las opciones de `make web`; v32cc y v32as compilados antes (make en cada uno)
+make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CSHARP=../v32csharp V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt     # con las opciones de `make web`; v32cc y v32as compilados antes (make en cada uno)
 ```
 
 Un IDE más pequeño, o varios: ver «Qué va en ide.js». Una página puede ofrecer aún menos cosas: ver «Lo que puede decidir una página».
 
 Para `media.js`, una vez `tools/ffmpeg-web.sh FFMPEG_SOURCE PREFIX`, y después además `FFMPEG_WEB=PREFIX MEDIACONV=../MEDIAtoVIRCON`.
 
-`v32cc`, `v32c++`, `v32cs`, `V32BASIC`, `v32lua`, `v32as` y `v32opt` son el código fuente propio de esos proyectos, compilado a WebAssembly, así que lo que aceptan y producen es lo mismo que en la
+`v32cc`, `v32c++`, `v32csharp`, `V32BASIC`, `v32lua`, `v32as` y `v32opt` son el código fuente propio de esos proyectos, compilado a WebAssembly, así que lo que aceptan y producen es lo mismo que en la
 línea de órdenes.
 
 ## Qué va en ide.js
@@ -148,7 +148,7 @@ Un enlace a `lab1/main.c` en `lab1.md` abre entonces ese proyecto. `tools/librar
   `v32c++` o `v32c` (`--mklib`) es una lista de archivos fuente, que deben estar en el proyecto donde ella dice. De una biblioteca solo entra lo que el programa necesita. Un objeto junto a su fuente (`calc.v32o`, `calc.c`) no se usa: la fuente se compila de nuevo. El
   dialecto original no tiene ni unos ni otras.
 - **BASIC**: un proyecto con archivos `.bas` pasa por `V32BASIC -g`, `v32cc` y `v32as`. El programa es `main.bas`, o el único archivo que ningún otro nombra en `'$INCLUDE`.
-- **C#**: un proyecto con archivos `.cs` pasa por `v32cs -g`, con todos juntos, y después por `v32cc` y `v32as`. `--exceptions`, `--alloc=gc` y similares
+- **C#**: un proyecto con archivos `.cs` pasa por `v32csharp -g`, con todos juntos, y después por `v32cc` y `v32as`. `--exceptions`, `--alloc=gc` y similares
   van en Opciones.
 - **Lua**: un proyecto con archivos `.lua` y ninguno de los anteriores pasa por `v32lua -g`. El programa es `main.lua`, o el único archivo que ningún otro
   nombra en `--#include`. `--#texture`, `--#sound`, `--#tilemap` y `--#tone` funcionan como en la línea de órdenes; las demás opciones (`--int`, `--gc arena`...)
@@ -180,7 +180,7 @@ El depurador conoce los archivos por su nombre sin carpeta: dos archivos con el 
 ## Lo que hace una compilación: el ensamblador, el binario, el cartucho
 
 Opciones, *Mostrar lo que hace una compilación*, añade un grupo **Productos** debajo de los archivos. Está desactivado hasta que alguien lo activa: es una elección de la persona, para todos los proyectos de este navegador. Después de compilar, el grupo tiene el cartucho (`game.v32`), el binario (`obj/game.vbin`), el
-ensamblador que escribió el compilador (también el C que escriben `v32c++`, `v32cs` y `V32BASIC`, y el ensamblador antes de v32opt), las imágenes y los sonidos convertidos (`.vtex`, `.vsnd`), las capas de los mapas de baldosas (`.vmap`), la definición de ROM y los archivos de depuración. Se pueden leer y guardar
+ensamblador que escribió el compilador (también el C que escriben `v32c++`, `v32csharp` y `V32BASIC`, y el ensamblador antes de v32opt), las imágenes y los sonidos convertidos (`.vtex`, `.vsnd`), las capas de los mapas de baldosas (`.vmap`), la definición de ROM y los archivos de depuración. Se pueden leer y guardar
 (**Guardar una copia**), no cambiar. No son archivos del proyecto: no se exportan, no se escriben en una carpeta, y la compilación siguiente los reemplaza. Si una compilación falla a medias, lo hecho hasta entonces está ahí, y un error en el ensamblador generado lo abre en su línea.
 
 El texto se abre en el editor. `.v32`, `.vbin`, `.vtex`, `.vsnd` y `.vmap` se abren en un visor que los muestra palabra a palabra, a la manera de `v32ls` y `v32cat`:

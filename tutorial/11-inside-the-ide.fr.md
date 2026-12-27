@@ -88,7 +88,7 @@ Un outil a besoin de ses en-têtes et de ses bibliothèques. La règle du `Makef
 | `lib/` | les bibliothèques C de v32cc (`.v32a`), sans celles du dialecte d’origine ni de v32nix | `V32CC/bin/lib` |
 | `aslib/` | les fichiers `.inc` de v32as | `V32AS/lib` |
 | `lua/` | les bibliothèques Lua de v32lua, et `words.json` pour la complétion | `V32LUA/lib`, `doc/API.md` |
-| `cs/` | la bibliothèque et le runtime C# | `V32CS/lib/v32cs` |
+| `cs/` | la bibliothèque et le runtime C# | `V32CSHARP/lib/v32csharp` |
 | `cxx/` | les en-têtes `<v32/...>` et la bibliothèque C de v32c++ | `V32CXX` |
 | `basic/` | le runtime de BASIC et `words.json` | `V32BASIC` |
 
@@ -149,7 +149,7 @@ des outils pour le worker. `tools.cc` ou `tools.opt` sont donc tout bonnement ab
 
 ## Là où il y avait des processus
 
-v32cs et V32BASIC sont des traducteurs : ils écrivent du C, puis lancent v32cc par `fork()` et `execvp()` et l’attendent. WebAssembly n’a pas de processus. Le `Makefile` renomme les trois appels à la compilation, pour ces deux outils :
+v32csharp et V32BASIC sont des traducteurs : ils écrivent du C, puis lancent v32cc par `fork()` et `execvp()` et l’attendent. WebAssembly n’a pas de processus. Le `Makefile` renomme les trois appels à la compilation, pour ces deux outils :
 
 ```makefile
 -Dfork=ide_fork -Dexecvp=ide_execvp -Dwaitpid=ide_waitpid
@@ -173,10 +173,10 @@ int ide_execvp(const char *file, char *const *argv)
 
 `ide_fork` renvoie 0 : le programme croit donc être le fils et prend le chemin qui fait l’exec. `ide_execvp` écrit la liste des arguments, un par ligne, dans `obj/next` et se termine avec succès. Le constructeur lit ensuite ce fichier et exécute v32cc avec exactement ces arguments, sur les fichiers laissés par le traducteur. La branche du père ne s’exécute jamais ; tout ce qu’un outil ferait après le retour de son compilateur devrait être fait par `build()`.
 
-La liste d’arguments étant celle de l’outil lui-même, l’IDE n’a pas besoin de savoir comment v32cs appelle v32cc. Le journal d’une compilation C# le montre :
+La liste d’arguments étant celle de l’outil lui-même, l’IDE n’a pas besoin de savoir comment v32csharp appelle v32cc. Le journal d’une compilation C# le montre :
 
 ```text
-v32cs -g --no-build-scripts --keep-c main.cs -o obj/game.asm --rom-xml=obj/game.xml
+v32csharp -g --no-build-scripts --keep-c main.cs -o obj/game.asm --rom-xml=obj/game.xml
 v32cc --hosted -I /sdk/cs -g --rom-xml obj/game.xml --rom-xml-ext --no-build-scripts obj/game.c -o obj/game.asm
 v32as -g obj/game.asm -o obj/game.vbin --no-build-scripts
 ```
@@ -252,7 +252,7 @@ Le choix du langage est décrit au chapitre [10](10-the-ide.fr.md#comment-lide-d
 flowchart TD
     tmx[cartes .tmx] -->|maps| files[fichiers du projet + obj/*.vmap]
     files --> lang{langage}
-    lang -->|.cs| cs[v32cs] -->|obj/next| cc1[v32cc]
+    lang -->|.cs| cs[v32csharp] -->|obj/next| cc1[v32cc]
     lang -->|.bas| bas[V32BASIC] -->|obj/next| cc2[v32cc]
     lang -->|.cpp, ou C via v32c| cxx[v32c++] -->|obj/NAME.c| cc3[v32cc]
     lang -->|.c| cc4[v32cc]
@@ -276,7 +276,7 @@ Les erreurs que le constructeur trouve lui-même (aucun programme à compiler, u
 
 ### L’étape d’optimisation
 
-Le niveau est `options.optimize`, ou à défaut un `-O1`, `-O2`, `-O3` ou `-Os` trouvé parmi les mots d’options de v32cs, v32cc,
+Le niveau est `options.optimize`, ou à défaut un `-O1`, `-O2`, `-O3` ou `-Os` trouvé parmi les mots d’options de v32csharp, v32cc,
 V32BASIC ou v32lua. Il est utilisé si le langage n’est pas l’assembleur et si `tools.opt` existe. Ces mots sont alors retirés des
 lignes des compilateurs, v32cc reçoit `--emit-hints`, et entre le compilateur et l’assembleur, l’assembleur produit par le
 compilateur est mis de côté sous `obj/NAME.unopt.asm` et v32opt écrit `obj/NAME.asm` à partir de lui :
@@ -431,7 +431,7 @@ L’affirmation que l’IDE accepte et produit ce que fait la ligne de commande 
 | script | corpus | ce qui est comparé |
 |---|---|---|
 | `ide.js TOOLS V32CC V32AS FOLDER PACKROM` | tout projet avec une définition de ROM sous FOLDER | les cartouches entières ; demande Python avec Pillow pour les textures natives |
-| `ide_cs.js TOOLS V32CS V32CC V32AS` | les exemples et les tests de v32cs | `.vbin` |
+| `ide_cs.js TOOLS V32CSHARP V32CC V32AS` | les exemples et les tests de v32csharp | `.vbin` |
 | `ide_cxx.js TOOLS V32CXX V32BASIC V32CC V32AS` | les démos, exemples et tests des deux | `.vbin`, ou refusé par les deux |
 | `ide_libs.js TOOLS V32CC HEADLESS BIOS` | le C à côté du C++, les objets (`.v32o`) et les bibliothèques (`.v32a`) des deux compilateurs, exécutés dans l’émulateur sans écran | la bonne réponse en RAM, ou la bonne erreur |
 | `ide_asm_opt.js TOOLS V32REF HEADLESS BIOS` | les exemples en assembleur de v32ref avec et sans v32opt, exécutés | les mêmes images |
@@ -441,11 +441,11 @@ L’affirmation que l’IDE accepte et produit ce que fait la ligne de commande 
 `ide.js` reprend les lignes de commande du journal même du constructeur et les exécute avec les binaires natifs ; la comparaison porte donc sur les outils, et non sur deux idées de leurs options.
 
 ```sh
-$ node tests/ide_cs.js build/ide ../v32cs ../v32cc ../v32as
-v32cs in the IDE: 36 programs the same, 4 refused by both, 0 different; the slowest took 1531 ms
+$ node tests/ide_cs.js build/ide ../v32csharp ../v32cc ../v32as
+v32csharp in the IDE: 36 programs the same, 4 refused by both, 0 different; the slowest took 1531 ms
 ```
 
-`ide_cs.js` demande que le v32cs natif soit compilé avec clang, comme l’est celui en WebAssembly : gcc ordonne différemment deux prototypes.
+`ide_cs.js` demande que le v32csharp natif soit compilé avec clang, comme l’est celui en WebAssembly : gcc ordonne différemment deux prototypes.
 
 ## Essayez
 

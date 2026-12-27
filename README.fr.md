@@ -47,7 +47,7 @@ serveur web. **Des pages pour une seule cartouche, des pages avec moins de comma
 [docs/WEB.fr.md](docs/WEB.fr.md)**, et `tools/v32page.py` les fabrique.
 
 ```
-make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CS=../v32cs V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt     # avec les mêmes options : ide.html, ide.js, v32ide.html (tout dans un fichier)
+make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CSHARP=../v32csharp V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt     # avec les mêmes options : ide.html, ide.js, v32ide.html (tout dans un fichier)
 ```
 
 Sous **Windows**, utilisez le terminal UCRT64 de MSYS2, avec `mingw-w64-ucrt-x86_64-gcc`, `-cmake`, `-ninja`, `-pkgconf` et `make` : `sh tools/sdl3-native.sh SDL_SOURCE PREFIX`, puis `make CC=gcc SDL3=PREFIX`. Le programme contient SDL3. La même chose vaut sur tous les systèmes, pour un programme qui s’exécute
@@ -229,7 +229,7 @@ par `tests/baseline.sh V32SIM_BINARY DIR` à partir de deux jeux.
 - `tests/page.py` : la page web dans Chromium : périphériques, disques, terminal, débogueur (nécessite playwright)
 - `tests/ide.js` : un dossier de projets compilé par le compilateur de l’IDE et par les outils natifs : les mêmes cartouches
 - `tests/ide_lua.js` : les tests et démos de v32lua, compilés par l’IDE et en natif : le même assembleur et le même `.vbin`
-- `tests/ide_cs.js` : la même chose pour v32cs
+- `tests/ide_cs.js` : la même chose pour v32csharp
 - `tests/ide_cxx.js` : les démos et tests de v32c++, les exemples et tests de V32BASIC, de même
 - `tests/ide_libs.js` : le C à côté du C++, les objets (`.v32o`) et les bibliothèques (`.v32a`) des deux compilateurs, exécutés dans l’émulateur sans écran
 - `tests/ide_asm_opt.js` : les exemples en assembleur de v32ref avec et sans v32opt, exécutés

@@ -184,7 +184,7 @@ Leurs sources sont compilées en WebAssembly par `make ide`, pour les langages d
 | `V32CC` v32cc (C, C++, C#, BASIC) | le compilateur ; ses fichiers d’en-tête et la bibliothèque C, compilée par le v32cc natif | oui ; `make ide` le fait |
 | `V32AS` v32as (tous les IDE) | l’assembleur, et ses fichiers inclus | oui, pour son analyseur généré ; `make ide` le fait |
 | `V32LUA` v32lua | le compilateur et `lib/` ; `v32synth.c`, pour le son dans **tous** les IDE ; son document d’API, pour la complétion | non, mais son analyseur généré doit être là (`src/parser.c`, `src/lexer.c` : un `make` dedans, une fois) |
-| `V32CS` v32cs | le compilateur et `lib/v32cs/` | non |
+| `V32CSHARP` v32csharp | le compilateur et `lib/v32csharp/` | non |
 | `V32CXX` v32c++ et v32c | le compilateur, `v32/` et `libc/` | de même |
 | `V32BASIC` | le compilateur et `lib/V32BASIC/` | non |
 | `V32OPT` v32opt | l’optimiseur | non |
