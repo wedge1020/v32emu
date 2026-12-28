@@ -250,6 +250,7 @@ by `tests/baseline.sh V32SIM_BINARY DIR` from two games.
 - `tests/files_page.py`: the list of files, the kinds that **+** offers, MIDI files
 - `tests/bytes_page.py`: what a build makes, and its viewer
 - `tests/local_page.py`: `v32emu --ide`: who may use it, folders on the disk, changes by other programs, running in the window (Chromium, Xvfb)
+- `tests/store_apache.py`: projects on the web server ([docs/STORE.md](docs/STORE.md)), with Apache, suEXEC and Chromium; only in a container
 - `tests/compare.sh`: two games with scripted input: screenshots, sound, all of RAM, memory card, load per frame
 
 ### Tested (2026-12-24)

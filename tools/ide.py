@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""ide.py TOOLS OUT LANGUAGE... [without PART...] [library=ADDRESS]: put the IDE together. TOOLS: v32cc.js/.wasm, v32as.js/.wasm, v32lua.js/.wasm, v32csharp, v32cxx, v32basic, v32opt, v32sound the same
+"""ide.py TOOLS OUT LANGUAGE... [without PART...] [library=ADDRESS] [server=ADDRESS]: put the IDE together. TOOLS: v32cc.js/.wasm, v32as.js/.wasm, v32lua.js/.wasm, v32csharp, v32cxx, v32basic, v32opt, v32sound the same
 way, and sdk/ (make ide). LANGUAGE: c cpp cs bas lua asm, and opt for the optimizer; only the tools these need go in. PART: pixels tiles tone wave (the editors), vi, reader (the
 tutorials), bytes (the viewer of build products), es fr (the translations). OUT gets ide.js, ide.html and, if embed.js is in OUT, v32ide.html, the whole IDE in one file. Says what each part of ide.js weighs.
-library: what data-library is in ide.html."""
+library: what data-library is in ide.html. server: what data-server is where a page does not say."""
 import base64, gzip, json, os, struct, subprocess, sys
 tools, out = sys.argv[1:3]
 rest = sys.argv[3:]
 media_too = 'media' in rest
+server = next((a[7:] for a in rest if a.startswith('server=')), '')
 library = next((a[8:] for a in rest if a.startswith('library=')), '')
 without = rest[rest.index('without') + 1:] if 'without' in rest else []
-without = [a for a in without if a != 'media' and not a.startswith('library=')]
+without = [a for a in without if a != 'media' and not a.startswith(('library=', 'server='))]
 PARTS = {'pixels': 'texture editor', 'tiles': 'tile map editor', 'tone': 'music editor', 'wave': 'sound editor', 'vi': 'vi keys', 'reader': 'tutorial reader', 'bytes': 'viewer of build products', 'es': 'Spanish', 'fr': 'French'}
 for a in without:
     if a not in PARTS: sys.exit('make ide: WITHOUT=%s: what can be left out is %s (languages: LANGS=, the optimizer: V32OPT=)' % (a, ' '.join(PARTS)))
-langs = [a for a in (rest[:rest.index('without')] if 'without' in rest else rest) if a != 'media' and not a.startswith('library=')] or ['c', 'cpp', 'cs', 'bas', 'lua', 'asm', 'opt']
+langs = [a for a in (rest[:rest.index('without')] if 'without' in rest else rest) if a != 'media' and not a.startswith(('library=', 'server='))] or ['c', 'cpp', 'cs', 'bas', 'lua', 'asm', 'opt']
 for l in langs:
     if l not in ('c', 'cpp', 'cs', 'bas', 'lua', 'asm', 'opt'): sys.exit('make ide: LANGS=%s: the languages are c cpp cs bas lua asm' % l)
 # tool -> its files' name, the function that Emscripten made, the languages that need it, and its part of sdk/
@@ -65,19 +66,19 @@ if 'tone' in has or 'wave' in has or 'bytes' in has: scripts += [part('sound: de
 sizes['Spanish'] = sizes['French'] = 0
 for l, n in (('es', 'Spanish'), ('fr', 'French')):
     if l in has: s = languages(l); s = s[s.rindex('V32LANG.add('):]; sizes[n] = len(s.encode()) + quoted(s)
-shell = [part('the page itself', text(here, f)) for f in ('tmx.js', 'build.js', 'templates.js', 'local.js', 'ide.js')]
+shell = [part('the page itself', text(here, f)) for f in ('tmx.js', 'build.js', 'templates.js', 'local.js', 'store.js', 'ide.js')]
 sizes['the page itself'] += sum(quoted(text(here, f)) for f in ('tmx.js', 'build.js', 'worker.js'))
 js = '''/*! The IDE of v32emu. Copyright (c) 2026 Matthew Haas, BSD 3-clause license. Contains %s with their headers and libraries, sound decoders by David
  * Reid (dr_libs) and Sean Barrett (stb_vorbis), both public domain,
  * and the console's headers from Vircon32's DevTools (Copyright 2021-2024 Carra, BSD 3-clause). */
 %s
 const V32IDE_CSS = %s;
-const V32IDE_HAS = %s, V32IDE_PARTS = %s, V32IDE_SOUND = %s;
+const V32IDE_HAS = %s, V32IDE_PARTS = %s, V32IDE_SOUND = %s, V32IDE_SERVER = %s;
 const V32IDE_WORKER = %s.replace('@SOUND@', V32IDE_SOUND);
 %s
 %s
-''' % (', '.join({'v32cxx': 'v32c++', 'v32basic': 'V32BASIC'}.get(t[0], t[0]) for t in mine.values()), part('text editor: CodeMirror', text(here, 'editor.js')), json.dumps(''.join(css)), json.dumps(langs), json.dumps(has), json.dumps(sound),
-       json.dumps(worker), lang + '\n'.join(shell[:2] + scripts + shell[2:4]), shell[4])
+''' % (', '.join({'v32cxx': 'v32c++', 'v32basic': 'V32BASIC'}.get(t[0], t[0]) for t in mine.values()), part('text editor: CodeMirror', text(here, 'editor.js')), json.dumps(''.join(css)), json.dumps(langs), json.dumps(has), json.dumps(sound), json.dumps(server),
+       json.dumps(worker), lang + '\n'.join(shell[:2] + scripts + shell[2:5]), shell[5])
 page = '''<!DOCTYPE html>
 <html lang="en">
 <head>

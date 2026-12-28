@@ -91,6 +91,8 @@ tous les navigateurs. Les changements restent dans le navigateur jusqu’à ce q
 l’IDE viennent `:w` (enregistrer), `:make` (compiler), `:run`, `:e FILE`, `:cn` et `:cp` (message suivant et précédent), et `K`, qui cherche le mot dans les tutoriels. Là où Ctrl est la touche de commande, Ctrl avec une lettre appartient à vi : Ctrl+B remonte d’une page, et
 `:make` compile. Ctrl+Entrée exécute toujours. Les navigateurs gardent pour eux Ctrl+W, Ctrl+N et Ctrl+T. Les autres éditeurs, pour les images et le reste, sont comme toujours.
 
+**Sur un serveur web**, les projets peuvent être gardés dans le dossier de chaque étudiant sur ce serveur au lieu du navigateur : `data-server`, avec le programme `v32store`. Voir [STORE.fr.md](STORE.fr.md).
+
 ## Sur votre propre ordinateur : `v32emu --ide`
 
 ```

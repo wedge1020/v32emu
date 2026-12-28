@@ -62,6 +62,7 @@ qu’une page a imposée n’est pas modifiée par le visiteur.
 | `IDEOUT=DIR` | le dossier où va cet IDE, avec une copie de `embed.js` ; `build/web` par défaut |
 | `V32REF=DIR` | copie les tutoriels de v32ref dans `library/` à côté de `ide.html` |
 | `FFMPEG_WEB` | avec elle, `media.js` est construit (MEDIAtoVIRCON, pour les formats rares de sons et d’images) |
+| `SERVER=ADRESSE` | la valeur par défaut de `data-server` : projets sur le serveur web ([docs/STORE.fr.md](../docs/STORE.fr.md)) |
 
 Les outils qui y entrent découlent des langages : `v32as` toujours, `v32cc` pour le C, le C++, le C# et le BASIC, et le traducteur propre à chaque langage. Les tailles, telles que compilées ici (`gzip -6` dans la dernière colonne) :
 
@@ -201,6 +202,7 @@ Les commandes propres à l’émulateur, transmises à `embed.js` ([chapitre 8](
 | `data-project="NAME"`, `data-files="LIST"` | si le navigateur n’a pas de projet `NAME` dans le stockage de cette page, les fichiers (à côté de la page) sont copiés dans un nouveau projet. Dans les deux cas, c’est celui qui est ouvert |
 | `data-stock` | ce nouveau projet a `stock` activé. C’est sa présence qui compte, pas sa valeur |
 | `data-storage="NAME"` | où les projets sont conservés. Sans lui : le dossier de la page ; les pages d’un même dossier partagent donc une seule liste de projets |
+| `data-server="ADRESSE"`, `data-server-folder="NOM"` | les projets sont gardés sur le serveur web, dans le dossier de chaque étudiant, et non dans le navigateur : [docs/STORE.fr.md](../docs/STORE.fr.md) |
 | `data-library="FOLDER/"` | où sont les tutoriels, ou vos propres pages : un dossier avec un `library.json` |
 | `data-read="PAGE"` | la page de cette bibliothèque qui est ouverte pour un nouveau visiteur |
 | `data-open="PROGRAM"` | l’exemple de cette bibliothèque avec lequel un nouveau visiteur commence, à la place d’un modèle : une clé de ses `projects` |

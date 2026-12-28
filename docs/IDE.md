@@ -91,6 +91,8 @@ every browser. Changes stay in the browser until you **Export**.
 IDE there are `:w` (save), `:make` (build), `:run`, `:e FILE`, `:cn` and `:cp` (next and previous message), and `K`, which looks the word up in the tutorials. Where Ctrl is the command key, Ctrl with a letter belongs to vi: Ctrl+B is a page up, and
 `:make` builds. Ctrl+Enter still runs. Browsers keep Ctrl+W, Ctrl+N and Ctrl+T for themselves. The other editors, for pictures and the rest, are as always.
 
+**On a web server**, projects can be kept in each student's own folder there instead of in the browser: `data-server`, with the program `v32store`. See [STORE.md](STORE.md).
+
 ## On your own computer: `v32emu --ide`
 
 ```

@@ -15,3 +15,6 @@ IDEOUT  = build/course
 
 # the tutorials: a v32ref tree, copied to IDEOUT/library
 #V32REF = ../v32ref
+
+# projects on the web server instead of in the browser: the address of v32store (docs/STORE.md). A page can say something else with data-server
+#SERVER = /~{user}/cgi-bin/v32store.cgi

@@ -1,6 +1,10 @@
 # Changes
 
 ## 20261228-dev
+- **IDE: projects on the web server**, an option: `data-server="/~{user}/cgi-bin/v32store.cgi"` in a page (or `make ide SERVER=...`), and `v32store` on the server (`make store`, `server/v32store.c`).
+  Each student's projects are folders of their own account, written as that student: Apache with suEXEC, or OpenBSD's httpd with a slowcgi for each (`server/openbsd.sh`). A course can have its own folder (`data-server-folder`), also a nested one, `2027/cs1320`.
+  Without the attribute everything is as before. docs/STORE.md. New test: `tests/store_apache.py`.
+- **Fix (IDE, also `v32emu --ide`): text could be lost while the page asked "Keep what is here?"** about a file changed in two places: a change on the disk in that time replaced what had been typed. Saves also wait for each other now.
 - **Fix (desktop): the debug panel's pages could not be reached with a v32kbd in use.** Ctrl+Alt+1 to 4 changed the window's size instead. While the panel is open they are its
   pages now; Ctrl+Alt+5 to 9, and all of them with the panel closed, are sizes as before. Test in `tests/menu/menu.py`.
 

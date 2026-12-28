@@ -3,6 +3,7 @@
 #   make web V32SIM=../v32sim        build/web/: index.html and embed.js for a web server, the same as one file
 #                                    (v32emu.html), and v32emu-headless.js for Node. See docs/WEB.md
 #   make headless | web-headless     only the test program, which needs no SDL
+#   make store                       build/native/v32store: keeps the IDE's projects on a web server (docs/STORE.md); needs a C compiler and nothing else
 #   make install | sysinstall        for you alone, or for everyone: see there
 #   make test V32SIM=... ORACLE=...  see tests/
 #   make sdl3-web                    once, before the first `make web`: SDL3 compiled to WebAssembly, into SDL3_WEB (needs Emscripten, CMake, curl)
@@ -65,6 +66,11 @@ nosdl: $(N)/v32emu-headless$(EXE)
 	@echo "v32emu itself was NOT built: pkg-config finds no SDL3. Install it, or make one and name it: tools/sdl3-native.sh, make SDL3=PREFIX (docs/BUILD.md)"
 .PHONY: nosdl
 headless: $(N)/v32emu-headless$(EXE)
+# The web server's half of the IDE's data-server. STORECONF: its settings, server/v32store.conf is an example of them
+STORECONF ?= /etc/v32store.conf
+store: $(N)/v32store
+$(N)/v32store: server/v32store.c host/version.h Makefile | $(N)
+	$(CC) -std=gnu11 -O2 -Wall $(CPPFLAGS) $(CFLAGS) -DCONF='"$(STORECONF)"' -o $@ server/v32store.c $(LDFLAGS)
 web: $(W)/index.html $(W)/embed.js $(W)/v32emu.html web-headless
 web-headless: $(W)/v32emu-headless.js
 
@@ -108,6 +114,7 @@ $(W)/v32emu.html: tools/v32page.py $(W)/embed.js
 #   LANGS="c asm": the languages to put in, of c cpp cs bas lua asm (all). A smaller IDE; the page can offer fewer still (docs/IDE.md). V32OPT= : without the optimizer
 #   WITHOUT="tone wave vi": what else to leave out: pixels tiles tone wave (the editors for textures, tile maps, music, sounds), vi, reader (the tutorials), bytes (the viewer of what a build makes), es fr. `make ide` says what each part weighs
 #   LIBRARY=library/: where ide.html finds the tutorials of v32ref (data-library in docs/IDE.md). V32REF=../v32ref also puts them there: build/web/library/
+#   SERVER=/~{user}/cgi-bin/v32store.cgi: projects are kept on the web server, on every page that does not say otherwise (data-server, docs/STORE.md)
 #   CONF=conf/lab.mk: a file with such lines (LANGS = c asm), and IDEOUT = build/lab for its own folder, so that one tree makes several IDEs. See conf/example.mk
 CONF   ?=
 ifneq ($(CONF),)
@@ -115,6 +122,7 @@ include $(CONF)
 endif
 LANGS  ?= c cpp cs bas lua asm
 WITHOUT ?=
+SERVER ?=
 IDEOUT ?= $(W)
 V32REF ?=
 LIBRARY ?= $(if $(V32REF),library/)
@@ -154,10 +162,10 @@ endif
 IDETOOLS = v32as $(if $(filter c cpp cs bas,$(LANGS)),v32cc) $(if $(filter cpp,$(LANGS)),v32cxx) $(if $(filter cs,$(LANGS)),v32csharp) $(if $(filter bas,$(LANGS)),v32basic) $(if $(filter lua,$(LANGS)),v32lua) \
            $(if $(V32OPT),$(if $(filter-out asm,$(LANGS)),v32opt))
 $(IDEOUT)/ide.js: $(IDETOOLS:%=$(I)/%.js) $(I)/v32sound.js $(I)/langs $(if $(FFMPEG_WEB),$(I)/v32media.js) $(I)/sdk.made $(IDEOUT)/embed.js tools/ide.py $(wildcard ide/*) tools/lang.py lang/lang.js $(wildcard lang/ide.*)
-	python3 -I tools/ide.py $(I) $(IDEOUT) $(LANGS) $(if $(filter v32opt,$(IDETOOLS)),opt) $(if $(FFMPEG_WEB),media) $(if $(LIBRARY),library=$(LIBRARY)) $(if $(WITHOUT),without $(WITHOUT))
+	python3 -I tools/ide.py $(I) $(IDEOUT) $(LANGS) $(if $(filter v32opt,$(IDETOOLS)),opt) $(if $(FFMPEG_WEB),media) $(if $(LIBRARY),library=$(LIBRARY)) $(if $(SERVER),'server=$(SERVER)') $(if $(WITHOUT),without $(WITHOUT))
 # written anew only when the choice is another one
 $(I)/langs: FORCE | $(I)
-	@echo "$(IDETOOLS) $(LANGS) / $(WITHOUT) / $(LIBRARY) / $(IDEOUT)" | cmp -s - $@ || echo "$(IDETOOLS) $(LANGS) / $(WITHOUT) / $(LIBRARY) / $(IDEOUT)" > $@
+	@echo "$(IDETOOLS) $(LANGS) / $(WITHOUT) / $(LIBRARY) / $(SERVER) / $(IDEOUT)" | cmp -s - $@ || echo "$(IDETOOLS) $(LANGS) / $(WITHOUT) / $(LIBRARY) / $(SERVER) / $(IDEOUT)" > $@
 $(I)/v32cc.js: $(wildcard $(V32CC)/src/*.c $(V32CC)/inc/v32cc.h) | $(I)
 	@test -f $(V32CC)/src/link.c || { echo "make ide: no v32cc at V32CC=$(V32CC)"; exit 2; }
 	$(EMCC) -std=c99 -Wno-implicit-function-declaration -iquote $(V32CC)/inc -DV32CC_INCDIR='"/sdk/include"' -DV32CC_LIBDIR='"/sdk/lib"' $(TOOLF) -sEXPORT_NAME=V32CC -o $@ $(V32CC)/src/*.c -lm
@@ -258,7 +266,7 @@ DATA = install -d $(1) && install -m 644 $(V32SIM)/bios/StubBios.v32 README*.md 
 	if [ -f $(W)/embed.js ]; then install -d $(1)/web && for f in $(W)/*.html $(W)/embed.js $(W)/ide.js $(W)/media.js; do if [ -f $$f ]; then install -m 644 $$f $(1)/web/; fi; done; \
 	    if [ -d $(W)/library ]; then cp -R $(W)/library $(1)/web/; fi; fi && \
 	chmod -R a+rX $(1)
-PROGRAMS = $(wildcard $(N)/v32emu$(EXE)) $(N)/v32emu-headless$(EXE)
+PROGRAMS = $(wildcard $(N)/v32emu$(EXE) $(N)/v32store) $(N)/v32emu-headless$(EXE)
 HERE = $(if $(wildcard $(HOME)/bin/bin.$(ARCH)),$(HOME)/bin/bin.$(ARCH),$(HOME)/bin)
 built:
 	@test -x $(N)/v32emu-headless$(EXE) || { echo "run make first (with the same options)"; exit 2; }
@@ -269,14 +277,20 @@ install: built
 	@$(call DATA,$(USRLIB))
 	@echo "Installed v32emu and v32emu-headless in $(HERE), the data in $(USRLIB)"
 uninstall:
-	rm -f $(HERE)/v32emu $(HERE)/v32emu-headless
+	rm -f $(HERE)/v32emu $(HERE)/v32emu-headless $(HERE)/v32store
 	rm -rf $(USRLIB)
 sysinstall: built
 	install -d $(DESTDIR)$(PREFIX)/bin && install -m 755 $(PROGRAMS) $(DESTDIR)$(PREFIX)/bin/
 	@$(call DATA,$(DESTDIR)$(VROOT)/v32emu)
 	@echo "Installed v32emu and v32emu-headless in $(DESTDIR)$(PREFIX)/bin, the data in $(DESTDIR)$(VROOT)/v32emu"
+# on a web server that needs the IDE's store and no emulator: sudo make store-install. Settings that are there already stay
+store-install:
+	@test -x $(N)/v32store || { echo "run make store first"; exit 2; }
+	install -d $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(dir $(STORECONF)) && install -m 755 $(N)/v32store $(DESTDIR)$(PREFIX)/bin/
+	@test -f $(DESTDIR)$(STORECONF) || install -m 644 server/v32store.conf $(DESTDIR)$(STORECONF)
+	@echo "Installed $(DESTDIR)$(PREFIX)/bin/v32store; its settings are in $(DESTDIR)$(STORECONF)"
 sysuninstall:
-	rm -f $(DESTDIR)$(PREFIX)/bin/v32emu $(DESTDIR)$(PREFIX)/bin/v32emu-headless
+	rm -f $(DESTDIR)$(PREFIX)/bin/v32emu $(DESTDIR)$(PREFIX)/bin/v32emu-headless $(DESTDIR)$(PREFIX)/bin/v32store
 	rm -rf $(DESTDIR)$(VROOT)/v32emu
 
 # Packages, as the release workflow makes them. make dist: what `make` has built, for this system, laid out as the other v32 tools' are, to be unpacked into Vircon32/v32tools/. make dist-web: what `make web ide` has built
@@ -306,7 +320,8 @@ WEBNAME  ?= v32emu-$(VERSION_NOW)-web
 dist-web:
 	@test -f $(W)/embed.js -a -f $(W)/ide.js || { echo "run make web ide first (V32REF=../v32ref: with the tutorials)"; exit 2; }
 	rm -rf build/dist/$(WEBNAME) build/dist/$(WEBNAME).zip && mkdir -p build/dist/$(WEBNAME)/docs
-	cp $(W)/*.html $(W)/embed.js $(W)/ide.js $(wildcard $(W)/media.js) tools/v32page.py LICENSE build/dist/$(WEBNAME)/ && cp docs/WEB*.md docs/IDE*.md build/dist/$(WEBNAME)/docs/
+	cp $(W)/*.html $(W)/embed.js $(W)/ide.js $(wildcard $(W)/media.js) tools/v32page.py LICENSE build/dist/$(WEBNAME)/ && cp docs/WEB*.md docs/IDE*.md docs/STORE*.md build/dist/$(WEBNAME)/docs/
+	mkdir -p build/dist/$(WEBNAME)/server build/dist/$(WEBNAME)/host && cp server/* build/dist/$(WEBNAME)/server/ && cp host/version.h build/dist/$(WEBNAME)/host/
 	if [ -d $(W)/library ]; then cp -R $(W)/library build/dist/$(WEBNAME)/; fi
 	cd build/dist && zip -qr $(WEBNAME).zip $(WEBNAME)
 	@echo "wrote build/dist/$(WEBNAME).zip"
@@ -348,4 +363,4 @@ clean:
 	rm -rf build tests/build
 	rm -f ../v32emu-project-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9].zip
 
-.PHONY: ide-pages ide-tools release-build release-upload smoke test-all dist dist-web built install uninstall sysinstall sysuninstall ide all headless web web-headless test langcheck version archive clean
+.PHONY: ide-pages ide-tools release-build release-upload smoke test-all dist dist-web built install uninstall sysinstall sysuninstall ide all headless store store-install web web-headless test langcheck version archive clean

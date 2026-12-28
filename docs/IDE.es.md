@@ -91,6 +91,8 @@ todos los navegadores soltar una carpeta sobre la página. Los cambios se quedan
 IDE son `:w` (guardar), `:make` (compilar), `:run`, `:e FILE`, `:cn` y `:cp` (mensaje siguiente y anterior), y `K`, que busca la palabra en los tutoriales. Donde Ctrl es la tecla de órdenes, Ctrl con una letra es de vi: Ctrl+B es retroceder una página, y
 `:make` compila. Ctrl+Intro sigue ejecutando. Los navegadores se quedan con Ctrl+W, Ctrl+N y Ctrl+T. Los demás editores, el de imágenes y el resto, son como siempre.
 
+**En un servidor web**, los proyectos pueden guardarse en la carpeta de cada estudiante allí en lugar de en el navegador: `data-server`, con el programa `v32store`. Véase [STORE.es.md](STORE.es.md).
+
 ## En tu propio equipo: `v32emu --ide`
 
 ```
