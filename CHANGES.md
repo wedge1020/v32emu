@@ -1,5 +1,9 @@
 # Changes
 
+## 20261228-dev
+- **Fix (desktop): the debug panel's pages could not be reached with a v32kbd in use.** Ctrl+Alt+1 to 4 changed the window's size instead. While the panel is open they are its
+  pages now; Ctrl+Alt+5 to 9, and all of them with the panel closed, are sizes as before. Test in `tests/menu/menu.py`.
+
 ## 20261227-dev
 - **Pages can offer the game as a download**: `data-download="FILE or address"`, `v32page.py --download`. A page may play a compressed cartridge and hand out the ordinary
   one. Without a value the page makes the ordinary cartridge from the one it plays. Without the attribute there is no button, as before. docs/WEB.md, "Compressed cartridges, and downloads".

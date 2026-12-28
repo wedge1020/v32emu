@@ -1151,6 +1151,7 @@ static bool size_key(const SDL_KeyboardEvent *e)
     if (!(e->mod & SDL_KMOD_CTRL) || e->mod & (SDL_KMOD_SHIFT | SDL_KMOD_GUI)) return false;
     if (e->scancode >= SDL_SCANCODE_1 && e->scancode <= SDL_SCANCODE_9) k = SDLK_1 + (e->scancode - SDL_SCANCODE_1);      // by position: a French keyboard has & é " there
     if (k != SDLK_F && (k < SDLK_1 || k > SDLK_9)) return false;
+    if (panel && (e->mod & SDL_KMOD_ALT) && k >= SDLK_1 && k <= SDLK_4) return false;   // Ctrl+Alt+1 to 4: the debug panel's page (with a v32kbd, the only way)
     if (e->repeat) return true;
     if (k == SDLK_F) { v32web_command('f'); return true; }
     int x = (int)(k - SDLK_0), most = largest();

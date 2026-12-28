@@ -165,7 +165,8 @@ Dans un navigateur, le bouton **Périphériques** propose tout cela, et la page 
 
 ## Panneau de débogage
 
-La touche à gauche du `1` (`` ` ``) l’ouvre à côté de l’image. `1` à `4` choisissent la page :
+La touche à gauche du `1` (`` ` ``) l’ouvre à côté de l’image. `1` à `4` choisissent la page ; avec un v32kbd, `Ctrl+Alt+1` à `4`
+(quand le panneau est ouvert, ce sont ses pages et non la taille de la fenêtre) :
 
 1. **CPU** : les registres (ceux qui ont changé sont en jaune), et le code à partir d’IP, désassemblé
 2. **Mémoire** : PgUp et PgDn font défiler, Début (Home) va à la région suivante (RAM, BIOS, cartouche, carte mémoire)

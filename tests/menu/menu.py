@@ -83,7 +83,11 @@ try:
         e.key('Control_L', 'f'); time.sleep(1); full = wide(); check('Ctrl+F: the full screen', settings('a')['fullscreen'] == '1' and full >= 1280, (full, settings('a')))
         e.key('Control_L', 'f'); time.sleep(1); check('... and back to the size before', settings('a')['fullscreen'] == '0' and wide() == 1280, (wide(), settings('a')))
         e.key('Escape'); e.key('Control_L', '1'); time.sleep(.5); check('Ctrl+1, with the menu open', wide() == 640 and settings('a')['size'] == '1', wide()); e.key('Escape')
-        e.key('Control_L', 'f'); time.sleep(1); e.key('Control_L', '1'); time.sleep(1); check('Ctrl+1 from the full screen', settings('a')['fullscreen'] == '0' and wide() == 640, (wide(), settings('a'))); check('Quit', e.end() == 0); wm.kill(); wm.wait()
+        e.key('Control_L', 'f'); time.sleep(1); e.key('Control_L', '1'); time.sleep(1); check('Ctrl+1 from the full screen', settings('a')['fullscreen'] == '0' and wide() == 640, (wide(), settings('a'))); check('Quit', e.end() == 0)
+        e = Emulator('a', 'one/game.v32', '--v32kbd'); held = lambda k: (e.key('Control_L', 'Alt_L', k), time.sleep(.4)); tabs = lambda: e.picture().crop((640, 0, 960, 34)).tobytes()
+        held('grave'); one = tabs(); check('with a v32kbd Ctrl+Alt+` opens the debug panel', wide() == 970, wide()); held('2'); two = tabs(); held('4'); four = tabs(); held('1')
+        check('... and Ctrl+Alt+1 to 4 are its pages, not sizes', len({one, two, four}) == 3 and tabs() == one and wide() == 970, wide())
+        held('grave'); held('2'); check('without the panel Ctrl+Alt+2 is a size', wide() == 1280, wide()); held('1'); e.p.kill(); e.p.wait(); wm.kill(); wm.wait()
     e = Emulator('a', 'one/game.v32', V32EMU_LANG=''); check('the next time it is as it was left', e.window().get_geometry().width == 640); e.key('Escape'); e.keys('Up Up Up Up Return Right'); check('the language', settings('a').get('language') == 'es', settings('a')); e.keys('Escape Escape')
     e.key('Escape'); e.keys('Down Down Return End Up Return'); time.sleep(6); check('played last: the other one', settings('a')['recent.0'].endswith('two/game.v32'), settings('a')); check('Quit in Spanish', e.end() == 0)
 

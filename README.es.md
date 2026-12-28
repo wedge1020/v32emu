@@ -165,7 +165,8 @@ En un navegador, el botón **Dispositivos** tiene todo esto, y la página lo rec
 
 ## Panel de depuración
 
-La tecla a la izquierda del `1` (`` ` ``) lo abre junto a la imagen. De `1` a `4` eligen la página:
+La tecla a la izquierda del `1` (`` ` ``) lo abre junto a la imagen. De `1` a `4` eligen la página; con un v32kbd, de `Ctrl+Alt+1` a `4`
+(con el panel abierto son sus páginas, y no el tamaño de la ventana):
 
 1. **CPU**: los registros (los que han cambiado, en amarillo) y el código desde IP, desensamblado
 2. **Memoria**: PgUp y PgDn desplazan, Home va a la región siguiente (RAM, BIOS, cartucho, tarjeta de memoria)

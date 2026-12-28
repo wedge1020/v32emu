@@ -165,7 +165,8 @@ In a browser the **Devices** button has all of this, and the page remembers it f
 
 ## Debug panel
 
-The key left of `1` (`` ` ``) opens it beside the picture. `1` to `4` choose the page:
+The key left of `1` (`` ` ``) opens it beside the picture. `1` to `4` choose the page; with a v32kbd, `Ctrl+Alt+1` to `4`
+(while the panel is open, those are its pages and not the window's size):
 
 1. **CPU**: registers (those that changed are yellow), and the code from IP on, disassembled
 2. **Memory**: PgUp and PgDn scroll, Home goes to the next region (RAM, BIOS, cartridge, memory card)
