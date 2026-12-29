@@ -116,6 +116,7 @@ jobs:
           python3 tests/bytes_page.py build/web
           python3 tests/panes_page.py build/web
           python3 tests/tiles_page.py build/web
+          python3 tests/pack_page.py build/web
           python3 tests/reader_page.py build/web ../v32ref
       - name: Package
         run: |
@@ -164,7 +165,8 @@ jobs:
             make-options: WINDRES=llvm-windres STRIP=llvm-strip
             optional: true
 
-          # Linux: in a Debian 12 container, for an older C library than the runner's. arm64 is for a Raspberry Pi with a 64-bit system too
+          # Linux: in a Debian 12 container, for an older C library than the runner's. arm64 is also the one for a Raspberry Pi with a 64-bit system (the
+          # other tools have an armv8-rpi of their own; here it would be the same container and the same program)
           - os: linux
             arch: x86_64
             os-runner: ubuntu-24.04
@@ -181,10 +183,25 @@ jobs:
             docker-platform: linux/arm/v7
             optional: true
 
-          # OpenBSD: in a virtual machine, with the system's SDL3 package
+          # OpenBSD and Haiku: in virtual machines. OpenBSD with the system's SDL3 package, Haiku with SDL3 built into the program, as elsewhere.
+          # The arm64 one is emulated, and by far the slowest
           - os: openbsd
             arch: x86_64
             os-runner: ubuntu-latest
+            vm-arch: x86-64
+            vm-version: '7.9'
+            optional: true
+          - os: openbsd
+            arch: arm64
+            os-runner: ubuntu-latest
+            vm-arch: arm64
+            vm-version: '7.9'
+            optional: true
+          - os: haiku
+            arch: x86_64
+            os-runner: ubuntu-latest
+            vm-arch: x86-64
+            vm-version: 'r1beta5'
             optional: true
 
     steps:
@@ -215,7 +232,7 @@ jobs:
 
       # SDL3 goes into the program: nothing has to be installed beside it. Kept between runs
       - name: SDL3 (kept between runs)
-        if: matrix.os != 'openbsd'
+        if: matrix.os != 'openbsd' && matrix.os != 'haiku'
         uses: actions/cache@v4
         with:
           path: sdl3-kept
@@ -238,18 +255,24 @@ jobs:
             make release-build WEBFILES=webfiles DISTNAME="$DISTNAME"
             chown -R '"$(id -u):$(id -g)"' sdl3-kept build
           '
-      - name: Build, Test and Package (OpenBSD, in a virtual machine)
-        if: matrix.os == 'openbsd'
+      - name: Build, Test and Package (OpenBSD and Haiku, in a virtual machine)
+        if: matrix.os == 'openbsd' || matrix.os == 'haiku'
         uses: cross-platform-actions/action@v1.4.0
         with:
-          operating_system: openbsd
-          architecture: x86-64
-          version: '7.9'
+          operating_system: ${{ matrix.os }}
+          architecture: ${{ matrix.vm-arch }}
+          version: ${{ matrix.vm-version }}
           shell: sh
           environment_variables: VERSION DISTNAME
           run: |
-            sudo pkg_add gmake sdl3 zip-- unzip--
-            gmake release-build CC=cc WEBFILES=webfiles DISTNAME="$DISTNAME"
+            if [ "$(uname -s)" = OpenBSD ]; then
+              sudo pkg_add gmake sdl3 zip-- unzip--
+              gmake release-build CC=cc WEBFILES=webfiles DISTNAME="$DISTNAME"
+            else
+              # one by one: a name that pkgman does not know makes it install none of them
+              for p in gcc make cmake pkgconfig zip unzip curl; do pkgman install -y $p || echo "::warning::pkgman could not install $p"; done
+              make release-build CC=gcc WEBFILES=webfiles DISTNAME="$DISTNAME"
+            fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -337,6 +360,9 @@ jobs:
           [ "$MISSING" = 0 ]
           for target in macos-arm64 macos-x86_64; do
             [ -f "artifacts/${{ env.PROJECT_NAME }}-${VERSION}-${target}.zip" ] || echo "::warning::no ${target} package. On a Mac: make release-build (MAC_ARCH=x86_64 for the Intel one), make release-upload"
+          done
+          for target in windows-arm64 linux-armv7-rpi openbsd-x86_64 openbsd-arm64 haiku-x86_64; do
+            [ -f "artifacts/${{ env.PROJECT_NAME }}-${VERSION}-${target}.zip" ] || echo "::warning::no ${target} package: that (optional) build did not succeed"
           done
           ls -l artifacts
       - name: Write the Checksums and the Release Text

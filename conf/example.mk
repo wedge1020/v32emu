@@ -9,6 +9,8 @@ WITHOUT = tone wave
 
 # the optimizer: empty for none
 V32OPT  =
+# the same for compressed cartridges (v32pack): PACK = . Without only libvorbis, one of its lossy choices: VORBIS = 
+#PACK    =
 
 # the folder it goes to, with a copy of embed.js. Put all of it on the web server
 IDEOUT  = build/course

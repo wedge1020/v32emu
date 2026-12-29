@@ -10,6 +10,8 @@
 #define SYSTEM "macOS"
 #elif defined __OpenBSD__
 #define SYSTEM "OpenBSD"
+#elif defined __HAIKU__
+#define SYSTEM "Haiku"
 #elif defined __linux__
 #define SYSTEM "Linux"
 #else

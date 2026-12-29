@@ -67,6 +67,7 @@ The test names are explained under [The tests](#the-tests). "IDE tests" means th
 | `ide/editor.mjs` | `sh tools/editor.sh`, then `build` | `tests/ide_page.py` |
 | `ide/vi.mjs` | `sh tools/editor.sh`, then `build` | `tests/reader_page.py` |
 | `ide/bytes.js`, `ide/bytes.css` | `build` | `tests/bytes_page.py` |
+| `ide/vorbis.c`, `tools/versions.py` | `build` | `tests/pack_page.py`, `tests/ide_paths.js` |
 | `ide/reader.js`, `ide/markdown.js`, `ide/reader.css` | `build` | `tests/reader_page.py` |
 | `host/windows/` | `make` for Windows | look at the `.exe`'s properties |
 | `ide/handover.c` | `build` (v32csharp, V32BASIC and v32c++ are recompiled) | `ide_cs.js`, `ide_cxx.js`, `ide_libs.js` |
@@ -336,6 +337,7 @@ export V32CSHARP=$V32_TOOLS_SRC/v32csharp V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUND
 | `python3 tests/ide_page.py build/web` | | 48 s |
 | `python3 tests/local_page.py build/native/v32emu ../v32sim/bios/StubBios.v32` | Xvfb, ImageMagick, xwininfo, python-xlib | 60 s |
 | `python3 tests/tiles_page.py build/web` | Pillow | 15 s |
+| `python3 tests/pack_page.py build/web` | | 30 s |
 | `python3 tests/panes_page.py build/web` | Pillow | 20 s |
 | `python3 tests/reader_page.py build/web ../v32ref` | a v32ref tree | |
 | `python3 tests/site_page.py FOLDER` | `FOLDER/v32ref` from `make site SITE=FOLDER/v32ref` in v32ref, and a web build in `FOLDER/v32emu` | |
@@ -394,7 +396,7 @@ What stops a release:
 - a failing test, of the web pages or of a required system
 - a missing package: web, Windows x86_64, Linux x86_64 and arm64 are required
 
-Windows on ARM, the 32-bit Raspberry Pi and OpenBSD are optional: if they fail, the release goes on without them.
+Windows on ARM, the 32-bit Raspberry Pi, OpenBSD (x86_64, arm64) and Haiku are optional: if they fail, the release goes on without them.
 
 macOS is optional too. At times GitHub has too few Macs: a job then waits, and is cancelled without having begun. The release is made without these packages and the run says so. Make them on a Mac, from the same commit, with the web zip of the draft beside it:
 

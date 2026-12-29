@@ -67,6 +67,7 @@ Los nombres de las pruebas se explican en [Las pruebas](#las-pruebas). "Pruebas 
 | `ide/editor.mjs` | `sh tools/editor.sh`, después `build` | `tests/ide_page.py` |
 | `ide/vi.mjs` | `sh tools/editor.sh`, después `build` | `tests/reader_page.py` |
 | `ide/bytes.js`, `ide/bytes.css` | `build` | `tests/bytes_page.py` |
+| `ide/vorbis.c`, `tools/versions.py` | `build` | `tests/pack_page.py`, `tests/ide_paths.js` |
 | `ide/reader.js`, `ide/markdown.js`, `ide/reader.css` | `build` | `tests/reader_page.py` |
 | `host/windows/` | `make` para Windows | mira las propiedades del `.exe` |
 | `ide/handover.c` | `build` (se recompilan v32csharp, V32BASIC y v32c++) | `ide_cs.js`, `ide_cxx.js`, `ide_libs.js` |
@@ -337,6 +338,7 @@ export V32CSHARP=$V32_TOOLS_SRC/v32csharp V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUND
 | `python3 tests/local_page.py build/native/v32emu ../v32sim/bios/StubBios.v32` | Xvfb, ImageMagick, xwininfo, python-xlib | 60 s |
 | `python3 tests/page.py build/web ROMS ../v32io BENCH` | cartuchos hechos como describen las primeras líneas del script | 94 s |
 | `python3 tests/tiles_page.py build/web` | Pillow | 15 s |
+| `python3 tests/pack_page.py build/web` | | 30 s |
 | `python3 tests/panes_page.py build/web` | Pillow | 20 s |
 | `python3 tests/reader_page.py build/web ../v32ref` | un árbol de v32ref | |
 | `python3 tests/site_page.py FOLDER` | `FOLDER/v32ref` de `make site SITE=FOLDER/v32ref` en v32ref, y una compilación web en `FOLDER/v32emu` | |
@@ -394,7 +396,7 @@ Qué detiene una publicación:
 - una prueba que falle, de las páginas web o de un sistema obligatorio
 - un paquete que falte: web, Windows x86_64, Linux x86_64 y arm64 son obligatorios
 
-Windows en ARM, la Raspberry Pi de 32 bits y OpenBSD son opcionales: si fallan, la publicación sigue sin ellos.
+Windows en ARM, la Raspberry Pi de 32 bits, OpenBSD (x86_64, arm64) y Haiku son opcionales: si fallan, la publicación sigue sin ellos.
 
 macOS también es opcional. A veces GitHub tiene pocos Macs: un trabajo espera entonces, y se cancela sin haber empezado. La publicación se hace sin esos paquetes, y la ejecución lo dice. Hazlos en un Mac, desde el mismo commit, con el zip web del borrador al lado:
 

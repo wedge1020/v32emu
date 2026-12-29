@@ -6,7 +6,14 @@
   has the size; painting writes the numbers back. One with numbers that are no tiles (-1) opens in the viewer. docs/IDE.md, "Maps that are already converted"; tutorial 20.
 - **Fix (IDE): a C file that did not compile was left out of a C++ program without an error.** The build went on, and the file's errors were shown as warnings, or not at all if the compiler gave no line. Now the build stops, with the errors of all such
   files, whether something calls them or not. A `.c` file with a `main()` of its own still stays out. The same if the C files cannot be put into their library.
-- Tests: `tests/ide_paths.js`, `tests/tiles_page.py`, `tests/bytes_page.py`.
+- **IDE: the version is on the screen**, below the files. A click lists the versions of the tools in it (v32sim, v32cc, v32as, v32c++, v32csharp, V32BASIC, v32lua, v32opt, v32pack, SDL3...), to look at or to copy, and says when `embed.js` is of
+  another version. `about` in `data-actions` for pages that do not want it. `tools/versions.py` reads them from the projects' headers.
+- **IDE: compressed cartridges.** Options, *Advanced*: lossless, QOA or Ogg Vorbis, with their settings; **Get .v32z** saves the cartridge that v32pack makes, and Run can play that one. `make ide PACK=` leaves v32pack out, `VORBIS=` libvorbis (Emscripten
+  fetches it the first time). `pack` in `data-options`, `data-defaults` and `data-fixed`. docs/IDE.md.
+- **Play screen: a small plus at the V32 logo** when the page's cartridge is a compressed one.
+- **Releases also for OpenBSD on arm64 and for Haiku** (optional builds, both new and not tried yet). For a Raspberry Pi there were linux-arm64 (64-bit) and linux-armv7-rpi (32-bit) already; the release text says so more plainly.
+- Fix: a broken link in tutorial 20 (French), which stopped `make langcheck`.
+- Tests: `tests/pack_page.py` is new; `tests/ide_paths.js`, `tests/tiles_page.py`, `tests/bytes_page.py`.
 
 ## 20261228-dev
 - **IDE: projects on the web server**, an option: `data-server="/~{user}/cgi-bin/v32store.cgi"` in a page (or `make ide SERVER=...`), and `v32store` on the server (`make store`, `server/v32store.c`).

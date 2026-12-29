@@ -64,7 +64,7 @@ Les attributs de l’élément `data-v32emu` :
 | `data-whole` | l’émulateur remplit la page et fixe son titre (`data-title="..."` le choisit) |
 | `data-keyboard="N"`, `data-mouse="N"` | le clavier est un v32kbd, la souris un v32mouse (v32io), sur la manette N, de 1 à 4 (sans numéro : 3 et 4) |
 | `data-dev-0="SPEC"` à `data-dev-3` | ce qui se trouve sur ce canal de v32dev : voir plus bas |
-| `data-play[="TEXT"]` | d’abord un bouton Jouer (ou avec un autre texte). Les navigateurs gardent une page muette tant que le visiteur n’a pas cliqué, c’est donc ainsi qu’on entend le BIOS. Au-dessus se trouvent le logo V32 et le titre de la cartouche (ou `data-title`), et dans le coin la version de v32emu |
+| `data-play[="TEXT"]` | d’abord un bouton Jouer (ou avec un autre texte). Les navigateurs gardent une page muette tant que le visiteur n’a pas cliqué, c’est donc ainsi qu’on entend le BIOS. Au-dessus se trouvent le logo V32 et le titre de la cartouche (ou `data-title`), et dans le coin la version de v32emu. Une cartouche compressée (plus bas) a un petit plus au logo |
 | `data-picture="FILE"` | avec `data-play` : une image du jeu, estompée derrière le bouton. Elle remplit l’écran (16:9 convient exactement) ; sans elle, ou si elle est introuvable, le fond est uni |
 | `data-download[="FILE"]` | un bouton **Télécharger** pour le jeu : ce fichier ou cette adresse, ou sans valeur la cartouche que joue la page, toujours sous forme de `.v32` ordinaire. Sans l’attribut, pas de bouton : voir plus bas |
 | `data-debug="FILES"` | ce que lit le débogueur, à côté de la page, séparé par des virgules : `game.vbin.debug,game.asm.debug,game.c` |

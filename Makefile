@@ -55,6 +55,10 @@ WINL     = -static -lws2_32 -lpthread
 PCSTATIC = --static
 WINR     = $(N)/v32emu.res.o
 endif
+# Haiku has sockets in a library of their own, and SDL3's part for it is C++. Not tried on one yet: the release workflow does
+ifeq ($(shell uname -s),Haiku)
+WINL     = -lnetwork -lstdc++
+endif
 # where the program looks for the stock emulator's BIOS, and for what everyone on the computer shares
 VIRCON32 ?= $(if $(WIN),C:/Program Files/Vircon32,$(PREFIX)/Vircon32)
 SHARED   ?= $(if $(WIN),$(VIRCON32)/v32tools/library/v32emu,$(VROOT)/v32emu)
@@ -111,7 +115,7 @@ $(W)/v32emu.html: tools/v32page.py $(W)/embed.js
 
 # The IDE: v32cc, v32as, v32lua, v32csharp, v32c++, V32BASIC and v32opt in WebAssembly, an editor, and the emulator. ide.js goes beside embed.js; v32ide.html is all in one file.
 #   make ide V32CC=../v32cc V32AS=../v32as V32LUA=../v32lua V32CSHARP=../v32csharp V32CXX=../v32cxx V32BASIC=../V32BASIC V32OPT=../v32opt      the projects' trees, 20261224 or later; v32cc and v32as are built first if they are not
-#   LANGS="c asm": the languages to put in, of c cpp cs bas lua asm (all). A smaller IDE; the page can offer fewer still (docs/IDE.md). V32OPT= : without the optimizer
+#   LANGS="c asm": the languages to put in, of c cpp cs bas lua asm (all). A smaller IDE; the page can offer fewer still (docs/IDE.md). V32OPT= : without the optimizer. PACK= : without v32pack
 #   WITHOUT="tone wave vi": what else to leave out: pixels tiles tone wave (the editors for textures, tile maps, music, sounds), vi, reader (the tutorials), bytes (the viewer of what a build makes), es fr. `make ide` says what each part weighs
 #   LIBRARY=library/: where ide.html finds the tutorials of v32ref (data-library in docs/IDE.md). V32REF=../v32ref also puts them there: build/web/library/
 #   SERVER=/~{user}/cgi-bin/v32store.cgi: projects are kept on the web server, on every page that does not say otherwise (data-server, docs/STORE.md)
@@ -135,6 +139,9 @@ V32CSHARP  ?= $(call beside,v32csharp)
 V32CXX ?= $(call beside,v32cxx)
 V32BASIC ?= $(call beside,V32BASIC)
 V32OPT ?= $(call beside,v32opt)
+# v32sim's v32pack, for compressed cartridges. PACK= : without it. VORBIS= : without libvorbis, which Emscripten fetches the first time (Options then has QOA as the only lossy choice)
+PACK   ?= 1
+VORBIS ?= 1
 # MEDIAtoVIRCON, for the rarer kinds of sounds and pictures: build/web/media.js, about 1.4 MB, which a page loads only when a project needs it.
 # Optional. FFMPEG_WEB: what tools/ffmpeg-web.sh made
 MEDIACONV  ?= $(call beside,MEDIAtoVIRCON)
@@ -160,12 +167,22 @@ $(IDEOUT)/embed.js: $(W)/embed.js | $(IDEOUT)
 	cp $< $@
 endif
 IDETOOLS = v32as $(if $(filter c cpp cs bas,$(LANGS)),v32cc) $(if $(filter cpp,$(LANGS)),v32cxx) $(if $(filter cs,$(LANGS)),v32csharp) $(if $(filter bas,$(LANGS)),v32basic) $(if $(filter lua,$(LANGS)),v32lua) \
-           $(if $(V32OPT),$(if $(filter-out asm,$(LANGS)),v32opt))
-$(IDEOUT)/ide.js: $(IDETOOLS:%=$(I)/%.js) $(I)/v32sound.js $(I)/langs $(if $(FFMPEG_WEB),$(I)/v32media.js) $(I)/sdk.made $(IDEOUT)/embed.js tools/ide.py $(wildcard ide/*) tools/lang.py lang/lang.js $(wildcard lang/ide.*)
-	python3 -I tools/ide.py $(I) $(IDEOUT) $(LANGS) $(if $(filter v32opt,$(IDETOOLS)),opt) $(if $(FFMPEG_WEB),media) $(if $(LIBRARY),library=$(LIBRARY)) $(if $(SERVER),'server=$(SERVER)') $(if $(WITHOUT),without $(WITHOUT))
+           $(if $(V32OPT),$(if $(filter-out asm,$(LANGS)),v32opt)) $(if $(PACK),v32pack)
+# where each says its version, for the IDE's own list (tools/versions.py)
+VERSION_v32as     = v32as=$(V32AS)/inc/v32as.h
+VERSION_v32cc     = v32cc=$(V32CC)/inc/v32cc.h
+VERSION_v32cxx    = v32c++=$(V32CXX)/inc/v32cxx.h
+VERSION_v32csharp = v32csharp=$(V32CSHARP)/inc/v32csharp.h
+VERSION_v32basic  = V32BASIC=$(V32BASIC)/inc/V32BASIC.h
+VERSION_v32lua    = v32lua=$(V32LUA)/inc/v32lua.h
+VERSION_v32opt    = v32opt=$(V32OPT)/inc/v32opt.h
+VERSION_v32pack   = v32pack=$(V32SIM)/inc/version.h
+$(IDEOUT)/ide.js: $(IDETOOLS:%=$(I)/%.js) $(I)/v32sound.js $(I)/langs $(if $(FFMPEG_WEB),$(I)/v32media.js) $(I)/sdk.made $(IDEOUT)/embed.js tools/ide.py tools/versions.py host/version.h $(wildcard ide/*) tools/lang.py lang/lang.js $(wildcard lang/ide.*)
+	python3 -I tools/versions.py v32emu=host/version.h v32sim=$(V32SIM)/inc/version.h SDL3=$(SDL3_WEB)/lib/pkgconfig/sdl3.pc $(foreach t,$(IDETOOLS),$(VERSION_$(t))) $(if $(FFMPEG_WEB),MEDIAtoVIRCON=$(MEDIACONV)/inc/MEDIAtoVIRCON.h) > $(I)/versions.json
+	python3 -I tools/ide.py $(I) $(IDEOUT) $(LANGS) $(if $(filter v32opt,$(IDETOOLS)),opt) $(if $(PACK),pack) versions=$(I)/versions.json $(if $(FFMPEG_WEB),media) $(if $(LIBRARY),library=$(LIBRARY)) $(if $(SERVER),'server=$(SERVER)') $(if $(WITHOUT),without $(WITHOUT))
 # written anew only when the choice is another one
 $(I)/langs: FORCE | $(I)
-	@echo "$(IDETOOLS) $(LANGS) / $(WITHOUT) / $(LIBRARY) / $(SERVER) / $(IDEOUT)" | cmp -s - $@ || echo "$(IDETOOLS) $(LANGS) / $(WITHOUT) / $(LIBRARY) / $(SERVER) / $(IDEOUT)" > $@
+	@echo "$(IDETOOLS) $(LANGS) / $(WITHOUT) / $(LIBRARY) / $(SERVER) / $(IDEOUT) / $(VORBIS)" | cmp -s - $@ || echo "$(IDETOOLS) $(LANGS) / $(WITHOUT) / $(LIBRARY) / $(SERVER) / $(IDEOUT) / $(VORBIS)" > $@
 $(I)/v32cc.js: $(wildcard $(V32CC)/src/*.c $(V32CC)/inc/v32cc.h) | $(I)
 	@test -f $(V32CC)/src/link.c || { echo "make ide: no v32cc at V32CC=$(V32CC)"; exit 2; }
 	$(EMCC) -std=c99 -Wno-implicit-function-declaration -iquote $(V32CC)/inc -DV32CC_INCDIR='"/sdk/include"' -DV32CC_LIBDIR='"/sdk/lib"' $(TOOLF) -sEXPORT_NAME=V32CC -o $@ $(V32CC)/src/*.c -lm
@@ -194,6 +211,10 @@ $(I)/v32opt.js: $(wildcard $(V32OPT)/src/*.c $(V32OPT)/src/peephole/*.c $(V32OPT
 	$(EMCC) -std=gnu11 -I$(V32OPT)/inc -I$(V32OPT)/src -Dexecvp=ide_execvp $(TOOLF) -sEXPORT_NAME=V32OPT -o $@ $(V32OPT)/src/*.c $(V32OPT)/src/peephole/*.c ide/handover.c -lm
 $(I)/v32media.js: $(wildcard $(MEDIACONV)/src/*.c $(MEDIACONV)/inc/*.h) | $(I)
 	$(EMCC) -std=gnu11 -I$(MEDIACONV)/inc -I$(FFMPEG_WEB)/include $(TOOLF) -sEXPORT_NAME=V32MEDIA -o $@ $(MEDIACONV)/src/*.c -L$(FFMPEG_WEB)/lib -lavformat -lavcodec -lswscale -lswresample -lavutil -lm
+$(I)/v32pack.js: $(V32SIM)/tools/v32pack.c $(wildcard $(V32SIM)/tools/qoa/*) $(V32SIM)/core/pack.c $(V32SIM)/core/vorbis.c $(V32SIM)/core/v32pack.h $(V32SIM)/inc/version.h ide/vorbis.c $(I)/langs | $(I)
+	@test -f $(V32SIM)/tools/v32pack.c || { echo "make ide: no tools/v32pack.c at V32SIM=$(V32SIM) (PACK= leaves it out)"; exit 2; }
+	$(EMCC) -std=gnu18 -funsigned-char -ffp-contract=off -I$(V32SIM)/inc -I$(V32SIM)/core -I$(V32SIM)/tools -Dsystem=ide_system $(if $(VORBIS),-DWITH_VORBIS -sUSE_VORBIS) $(TOOLF) -sMAXIMUM_MEMORY=4GB -sEXPORT_NAME=V32PACK -o $@ \
+	    $(V32SIM)/tools/v32pack.c $(V32SIM)/core/pack.c $(V32SIM)/core/vorbis.c ide/vorbis.c -lm
 # sound: decoders, and V32SYNTH from v32lua
 $(I)/v32sound.js: ide/audio/audio.c $(wildcard ide/audio/*) $(V32LUA)/src/v32synth.c $(V32SIM)/core/pack.c $(V32SIM)/core/vorbis.c $(V32SIM)/core/v32pack.h | $(I)
 	$(EMCC) -O3 -w -ffp-contract=off -Iide/audio -I$(V32SIM)/core -I$(V32LUA)/inc -sMODULARIZE -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=2GB -sENVIRONMENT=web,worker,node -sFILESYSTEM=0 -sSTACK_SIZE=1MB \
@@ -295,7 +316,7 @@ sysuninstall:
 
 # Packages, as the release workflow makes them. make dist: what `make` has built, for this system, laid out as the other v32 tools' are, to be unpacked into Vircon32/v32tools/. make dist-web: what `make web ide` has built
 # and the tutorials (V32REF=), a folder for a web server. DISTNAME=: another name; SDL_LICENSE=FILE: goes along when SDL3 is inside the program
-OS_      = $(if $(WIN),windows,$(patsubst Darwin,macos,$(patsubst Linux,linux,$(patsubst OpenBSD,openbsd,$(shell uname -s)))))
+OS_      = $(if $(WIN),windows,$(patsubst Darwin,macos,$(patsubst Linux,linux,$(patsubst OpenBSD,openbsd,$(patsubst Haiku,haiku,$(shell uname -s))))))
 ARCH_    = $(patsubst amd64,x86_64,$(patsubst aarch64,arm64,$(shell $(CC) -dumpmachine | cut -d- -f1)))
 DISTNAME ?= v32emu-$(VERSION_NOW)-$(OS_)-$(ARCH_)
 STRIP    ?= $(if $(filter %-gcc,$(CC)),$(CC:%gcc=%strip),strip)

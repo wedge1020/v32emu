@@ -35,6 +35,7 @@ command line does.
 | assembly, which all languages need | 240 | |
 | BASIC | 220 | `LANGS` |
 | v32opt | 210 | `V32OPT=` |
+| compressed cartridges: v32pack, libvorbis | 350 | `PACK=`; `VORBIS=` leaves out only libvorbis |
 | the page itself, the builder | 180 | |
 | sound: decoders and V32SYNTH | 180 | |
 | vi keys | 120 | `WITHOUT=vi` |
@@ -43,7 +44,7 @@ command line does.
 | the tutorial reader | 30 | `WITHOUT=reader` |
 | the viewer of what a build makes | 35 | `WITHOUT=bytes` |
 
-That is 4.1 MB, or 2.3 MB as a web server sends it with gzip. `LANGS="c asm" WITHOUT="tone wave" V32OPT=` makes 2.2 MB (1.1 with gzip), and assembly alone with nothing else 1.1 MB (0.5). `embed.js`, the emulator, is
+That is 4.6 MB, or 2.7 MB as a web server sends it with gzip. `LANGS="c asm" WITHOUT="tone wave" V32OPT= PACK=` makes 2.4 MB (1.2 with gzip), and assembly alone with nothing else 1.1 MB (0.5). `embed.js`, the emulator, is
 another 2.7 MB.
 
 The choices can stand in a file, one for each IDE that is handed out, with a folder of its own. `conf/example.mk` explains them:
@@ -244,6 +245,22 @@ select_region( SHIP_WALK_1 );           // the names from the editor
 
 These are ordinary files of the project, so the command line builds it just the same.
 
+## Compressed cartridges
+
+Options has an **Advanced** part at its end: the cartridge can be compressed with v32sim's `v32pack` (its `docs/PACKED-ROM.md`). **Get .v32z** then appears beside **Get .v32**. The build itself makes the ordinary cartridge as before.
+
+| choice | |
+|---|---|
+| lossless | the console sees the same cartridge, byte for byte |
+| lossy, QOA | long sounds take about a fifth. A sound that would come out with fewer decibels than you allow (20) stays lossless |
+| lossy, Ogg Vorbis | long sounds take about a tenth. The quality goes from -1 to 10 (4). Only in an IDE made with libvorbis, as `make ide` does unless told `VORBIS=` |
+
+Both lossy ones leave sounds shorter than 5 seconds alone; that number can be changed too. **Run plays the compressed one too** is for hearing what is left. v32emu and v32sim play such a cartridge, other emulators need the `.v32`. A page made for a `.v32z` ([WEB.md](WEB.md)) shows a small plus at the V32 logo of its play screen.
+
+## Which version is this?
+
+The version of the IDE stands below the files. A click shows those of the tools in it, and copies the list, for a report of something that went wrong. It also says when `embed.js` beside `ide.js` is of another version.
+
 ## Tile maps: `.tmx` files
 
 A `.tmx` file is a map of [Tiled](https://www.mapeditor.org), and opens in an editor of its own; **+** with a name that ends in `.tmx` makes one of 40 x 23 tiles. Choose the picture that holds
@@ -339,16 +356,16 @@ By default everything is open. These attributes of the same `<div>` leave things
 |---|---|
 | `data-languages="c,asm"` | the languages of this page, of `c`, `cpp`, `cs`, `bas`, `lua`, `asm`. The first one is what a new visitor begins with. Files of the others cannot be made, and projects in them are not built |
 | `data-templates="c,lab3.zip"` | what **New** offers: names of the built-in beginnings (`c`, `sprite`, `map`, `cxx`, `cs`, `bas`, `lua`, `luasprite`, `asm`), and `.zip` files beside the page, shown under their name. The first is what a new visitor begins with |
-| `data-actions="-import,-folder"` | the buttons: `projects` (the list), `new`, `import`, `folder`, `export`, `options`, `get` (the cartridge), `build`, `add`, `rename`, `delete`, `wide`, `log` (the tools' output), and `read` (the tutorials) |
+| `data-actions="-import,-folder"` | the buttons: `projects` (the list), `new`, `import`, `folder`, `export`, `options`, `get` (the cartridge), `build`, `add`, `rename`, `delete`, `wide`, `log` (the tools' output), `read` (the tutorials), and `about` (the version) |
 | `data-editors="pixels,tiles"` | the editors: `pixels`, `tiles`, `tone`, `wave`. A file whose editor is left out opens as text, or is only shown |
-| `data-options="optimize,cc"` | what Options shows: `name`, `delete`, `stock`, `hosted`, `v32c`, `optimize`, `vi`, `products` (what a build makes), and the option lines `cc`, `cxx`, `bas`, `lua`, `cs`, `as`, `opt` |
+| `data-options="optimize,cc"` | what Options shows: `name`, `delete`, `stock`, `hosted`, `v32c`, `optimize`, `pack`, `vi`, `products` (what a build makes), and the option lines `cc`, `cxx`, `bas`, `lua`, `cs`, `as`, `opt` |
 | `data-defaults='{"hosted":true}'` | how a new project is set, by the same names |
 | `data-fixed='{"cc":"-Wextra","optimize":"-O2"}'` | how every project is built, whatever was chosen before. Options shows these greyed, or not at all if `data-options` leaves them out |
 | `data-readonly="given.*,lib/*"` | files that can be read but not changed, renamed or deleted here |
 | `data-features="LIST"` | the emulator's own controls, as in [WEB.md](WEB.md) |
 
 A list is either what there is to be (`"c,asm"`) or, with a minus before each, what is left out (`"-cs,-bas"`); an empty one leaves out all (not `data-features`: empty is its default). Leaving `debugger` out of `data-features` takes the breakpoints away as well. `data-options` and `data-fixed` are independent: a page can fix `cc` and not mention it. For
-`data-defaults` and `data-fixed`, `stock`, `hosted`, `v32c`, `vi` and `products` are `true` or `false`, `main` is the file that is the program where there are several, `optimize` is `""`, `"-O1"`, `"-O2"`, `"-O3"` or `"-Os"`, and the others are text.
+`data-defaults` and `data-fixed`, `stock`, `hosted`, `v32c`, `vi` and `products` are `true` or `false`, `main` is the file that is the program where there are several, `optimize` is `""`, `"-O1"`, `"-O2"`, `"-O3"` or `"-Os"`, and the others are text. `pack` is `""`, `"lossless"`, `"qoa"` or `"vorbis"`; with it go the numbers `packq` (quality), `packleast` (decibels) and `packfrom` (seconds), and `packrun`, `true` or `false`.
 
 Three pages from one `ide.js`:
 

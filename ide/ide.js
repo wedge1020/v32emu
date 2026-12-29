@@ -17,10 +17,10 @@ const { tr, many } = V32LANG; V32LANG.choose(set.lang);
 // "a,b": only these; "-a,-b": all but these
 const some = (list, all) => { if (list === undefined) return all; const l = list.split(',').map(s => s.trim()).filter(Boolean); return l.length && l.every(s => s[0] === '-') ? all.filter(x => !l.includes('-' + x)) : all.filter(x => l.includes(x)); };
 const wrongs = [], settings = key => { try { const o = JSON.parse(set[key] || '{}'); for (const k in o) if (o[k] === 'true' || o[k] === 'false') o[k] = o[k] === 'true'; return o; } catch (e) { wrongs.push(`data-${key}: ${e.message}`); return {}; } };
-const LANGUAGES = some(set.languages, ['c', 'cpp', 'cs', 'bas', 'lua', 'asm']).filter(l => V32IDE_HAS.includes(l)), HAS_OPT = V32IDE_HAS.includes('opt');
+const LANGUAGES = some(set.languages, ['c', 'cpp', 'cs', 'bas', 'lua', 'asm']).filter(l => V32IDE_HAS.includes(l)), HAS_OPT = V32IDE_HAS.includes('opt'), HAS_PACK = V32IDE_HAS.includes('pack');
 if (set.languages && set.languages[0] !== '-') { const order = set.languages.split(',').map(s => s.trim()); LANGUAGES.sort((a, b) => order.indexOf(a) - order.indexOf(b)); }
-const ACTIONS = ['projects', 'new', 'import', 'folder', 'export', 'options', 'get', 'build', 'add', 'rename', 'delete', 'wide', 'log', 'read'], may = Object.fromEntries(some(set.actions, ACTIONS).map(a => [a, true]));
-const OPTIONS = ['name', 'delete', 'stock', 'hosted', 'v32c', 'optimize', 'cc', 'cxx', 'bas', 'lua', 'cs', 'as', 'opt', 'vi', 'products'], shown = some(set.options, OPTIONS), FIXED = settings('fixed'), DEFAULTS = settings('defaults');
+const ACTIONS = ['projects', 'new', 'import', 'folder', 'export', 'options', 'get', 'build', 'add', 'rename', 'delete', 'wide', 'log', 'read', 'about'], may = Object.fromEntries(some(set.actions, ACTIONS).map(a => [a, true]));
+const OPTIONS = ['name', 'delete', 'stock', 'hosted', 'v32c', 'optimize', 'cc', 'cxx', 'bas', 'lua', 'cs', 'as', 'opt', 'pack', 'vi', 'products'], shown = some(set.options, OPTIONS), FIXED = settings('fixed'), DEFAULTS = settings('defaults');
 const server = 'local' in set ? '' : set.server ?? (location.protocol === 'file:' ? '' : V32IDE_SERVER), STORE = server ? V32STORE.make(tr, server, (set.serverFolder || '').replace(/^\/+|\/+$/g, '')) : null, LOCAL = 'local' in set ? V32LOCAL.make(tr) : STORE; let localIs = {};
 if (LOCAL && shown.includes('name')) shown.splice(shown.indexOf('name'), 1);      // a project is called as its folder is
 const PART = k => V32IDE_PARTS.includes(k);              // what `make ide` was asked to put in
@@ -54,6 +54,7 @@ box.innerHTML = `
   <span class="gap"></span>
   <span data-id="saved" class="dim" role="status"></span>
   <button data-id="rom" title="${tr('The built cartridge, as a file')}" disabled>${tr('Get .v32')}</button>
+  <button data-id="romz" title="${tr('The built cartridge, compressed by v32pack as Options say. v32emu and v32sim play it; other emulators need the .v32')}" disabled hidden>${tr('Get .v32z')}</button>
   <button data-id="build" title="Ctrl+B">${tr('Build')}</button>
   <button data-id="run" class="main" title="${tr('Ctrl+Enter: build it, and run it with your breakpoints')}">${tr('Run')}</button>
   <button data-id="window" title="${tr('Ctrl+Shift+Enter: build it, and run it in v32emu’s own window, with your controllers and memory cards')}" hidden>${tr('Run in window')}</button>
@@ -64,6 +65,7 @@ box.innerHTML = `
   <aside>
     <div class="title">${tr('Files')} <button data-id="add" title="${tr('A new file')}" aria-label="${tr('New file')}">+</button></div>
     <ul data-id="files"></ul>
+    <button class="about" data-id="about" title="${tr('The versions of the IDE and of the tools in it')}">v32emu ${esc(V32IDE_VERSIONS.v32emu || '')}</button>
   </aside>
   <section class="edit">
     <div class="name"><span data-id="file"></span><span class="gap"></span><button data-id="wide" aria-pressed="false" title="${tr('More room here: the emulator is put away until Run')}">${tr('Wide')}</button><button data-id="keep" title="${tr('Save this file on your computer')}" hidden>${tr('Save a copy')}</button><button data-id="rename" title="${tr('Rename or move this file')}">${tr('Rename')}</button><button data-id="remove" title="${tr('Delete this file')}">${tr('Delete')}</button></div>
@@ -80,7 +82,7 @@ box.innerHTML = `
 <dialog data-id="ask"><form method="dialog"></form></dialog>`;
 if (!may.projects) box.querySelector('[data-id=projects]').hidden = true;
 if (!may.projects || !may.options || !shown.includes('delete')) box.querySelector('[data-id=manage]').hidden = true;
-for (const [a, id] of [['new', 'new'], ['import', 'import'], ['export', 'zip'], ['options', 'options'], ['get', 'rom'], ['build', 'build'], ['add', 'add'], ['wide', 'wide'], ['log', 'log'], ['read', 'read']]) if (!may[a] || a === 'read' && !PART('reader')) box.querySelector(`[data-id=${id}]`).hidden = true;
+for (const [a, id] of [['new', 'new'], ['import', 'import'], ['export', 'zip'], ['options', 'options'], ['get', 'rom'], ['build', 'build'], ['add', 'add'], ['wide', 'wide'], ['log', 'log'], ['read', 'read'], ['about', 'about']]) if (!may[a] || a === 'read' && !PART('reader')) box.querySelector(`[data-id=${id}]`).hidden = true;
 const parts = Object.fromEntries([...box.querySelectorAll('[data-id]')].map(e => [e.dataset.id, e]));      // the emulator, added later, has ids of its own
 const $ = id => parts[id], on = (id, f) => { $(id).onclick = f; };
 { // the borders between the files, the editor, the output and the emulator
@@ -340,7 +342,7 @@ async function fromDisk() {                            // what another editor ha
 // ---- opening ----
 async function openProject(n) {
   await settled(); if (opened) studio(opened.k).hide(); opened = null; for (const f in instead) delete instead[f]; await save();
-  about = await kept.project(n) || {}; name = n; folder = null; times = {}; files = {}; file = null; product = null; editor.forget(); last = null; $('rom').disabled = true;
+  about = await kept.project(n) || {}; name = n; folder = null; times = {}; files = {}; file = null; product = null; editor.forget(); last = null; $('rom').disabled = true; packButton();
   report(null);
   if (about.folder) {
     folder = about.folder;
@@ -623,6 +625,37 @@ else {                                                 // Firefox and Safari do 
 const download = (n, data) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 on('zip', async () => { await settled(); await save(); download(name + '.zip', zip(files)); });
 on('rom', () => last && last.rom && download(last.base + '.v32', last.rom));
+// ---- the cartridge compressed (v32pack), if Options say so: for Get .v32z, and for Run if it is to play that one ----
+const packing = () => { const o = chosen(); return HAS_PACK && ['lossless', 'qoa', 'vorbis'].includes(o.pack) ? o : null; };
+function packButton() { $('romz').hidden = !may.get || !packing(); $('romz').disabled = !last || !last.ok; }
+async function compressed(r) {                          // -> the bytes, or null: it has said why. The same cartridge is done once
+  const o = packing(), key = JSON.stringify([o.pack, ...Object.keys(V32BUILD.PACK).map(k => V32BUILD.packNumber(o, k))]);
+  if (r.packed && r.packed.key === key) return r.packed.rom;
+  if (busy) return null;
+  busy = true; $('build').disabled = $('run').disabled = $('romz').disabled = true; $('result').textContent = tr('Compressing…');
+  try {
+    const p = await request({ pack: { rom: r.rom, how: { ...o }, name: r.base } });
+    $('log').textContent += '\n' + p.said.join('\n'); $('log').scrollTop = $('log').scrollHeight;
+    if (!p.rom) { $('result').textContent = tr('Not compressed'); tell(tr('Not compressed'), p.error || ''); return null; }
+    $('result').textContent = tr('Compressed: {0} KB instead of {1} KB', (p.rom.length / 1024).toFixed(1), (r.rom.length / 1024).toFixed(1));
+    r.packed = { key, rom: p.rom }; return p.rom;
+  } finally { busy = false; $('build').disabled = $('run').disabled = false; packButton(); }
+}
+on('romz', async () => { const r = last, z = r && r.ok && await compressed(r); if (z) download(r.base + '.v32z', z); });
+// ---- what is in here, and of which version ----
+on('about', async () => {
+  const v = V32IDE_VERSIONS, l = reader && await Promise.race([reader.ready(), new Promise(ok => setTimeout(ok, 1500))]).catch(() => null), page = typeof V32EMU_VERSION === 'undefined' ? '' : V32EMU_VERSION;
+  const what = { v32emu: tr('the emulator and this IDE'), v32sim: tr('the console in it, and its debugger'), v32cc: tr('C compiler, linker, library'), v32as: tr('assembler'), 'v32c++': tr('C++ compiler; also v32c'), v32csharp: tr('C# compiler'), V32BASIC: tr('BASIC compiler'),
+    v32lua: tr('Lua compiler, and V32SYNTH'), v32opt: tr('optimizer'), v32pack: tr('compressed cartridges; part of v32sim'), MEDIAtoVIRCON: tr('rarer kinds of pictures and sounds'), v32ref: tr('the tutorials'), SDL3: tr('window, picture, sound and controllers'), libvorbis: tr('for lossy sound in compressed cartridges') };
+  const all = { ...v, ...(l && l.name && l.version ? { [l.name]: l.version } : {}) }, rows = Object.keys(what).filter(k => all[k]).concat(Object.keys(all).filter(k => !what[k]));
+  const answer = ask('v32emu', `<table class="versions"><tbody>${rows.map(k => `<tr><th scope="row">${esc(k)}</th><td>${esc(all[k])}</td><td class="dim">${esc(what[k] || '')}</td></tr>`).join('')}</tbody></table>
+    ${page && page !== v.v32emu ? `<p class="wrong">${tr('embed.js, the emulator beside it, is of another version: {0}. Copy both files from the same build.', esc(page))}</p>` : ''}
+    <p class="dim">${tr('v32emu is free software (BSD 3-clause), by Matthew Haas. Vircon32 is by Carra. Also in here: CodeMirror, dr_libs, stb_vorbis, qoa and others; docs/BUILD.md lists them with their licenses.')}</p>
+    <p><a href="https://github.com/wedge1020/v32emu" target="_blank" rel="noopener">github.com/wedge1020/v32emu</a></p>`, tr('Copy the list'));
+  $('ask').querySelector('[value=no]').textContent = tr('Close');
+  if (!await answer) return;
+  try { await navigator.clipboard.writeText([...rows.map(k => `${k} ${all[k]}`), ...(page && page !== v.v32emu ? [`embed.js ${page}`] : []), navigator.userAgent].join('\n')); } catch (e) { tell(tr('Not possible'), tr('This browser does not let the page copy.')); }
+});
 // How the project is built: what it says, and what this page has fixed
 const chosen = () => ({ ...about.options, ...FIXED, typed: !('optimize' in FIXED) });      // typed: a -O2 among a compiler's options counts
 async function dropProjects(list) {
@@ -656,15 +689,26 @@ on('options', async () => {
   const more = (n, what, hint = '') => is(n) ? `<label>${tr('More options for {0}', what)} <input name="${n}" value="${esc(String(o[n] || ''))}" spellcheck="false" placeholder="${hint}" ${fixed(n)}></label>` : '';
   const tick = (n, yes, what) => is(n) ? `<label class="row"><input type="checkbox" name="${n}" ${yes ? 'checked' : ''} ${fixed(n)}> ${what}</label>` : '';
   const mine = [PART('vi') && is('vi') && ['vi', tr('vi keys in the editor. :w saves, :make builds, :run runs, :e opens a file')], is('products') && ['products', tr('Show what a build makes: the assembly, the binary, the converted pictures and sounds, the cartridge')]].filter(Boolean);
-  const v = await ask(tr('Options'), `${is('name') ? `<label>${tr('Project name')} <input name="name" value="${esc(name)}" required></label>` : ''}
+  const answer = ask(tr('Options'), `${is('name') ? `<label>${tr('Project name')} <input name="name" value="${esc(name)}" required></label>` : ''}
     ${has('c') ? tick('stock', o.stock ?? V32BUILD.forStock(files), tr('Compile C as the stock compiler does: its dialect, one source file and what it includes')) + tick('hosted', o.hosted, tr('Use the C library (stdio.h, stdlib.h and the rest)')) + (V32IDE_HAS.includes('cpp') ? tick('v32c', o.v32c ?? V32BUILD.forV32c(files), tr('Compile C through v32c: old Unix C, with its own C library')) : '') : ''}
     ${HAS_OPT && is('optimize') ? `<label>${tr('Optimize with v32opt')} <select name="optimize" ${fixed('optimize')}>${[['', has('asm') ? tr('no: the program as you wrote it') : tr('no: the program as the compiler wrote it')], ['-O1', tr('-O1: small changes in place')], ['-O2', tr('-O2: and variables in registers, unused code left out')], ['-O3', tr('-O3: and loops and functions unfolded, for speed')], ['-Os', tr('-Os: as -O3, but small')]].map(([v, t]) => `<option value="${v}" ${v === (o.optimize || '') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
     ${has('cpp') || has('c') && V32IDE_HAS.includes('cpp') ? more('cxx', has('c') ? 'v32c' : 'v32c++', '--alloc=gc') : ''}${has('bas') ? more('bas', 'V32BASIC', '--no-bounds-check') : ''}${has('lua') ? more('lua', 'v32lua') : ''}${has('cs') ? more('cs', 'v32csharp', '--exceptions --alloc=gc') : ''}
     ${has('c', 'cpp', 'bas') ? more('cc', 'v32cc') : ''}${more('as', 'v32as')}${HAS_OPT ? more('opt', 'v32opt', '-fno-inline') : ''}
+    ${HAS_PACK && is('pack') ? `<details data-pack ${o.pack ? 'open' : ''}><summary>${tr('Advanced: compressed cartridge')}</summary>
+      <label>${tr('Compress with v32pack')} <select name="pack" ${fixed('pack')}>${[['', tr('no')], ['lossless', tr('lossless: in the console it is the same, byte for byte')], ['qoa', tr('lossy, QOA: long sounds take about a fifth')], ...(V32IDE_VERSIONS.libvorbis ? [['vorbis', tr('lossy, Ogg Vorbis: long sounds take about a tenth')]] : [])].map(([v, t]) => `<option value="${v}" ${v === (o.pack || '') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      ${[['packq', 'vorbis', tr('Quality, from -1 (small) to 10 (good)'), .5], ['packleast', 'qoa', tr('Leave a sound as it is if QOA has less than so many decibels'), 1], ['packfrom', 'qoa vorbis', tr('Only sounds of at least so many seconds'), .5]].map(([k, w, t, step]) => `<label data-with="${w}">${t} <input type="number" name="${k}" value="${V32BUILD.packNumber(o, k)}" min="${V32BUILD.PACK[k][1]}" max="${V32BUILD.PACK[k][2]}" step="${step}" ${fixed(k)}></label>`).join('')}
+      <label class="row" data-with="lossless qoa vorbis"><input type="checkbox" name="packrun" ${o.packrun ? 'checked' : ''} ${fixed('packrun')}> ${tr('Run plays the compressed one too, to hear what it sounds like')}</label>
+      <p class="dim" data-with="lossless qoa vorbis">${tr('Get .v32z, beside Get .v32, saves it. v32emu and v32sim play such a cartridge; for other emulators give people the .v32.')}</p></details>` : ''}
     ${mine.length ? `<fieldset><legend>${tr('In this browser, for all projects')}</legend>${mine.map(([k, t]) => `<label class="row"><input type="checkbox" name="${k}" ${personal(k) ? 'checked' : ''} ${fixed(k)}> ${t}</label>`).join('')}</fieldset>` : ''}
     ${is('delete') ? `<label class="row"><input type="checkbox" name="gone"> ${folder && !STORE ? tr('Delete this project from the list (the folder on your disk stays)') : tr('Delete this project and its files')}</label>` : ''}`, tr('Save'));
+  const pack = $('ask').querySelector('[data-pack]');
+  if (pack) {                                          // only what belongs to the choice; the rest is not sent, and stays as it was
+    const s = pack.querySelector('[name=pack]'), fit = () => { for (const e of pack.querySelectorAll('[data-with]')) { e.hidden = !e.dataset.with.split(' ').includes(s.value); const i = e.querySelector('input'); if (i) i.disabled = e.hidden || i.name in FIXED; } };
+    s.onchange = fit; fit();
+  }
+  const v = await answer;
   if (!v) return;
-  for (const [k] of mine) if (!(k in FIXED)) { const was = personal(k); try { localStorage.setItem('v32ide-' + k, v[k] ? '1' : ''); } catch (e) {} if (k === 'vi') vi(!!v.vi); else if (was !== personal(k)) { if (last && !last.products) { last = null; report(null); $('rom').disabled = true; } listFiles(); showFile(file || first()); } }
+  for (const [k] of mine) if (!(k in FIXED)) { const was = personal(k); try { localStorage.setItem('v32ide-' + k, v[k] ? '1' : ''); } catch (e) {} if (k === 'vi') vi(!!v.vi); else if (was !== personal(k)) { if (last && !last.products) { last = null; report(null); $('rom').disabled = true; packButton(); } listFiles(); showFile(file || first()); } }
   if (v.gone) {
     if (!await ask(tr('Delete {0}?', name), `<p>${STORE ? esc(tr('The server keeps what was deleted for a while, in the folder {0}.', localIs.made + '/.v32ide/deleted')) : folder ? tr('Your folder is not touched.') : tr('There is no way back, except from an export.')}</p>`, tr('Delete'), true)) return;
     return dropProjects([name]);
@@ -674,7 +718,8 @@ on('options', async () => {
     const itself = n === 'stock' ? V32BUILD.forStock(files) : n === 'v32c' ? V32BUILD.forV32c(files) : false;
     if (!!v[n] === itself) delete about.options[n]; else about.options[n] = !!v[n];      // only what differs: the build file may change its mind
   }
-  for (const n of ['cc', 'cxx', 'bas', 'lua', 'cs', 'as', 'opt', 'optimize']) if (n in v) about.options[n] = v[n].trim();
+  if ('pack' in v && v.pack) about.options.packrun = 'packrun' in FIXED ? about.options.packrun : !!v.packrun;
+  for (const n of ['cc', 'cxx', 'bas', 'lua', 'cs', 'as', 'opt', 'optimize', 'pack', 'packq', 'packleast', 'packfrom']) if (n in v) about.options[n] = v[n].trim();
   const to = usable(v.name || name).replace(/\//g, '-');
   if (to && to !== name) {
     if ((await kept.projects()).includes(to)) return tell(tr('Not renamed'), tr('There is a project {0} already.', to));
@@ -682,7 +727,7 @@ on('options', async () => {
     if (!folder) for (const f in all) await kept.put(to, f, all[f]);
     await kept.drop(old); await kept.forget(old); return openProject(to);
   }
-  remember();
+  remember(); packButton();
 });
 
 // ---- choices of the person, not of the project: the vi keys, and whether what a build makes is shown ----
@@ -811,7 +856,7 @@ async function build() {
     if (personal('products')) { listFiles(); if (product) products()[product] ? showProduct(product) : showFile(first()); }
     const errors = r.messages.filter(m => m.kind === 'error').length, warnings = r.messages.filter(m => m.kind === 'warning').length, nw = many(warnings, '{0} warning', '{0} warnings'), failed = many(errors, '{0} error', '{0} errors');
     report(r, r.ok ? warnings ? tr('Built, {0}', nw) : tr('Built') : tr('Not built: {0}', warnings ? `${failed}, ${nw}` : failed));
-    $('rom').disabled = !r.ok; mark(); if (asText) paint();
+    $('rom').disabled = !r.ok; packButton(); mark(); if (asText) paint();
     if (!r.ok) { const m = r.messages.find(m => m.kind === 'error' && m.line); if (m) go(m.file, m.line, m.col); }
     return r;
   } catch (e) { $('result').textContent = tr('Not built: {0}', e.message || e); return null; }
@@ -854,12 +899,13 @@ async function run() {
   if (!r || !r.ok) return;
   wide(false); await starting;
   if (!emulator()) return tell(tr('No emulator'), tr('embed.js did not load; it belongs beside ide.js.'));
+  const rom = packing() && packing().packrun ? await compressed(r) : r.rom; if (!rom) return;
   stoppedAt = null;
   const d = emulator().debug, extra = { ...r.debug };
   for (const f in files) if (isText(f)) extra[nameOf(f)] = files[f];
   if (d.state() === 1) d.stop();
   if (d.state() !== 0) { d.key('b'); }                  // a new cartridge begins without what was set for the old one
-  await emulator().load(r.base + '.v32', r.rom, extra, cardFor(r.base));
+  await emulator().load(r.base + '.v32', rom, extra, cardFor(r.base));
   await sync(true);
 }
 on('run', run);
@@ -867,13 +913,14 @@ on('run', run);
 async function runInWindow() {
   const r = await build();
   if (!r || !r.ok) return;
+  const rom = packing() && packing().packrun ? await compressed(r) : r.rom; if (!rom) return;
   if (emulator()) emulator().pause(true);               // one of the two at a time, or both would be heard
   const extra = { ...r.debug };
   for (const f in files) if (isText(f)) extra[nameOf(f)] = files[f];
   const stops = Object.entries(breaks()).flatMap(([f, l]) => l.map(n => `${nameOf(f)}:${n}\n`)).join('');
   if (stops) extra[r.base + '.breakpoints'] = new TextEncoder().encode(stops);
   const card = cardFor(r.base); if (card) extra[r.base + '.memc'] = card;
-  try { await LOCAL.run([[r.base + '.v32', r.rom], ...Object.entries(extra).filter(([f]) => f[0] !== '.')]); $('result').textContent = tr('Built, and running in v32emu’s window'); } catch (e) { tell(tr('Not started'), e.message); }
+  try { await LOCAL.run([[r.base + '.v32', rom], ...Object.entries(extra).filter(([f]) => f[0] !== '.')]); $('result').textContent = tr('Built, and running in v32emu’s window'); } catch (e) { tell(tr('Not started'), e.message); }
 }
 if (LOCAL && !STORE) on('window', runInWindow);
 // The editor's breakpoints to the debugger's list. It takes commands only while stopped, so a running program is stopped for a moment

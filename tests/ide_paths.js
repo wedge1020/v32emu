@@ -48,6 +48,13 @@ let bad = 0; const check = (what, ok, more) => { bad += !ok; console.log((ok ? '
   // v32opt: a level in the options, or typed as on the command line of a compiler
   const hot = e('int a[ 9 ];\nvoid main( void ) { for( int i = 0; i < 9; i++ ) a[ i ] = i * 4 + 0; while( true ) asm { "WAIT" } }\n'), plain = await only({ 'main.c': hot });
   for (const o of [{ optimize: '-O2' }, { cc: '-O2 -Wextra' }, { optimize: '-Os', opt: '-fno-inline' }]) { r = await only({ 'main.c': hot }, o); check('v32opt: ' + JSON.stringify(o), r.ok && r.words < plain.words && r.log.some(l => l.startsWith('v32opt ' + (o.optimize || '-O2'))) && Object.keys(r.debug).some(f => /vbin\.debug$/.test(f)), r.log.slice(-4).join(' | ')); }
+  // compressed cartridges
+  if (tools.pack) {
+    const tune = new Int16Array(2 * 44100 * 6).map((_, i) => 8000 * Math.sin((i >> 1) * (i & 1 ? .03 : .031)) + (i * 7919 % 61)), long = await only({ 'main.c': e('#sound T "t.wav"\nvoid main( void ) {}\n'), 't.wav': A.wav(tune) }), au = await tools.audio(), alike = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+    let z = await B.compress(long.rom, { pack: 'lossless' }, tools); check('v32pack: lossless is the same again', z.rom && A.packed(z.rom) && alike(au.unpack(z.rom).rom, long.rom), z.said.join(' | '));
+    for (const how of [{ pack: 'qoa', packleast: '10' }, { pack: 'vorbis', packq: '4' }]) { z = await B.compress(long.rom, how, tools); if (how.pack === 'vorbis' && !z.rom && /oggenc/.test(z.said.join())) { console.log('      (no libvorbis here)'); continue; } const back = z.rom && au.unpack(z.rom).rom; check('... ' + how.pack, back && back.length === long.rom.length && z.rom.length < long.rom.length / 3 && !alike(back, long.rom), z.said.join(' | ')); }
+    z = await B.compress(long.rom, { pack: 'qoa', packfrom: '99' }, tools); check('... and a number of seconds', z.rom && alike(au.unpack(z.rom).rom, long.rom), z.said.join(' | ')); z = await B.compress(e('nonsense'.repeat(40)), { pack: 'lossless' }, tools); check('... what is no cartridge', !z.rom && /not a Vircon32 ROM/.test(z.error), z.error);
+  }
   r = await B.build({ name: 'main', files: { 'main.c': hot }, only: ['asm'] }, tools, null); check('a language that the page does not have', !r.ok && /only assembly/.test(r.log.at(-1)), r.log.at(-1));
   process.exit(bad ? 1 : 0);
 })();

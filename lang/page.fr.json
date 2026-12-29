@@ -70,5 +70,6 @@
  "{0} fps, {1} ms per frame": "{0} images/s, {1} ms par trame",
  "Language": "Langue",
  "This game as a cartridge (.v32), for the Vircon32 emulator on your computer": "Ce jeu sous forme de cartouche (.v32), pour l’émulateur Vircon32 de votre ordinateur",
- "Download": "Télécharger"
+ "Download": "Télécharger",
+ "V32, compressed cartridge": "V32, cartouche compressée"
 }

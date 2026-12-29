@@ -139,6 +139,7 @@ visitante nuevo recibe un proyecto vacío.
 | `wide` | **Ancho** | |
 | `read` | **Tutoriales**, el panel junto al programa, y con él F1, `#read=` y `#open=` | los ejemplos de `data-open` |
 | `log` | el texto de salida de las herramientas; la lista de errores y avisos se queda | |
+| `about` | la versión debajo de los archivos, y la lista que hay detrás | |
 
 **Ejecutar** no tiene nombre y no se puede omitir.
 
@@ -272,6 +273,7 @@ regla: con `data-fixed='{"optimize":""}'` no hay optimizador, teclee lo que tecl
 | `cs` | texto | C# | palabras que se añaden a `v32csharp`; los niveles se quitan |
 | `as` | texto | todos | palabras que se añaden a `v32as`, en todos los lenguajes |
 | `opt` | texto | lenguajes compilados | palabras que se añaden a `v32opt`, solo cuando se ejecuta |
+| `pack` | la parte **Avanzado** | todos, si se compiló con `v32pack` | nada para la compilación: `v32pack pack ...` para **Bajar .v32z**, y antes de **Ejecutar** con `packrun`. Sus otros valores son `packq`, `packleast`, `packfrom` ([IDE.es.md](../docs/IDE.es.md#cartuchos-comprimidos)) |
 | `vi` | casilla | todos, si `ide.js` tiene las teclas de vi | ninguna: las teclas del editor. `true` o `false` en `data-defaults` y `data-fixed` |
 | `products` | casilla | todos | no. Muestra lo que hace una compilación ([IDE.es.md](../docs/IDE.es.md#lo-que-hace-una-compilación-el-ensamblador-el-binario-el-cartucho)). `true` o `false` en `data-defaults` y `data-fixed` |
 

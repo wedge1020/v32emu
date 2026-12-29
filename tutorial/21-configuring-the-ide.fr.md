@@ -139,6 +139,7 @@ nouveau visiteur reçoit un projet vide.
 | `wide` | **Élargir** | |
 | `read` | **Tutoriels**, le volet à côté du programme, et avec lui F1, `#read=` et `#open=` | les exemples de `data-open` |
 | `log` | le texte de sortie des outils ; la liste des erreurs et des avertissements reste | |
+| `about` | la version sous les fichiers, et la liste qui est derrière | |
 
 **Exécuter** n’a pas de nom et ne peut pas être omis.
 
@@ -272,6 +273,7 @@ règle : avec `data-fixed='{"optimize":""}'`, il n’y a pas d’optimiseur, qu
 | `cs` | texte | C# | des mots ajoutés à `v32csharp` ; niveaux retirés |
 | `as` | texte | tous | des mots ajoutés à `v32as`, dans tous les langages |
 | `opt` | texte | langages compilés | des mots ajoutés à `v32opt`, seulement quand il s’exécute |
+| `pack` | la partie **Avancé** | tous, si construit avec `v32pack` | rien pour la construction : `v32pack pack ...` pour **Obtenir .v32z**, et avant **Exécuter** avec `packrun`. Ses autres valeurs sont `packq`, `packleast`, `packfrom` ([IDE.fr.md](../docs/IDE.fr.md#cartouches-compressées)) |
 | `vi` | case | tous, si `ide.js` a les touches de vi | aucune : les touches de l’éditeur. `true` ou `false` dans `data-defaults` et `data-fixed` |
 | `products` | case | tous | non. Montre ce que produit une compilation ([IDE.fr.md](../docs/IDE.fr.md#ce-que-produit-une-compilation--lassembleur-le-binaire-la-cartouche)). `true` ou `false` dans `data-defaults` et `data-fixed` |
 

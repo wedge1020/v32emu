@@ -64,7 +64,7 @@ Attributes of the `data-v32emu` element:
 | `data-whole` | the emulator fills the page and sets its title (`data-title="..."` chooses it) |
 | `data-keyboard="N"`, `data-mouse="N"` | the keyboard is a v32kbd, the mouse a v32mouse (v32io), on gamepad N, 1 to 4 (without a number: 3 and 4) |
 | `data-dev-0="SPEC"` to `data-dev-3` | what is on that channel of v32dev: see below |
-| `data-play[="TEXT"]` | a Play button first (or with another text). Browsers keep a page silent until the visitor has clicked, so this is how the BIOS is heard. Above it are the V32 logo and the cartridge's title (or `data-title`), and in the corner v32emu's version |
+| `data-play[="TEXT"]` | a Play button first (or with another text). Browsers keep a page silent until the visitor has clicked, so this is how the BIOS is heard. Above it are the V32 logo and the cartridge's title (or `data-title`), and in the corner v32emu's version. A compressed cartridge (below) gets a small plus at the logo |
 | `data-picture="FILE"` | with `data-play`: a picture of the game, faded behind the button. It fills the screen (16:9 fits exactly); without it, or if it is not there, the background is plain |
 | `data-download[="FILE"]` | a **Download** button for the game: that file or address, or without a value the cartridge that the page plays, always as an ordinary `.v32`. Without the attribute there is no button: see below |
 | `data-debug="FILES"` | what the debugger reads, beside the page, separated by commas: `game.vbin.debug,game.asm.debug,game.c` |

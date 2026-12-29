@@ -49,6 +49,7 @@ onmessage = async e => {
   if (m.audio) { const w = waiting[m.audio]; delete waiting[m.audio]; m.error ? w.no(new Error(m.error)) : w.ok(m); return; }
   try {
     await ready;
+    if (m.pack) { const r = await V32BUILD.compress(m.pack.rom, m.pack.how, tools, m.pack.name); return postMessage({ id: m.id, result: r }, r.rom ? [r.rom.buffer] : []); }
     if (m.convert) { const b = await V32BUILD.convert(tools, m.convert, m.name, m.to); return postMessage({ id: m.id, result: b }); }
     if (m.headers) {                                    // for completion: what the console's own headers declare
       const out = [], words = f => tools.sdk[f] ? JSON.parse(new TextDecoder().decode(tools.sdk[f])) : [];

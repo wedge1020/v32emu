@@ -20,7 +20,7 @@ V=$(sed -n 's/^#define VERSION "\(.*\)".*/\1/p' host/version.h | head -n 1)
 [ -n "$V" ] || stop "no version in host/version.h"
 [ -z "$VERSION" ] || [ "$VERSION" = "$V" ] || stop "host/version.h says $V, not $VERSION"
 case $(uname -s) in
-    Darwin) OS=macos ;; Linux) OS=linux ;; OpenBSD) OS=openbsd ;; MINGW*|MSYS*|CYGWIN*) OS=windows ;;
+    Darwin) OS=macos ;; Linux) OS=linux ;; OpenBSD) OS=openbsd ;; Haiku) OS=haiku ;; MINGW*|MSYS*|CYGWIN*) OS=windows ;;
     *) OS=$(uname -s | tr A-Z a-z) ;;
 esac
 ARCH=$(uname -m | sed 's/^aarch64$/arm64/; s/^amd64$/x86_64/; s/^armv7.*/armv7-rpi/')

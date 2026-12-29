@@ -201,7 +201,7 @@ Deux conséquences :
 
 Les directives acceptent aussi un `.vmap`, avec sa taille, car le fichier n’en a pas : `#tilemap LEVEL "ground.vmap" 40 23` (en BASIC, avec des virgules). `line()`, dans `ide/tiles.js`, écrit cette ligne quand un `.vmap` est ouvert.
 L’éditeur fait du fichier une carte à un seul calque (`V32TMX.raw()` : la tuile *n* reçoit l’id *n* + 1, et 0 est une place vide), et la remet en nombres à l’enregistrement (`V32TMX.words()`). `frameOf()`, dans `ide/ide.js`, trouve la
-largeur et garde l’image et la taille des tuiles avec le projet. Voir [IDE.fr.md](../docs/IDE.fr.md#cartes-de-tuiles--les-fichiers-tmx).
+largeur et garde l’image et la taille des tuiles avec le projet. Voir [IDE.fr.md](../docs/IDE.fr.md#cartes-de-tuiles-les-fichiers-tmx).
 
 ### Scripts de compilation et calques de même nom
 

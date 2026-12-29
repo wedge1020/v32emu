@@ -35,6 +35,7 @@ línea de órdenes.
 | ensamblador, que todos los lenguajes necesitan | 240 | |
 | BASIC | 220 | `LANGS` |
 | v32opt | 210 | `V32OPT=` |
+| cartuchos comprimidos: v32pack, libvorbis | 350 | `PACK=`; `VORBIS=` quita solo libvorbis |
 | la propia página, el compilador de proyectos | 180 | |
 | sonido: decodificadores y V32SYNTH | 180 | |
 | las teclas de vi | 120 | `WITHOUT=vi` |
@@ -43,7 +44,7 @@ línea de órdenes.
 | el lector de tutoriales | 30 | `WITHOUT=reader` |
 | el visor de lo que hace una compilación | 35 | `WITHOUT=bytes` |
 
-Son 4,1 MB, o 2,3 MB tal como los envía un servidor web con gzip. `LANGS="c asm" WITHOUT="tone wave" V32OPT=` da 2,2 MB (1,1 con gzip), y solo ensamblador sin nada más, 1,1 MB (0,5). `embed.js`, el emulador, son
+Son 4,6 MB, o 2,7 MB tal como los envía un servidor web con gzip. `LANGS="c asm" WITHOUT="tone wave" V32OPT= PACK=` da 2,4 MB (1,2 con gzip), y solo ensamblador sin nada más, 1,1 MB (0,5). `embed.js`, el emulador, son
 otros 2,7 MB.
 
 Las elecciones pueden estar en un archivo, uno para cada IDE que se reparte, con una carpeta propia. `conf/example.mk` las explica:
@@ -245,6 +246,22 @@ select_region( SHIP_WALK_1 );           // los nombres del editor
 
 Son archivos corrientes del proyecto, así que la línea de órdenes lo compila igual.
 
+## Cartuchos comprimidos
+
+Las Opciones tienen al final una parte **Avanzado**: el cartucho se puede comprimir con el `v32pack` de v32sim (su `docs/PACKED-ROM.md`). Entonces aparece **Bajar .v32z** junto a **Bajar .v32**. La compilación produce el cartucho ordinario, como antes.
+
+| elección | |
+|---|---|
+| sin pérdida | la consola ve el mismo cartucho, byte a byte |
+| con pérdida, QOA | los sonidos largos ocupan alrededor de una quinta parte. Un sonido que quedaría con menos decibelios de los que permites (20) se deja sin pérdida |
+| con pérdida, Ogg Vorbis | los sonidos largos ocupan alrededor de una décima parte. La calidad va de -1 a 10 (4). Solo en un IDE hecho con libvorbis, como hace `make ide` salvo con `VORBIS=` |
+
+Las dos formas con pérdida no tocan los sonidos de menos de 5 segundos; ese número también se puede cambiar. **Ejecutar también usa el comprimido** sirve para oír lo que queda. v32emu y v32sim reproducen un cartucho así; otros emuladores necesitan el `.v32`. Una página hecha para un `.v32z` ([WEB.es.md](WEB.es.md)) muestra un pequeño signo más en el logotipo V32 de su pantalla de inicio.
+
+## ¿Qué versión es esta?
+
+La versión del IDE está debajo de los archivos. Un clic muestra las de las herramientas que contiene y permite copiar la lista, para informar de algo que ha salido mal. También avisa si el `embed.js` que acompaña a `ide.js` es de otra versión.
+
 ## Mapas de baldosas: archivos `.tmx`
 
 Un archivo `.tmx` es un mapa de [Tiled](https://www.mapeditor.org), y se abre en un editor propio; **+** con un nombre que termine en `.tmx` crea uno de 40 x 23 baldosas. Elige la imagen que contiene
@@ -340,16 +357,16 @@ De entrada todo está abierto. Estos atributos del mismo `<div>` quitan cosas, l
 |---|---|
 | `data-languages="c,asm"` | los lenguajes de esta página, entre `c`, `cpp`, `cs`, `bas`, `lua`, `asm`. El primero es aquel con el que empieza un visitante nuevo. No se pueden crear archivos de los demás, y los proyectos en ellos no se compilan |
 | `data-templates="c,lab3.zip"` | lo que ofrece **Nuevo…**: nombres de los comienzos incluidos (`c`, `sprite`, `map`, `cxx`, `cs`, `bas`, `lua`, `luasprite`, `asm`), y archivos `.zip` junto a la página, mostrados con su nombre. El primero es aquel con el que empieza un visitante nuevo |
-| `data-actions="-import,-folder"` | los botones: `projects` (la lista), `new`, `import`, `folder`, `export`, `options`, `get` (el cartucho), `build`, `add`, `rename`, `delete`, `wide`, `log` (la salida de las herramientas), y `read` (los tutoriales) |
+| `data-actions="-import,-folder"` | los botones: `projects` (la lista), `new`, `import`, `folder`, `export`, `options`, `get` (el cartucho), `build`, `add`, `rename`, `delete`, `wide`, `log` (la salida de las herramientas), `read` (los tutoriales) y `about` (la versión) |
 | `data-editors="pixels,tiles"` | los editores: `pixels`, `tiles`, `tone`, `wave`. Un archivo cuyo editor se deja fuera se abre como texto, o solo se muestra |
-| `data-options="optimize,cc"` | lo que muestra Opciones: `name`, `delete`, `stock`, `hosted`, `v32c`, `optimize`, `vi`, `products` (lo que hace una compilación), y las líneas de opciones `cc`, `cxx`, `bas`, `lua`, `cs`, `as`, `opt` |
+| `data-options="optimize,cc"` | lo que muestra Opciones: `name`, `delete`, `stock`, `hosted`, `v32c`, `optimize`, `pack`, `vi`, `products` (lo que hace una compilación), y las líneas de opciones `cc`, `cxx`, `bas`, `lua`, `cs`, `as`, `opt` |
 | `data-defaults='{"hosted":true}'` | cómo se configura un proyecto nuevo, con los mismos nombres |
 | `data-fixed='{"cc":"-Wextra","optimize":"-O2"}'` | cómo se compila todo proyecto, sea lo que sea lo elegido antes. Opciones los muestra en gris, o no los muestra si `data-options` los deja fuera |
 | `data-readonly="given.*,lib/*"` | archivos que aquí se pueden leer, pero no cambiar, renombrar ni borrar |
 | `data-features="LIST"` | los controles del propio emulador, como en [WEB.es.md](WEB.es.md) |
 
 Una lista es o bien lo que debe haber (`"c,asm"`) o bien, con un signo menos delante de cada elemento, lo que se deja fuera (`"-cs,-bas"`); una vacía lo deja todo fuera (salvo en `data-features`: vacío es su valor por defecto). Dejar `debugger` fuera de `data-features` quita también los puntos de interrupción. `data-options` y `data-fixed` son independientes: una página puede fijar `cc` y no mencionarlo. En
-`data-defaults` y `data-fixed`, `stock`, `hosted`, `v32c`, `vi` y `products` son `true` o `false`, `main` es el archivo que es el programa cuando hay varios, `optimize` es `""`, `"-O1"`, `"-O2"`, `"-O3"` o `"-Os"`, y los demás son texto.
+`data-defaults` y `data-fixed`, `stock`, `hosted`, `v32c`, `vi` y `products` son `true` o `false`, `main` es el archivo que es el programa cuando hay varios, `optimize` es `""`, `"-O1"`, `"-O2"`, `"-O3"` o `"-Os"`, y los demás son texto. `pack` es `""`, `"lossless"`, `"qoa"` o `"vorbis"`; lo acompañan los números `packq` (calidad), `packleast` (decibelios) y `packfrom` (segundos), y `packrun`, `true` o `false`.
 
 Tres páginas a partir de un solo `ide.js`:
 

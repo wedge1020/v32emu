@@ -139,6 +139,7 @@ new visitor gets an empty project.
 | `wide` | **Wide** | |
 | `read` | **Tutorials**, the pane beside the program, and with it F1, `#read=` and `#open=` | the examples of `data-open` |
 | `log` | the tools' output text; the list of errors and warnings stays | |
+| `about` | the version below the files, and the list behind it | |
 
 **Run** has no name and cannot be left out.
 
@@ -272,6 +273,7 @@ rule off: with `data-fixed='{"optimize":""}'` there is no optimizer, whatever th
 | `cs` | text | C# | words added to `v32csharp`; levels taken out |
 | `as` | text | all | words added to `v32as`, in every language |
 | `opt` | text | compiled languages | words added to `v32opt`, only when it runs |
+| `pack` | the part **Advanced** | all, if built with `v32pack` | none for the build: `v32pack pack ...` for **Get .v32z**, and before **Run** with `packrun`. Its other values are `packq`, `packleast`, `packfrom` ([IDE.md](../docs/IDE.md#compressed-cartridges)) |
 | `vi` | tick | all, if `ide.js` has the vi keys | none: the keys of the editor. `true` or `false` in `data-defaults` and `data-fixed` |
 | `products` | tick | all | off. Shows what a build makes ([IDE.md](../docs/IDE.md#what-a-build-makes-the-assembly-the-binary-the-cartridge)). `true` or `false` in `data-defaults` and `data-fixed` |
 

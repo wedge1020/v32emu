@@ -29,7 +29,7 @@ style.textContent = V32EMU_CSS;
 document.head.append(style);
 const button = (f, id, text, title) => has(f) ? `<button data-id="${id}" title="${title || ''}">${text}</button>` : '';
 // before a page's own cartridge, with data-play: the logo, the game's name, its picture faded behind them, the version
-const splash = 'play' in set && !!set.cart, LOGO = '<svg class="logo" viewBox="0 0 15 5" role="img" aria-label="V32" shape-rendering="crispEdges"><path d="M0 0h1v1h-1zM4 0h1v1h-1zM0 1h1v1h-1zM4 1h1v1h-1zM0 2h1v1h-1zM4 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1zM2 4h1v1h-1z"/><path class="n" d="M6 0h1v1h-1zM7 0h1v1h-1zM8 0h1v1h-1zM9 0h1v1h-1zM9 1h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM9 3h1v1h-1zM6 4h1v1h-1zM7 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM11 0h1v1h-1zM12 0h1v1h-1zM13 0h1v1h-1zM14 0h1v1h-1zM14 1h1v1h-1zM11 2h1v1h-1zM12 2h1v1h-1zM13 2h1v1h-1zM14 2h1v1h-1zM11 3h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM13 4h1v1h-1zM14 4h1v1h-1z"/></svg>';
+const splash = 'play' in set && !!set.cart, LOGO = '<svg class="logo" viewBox="0 0 15 5" role="img" aria-label="V32" shape-rendering="crispEdges"><path d="M0 0h1v1h-1zM4 0h1v1h-1zM0 1h1v1h-1zM4 1h1v1h-1zM0 2h1v1h-1zM4 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1zM2 4h1v1h-1z"/><path class="n" d="M6 0h1v1h-1zM7 0h1v1h-1zM8 0h1v1h-1zM9 0h1v1h-1zM9 1h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM9 3h1v1h-1zM6 4h1v1h-1zM7 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM11 0h1v1h-1zM12 0h1v1h-1zM13 0h1v1h-1zM14 0h1v1h-1zM14 1h1v1h-1zM11 2h1v1h-1zM12 2h1v1h-1zM13 2h1v1h-1zM14 2h1v1h-1zM11 3h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM13 4h1v1h-1zM14 4h1v1h-1z"/><path class="plus" d="M17 0h1v1h-1zM16 1h3v1h-3zM17 2h1v1h-1z"/></svg>';
 box.innerHTML = `
 <div class="screen">
   <canvas id="canvas" tabindex="0" aria-label="${tr('Vircon32 screen')}"></canvas>
@@ -143,7 +143,9 @@ async function fetchBytes(url, progress) {
   return null;
 }
 const cartTitle = b => signature(b) === 'V32-CART' ? new TextDecoder().decode(b.subarray(16, 80)).split('\0')[0].trim() : '';
-const named = b => { if (splash && !$('name').textContent) $('name').textContent = cartTitle(b); };
+// a compressed cartridge (v32pack): the logo gets a small plus
+const compressed = b => b.length >= 128 && signature(b) === 'V32-CART' && b[12] === 1 && String.fromCharCode(...b.subarray(120, 123)) === 'PCK';
+const named = b => { if (splash && compressed(b)) { const l = box.querySelector('.logo'); l.classList.add('packed'); l.setAttribute('aria-label', tr('V32, compressed cartridge')); } if (splash && !$('name').textContent) $('name').textContent = cartTitle(b); };
 if (splash) {
   $('name').textContent = set.title || '';             // else the cartridge's own title, once its first bytes are here
   if (set.picture) {
@@ -158,7 +160,7 @@ async function follow(r, progress) {                   // the bytes, telling how
   for (const from = r.body.getReader(); ;) {
     const { done, value } = await from.read();
     if (done) break;
-    parts.push(value); n += value.length; if (parts.length === 1 && n >= 80) named(value); progress(n, n <= total ? total : 0);
+    parts.push(value); n += value.length; if (parts.length === 1 && n >= 128) named(value); progress(n, n <= total ? total : 0);
   }
   const all = new Uint8Array(n); n = 0;
   for (const p of parts) { all.set(p, n); n += p.length; }

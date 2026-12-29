@@ -65,6 +65,7 @@ Les noms des tests sont expliqués sous [Les tests](#les-tests). « Tests de l�
 | `ide/editor.mjs` | `sh tools/editor.sh`, puis `build` | `tests/ide_page.py` |
 | `ide/vi.mjs` | `sh tools/editor.sh`, puis `build` | `tests/reader_page.py` |
 | `ide/bytes.js`, `ide/bytes.css` | `build` | `tests/bytes_page.py` |
+| `ide/vorbis.c`, `tools/versions.py` | `build` | `tests/pack_page.py`, `tests/ide_paths.js` |
 | `ide/reader.js`, `ide/markdown.js`, `ide/reader.css` | `build` | `tests/reader_page.py` |
 | `host/windows/` | `make` pour Windows | regardez les propriétés du `.exe` |
 | `ide/handover.c` | `build` (v32csharp, V32BASIC et v32c++ sont recompilés) | `ide_cs.js`, `ide_cxx.js`, `ide_libs.js` |
@@ -302,6 +303,7 @@ export V32CSHARP=$V32_TOOLS_SRC/v32csharp V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUND
 | `python3 tests/ide_page.py build/web` | | 48 s |
 | `python3 tests/local_page.py build/native/v32emu ../v32sim/bios/StubBios.v32` | Xvfb, ImageMagick, xwininfo, python-xlib | 60 s |
 | `python3 tests/tiles_page.py build/web` | Pillow | 15 s |
+| `python3 tests/pack_page.py build/web` | | 30 s |
 | `python3 tests/panes_page.py build/web` | Pillow | 20 s |
 | `python3 tests/reader_page.py build/web ../v32ref` | un arbre de v32ref | |
 | `python3 tests/site_page.py FOLDER` | `FOLDER/v32ref` issu de `make site SITE=FOLDER/v32ref` dans v32ref, et une compilation web dans `FOLDER/v32emu` | |
@@ -353,7 +355,7 @@ Ce qui arrête une publication :
 - un test qui échoue, des pages web ou d’un système obligatoire
 - un paquet manquant : web, Windows x86_64, Linux x86_64 et arm64 sont obligatoires
 
-Windows sur ARM, le Raspberry Pi 32 bits et OpenBSD sont facultatifs : s’ils échouent, la publication se fait sans eux.
+Windows sur ARM, le Raspberry Pi 32 bits, OpenBSD (x86_64, arm64) et Haiku sont facultatifs : s’ils échouent, la publication se fait sans eux.
 
 macOS est facultatif aussi. GitHub a parfois trop peu de Mac : une tâche attend alors, et est annulée sans avoir commencé. La publication se fait sans ces paquets, et l’exécution le dit. Faites-les sur un Mac, depuis le même commit, avec le zip web du brouillon à côté :
 

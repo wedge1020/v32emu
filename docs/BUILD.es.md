@@ -59,6 +59,8 @@ Cada parte que no está escrita en este repositorio, de dónde viene y qué orde
 | [@replit/codemirror-vim](https://github.com/replit/codemirror-vim), con su núcleo | 6.4.0, núcleo 0.1.0 | MIT | el IDE: las teclas de vi | sí, empaquetado: `ide/vi.js`. `ide/vi.mjs` es lo que escribimos a su alrededor |
 | [dr_libs](https://github.com/mackron/dr_libs): dr_wav, dr_mp3, dr_flac | dr_wav 0.14.7 | dominio público o MIT-0 | el IDE: leer archivos de sonido | sí: `ide/audio/` |
 | [stb_vorbis](https://github.com/nothings/stb) | 1.25 | dominio público o MIT | el IDE: Ogg Vorbis | sí: `ide/audio/` |
+| [libogg y libvorbis](https://xiph.org/vorbis/), el codificador | la versión que Emscripten tiene de ellas, `-sUSE_VORBIS` | BSD de 3 cláusulas | el IDE: `--lossy=vorbis` de v32pack. `VORBIS=` las deja fuera | no: Emscripten las baja de GitHub la primera vez. `ide/vorbis.c` es lo que escribimos a su alrededor |
+| [qoa](https://qoaformat.org), `qoa.h` de Dominic Szablewski | la copia de v32sim | MIT | el IDE: `--lossy=qoa` de v32pack | en v32sim, `tools/qoa/` |
 | [FFmpeg](https://ffmpeg.org) (libavformat, libavcodec, libswscale, libswresample, libavutil), recortado por `tools/ffmpeg-web.sh` | 7.1.1 | LGPL 2.1 o posterior | solo `media.js`, un archivo aparte que el IDE carga cuando lo necesita | no |
 
 El programa de escritorio se enlaza con SDL3, libm y la biblioteca de C, y con nada más (en Windows además con `ws2_32` y `pthread`, todo ello estático). La propia SDL3 busca al arrancar X11, Wayland, PipeWire, PulseAudio y otros. **readline, flex y bison**, con los que se compila el programa propio de v32sim,

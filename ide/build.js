@@ -531,10 +531,23 @@ async function build({ name, files, options: chosen = {}, only, products }, tool
   } catch (e) { fail(e.message || String(e), e.file); if (!(e instanceof Wrong)) console.error(e); }
   return result;
 }
+// The cartridge compressed by v32pack (v32sim's docs/PACKED-ROM.md): how is { pack: 'lossless', 'qoa' or 'vorbis', packq: Vorbis's quality, packfrom: only sounds of at least so many
+// seconds, packleast: decibels that QOA must reach }, as in Options. -> { rom, said } or { error, said }
+const PACK = { packq: [4, -1, 10], packfrom: [5, 0, 600], packleast: [20, 0, 90] };      // as v32pack has them, and what makes sense
+const packNumber = (how, k) => { const [usual, lo, hi] = PACK[k], n = parseFloat(how[k]); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : usual; };
+function packArguments(how) {
+  const lossy = how.pack === 'qoa' || how.pack === 'vorbis';
+  return ['pack', ...(how.pack === 'vorbis' ? [`--lossy=vorbis:${packNumber(how, 'packq')}`] : how.pack === 'qoa' ? ['--lossy=qoa', `--least=${packNumber(how, 'packleast')}`] : []), ...(lossy ? [`--from=${packNumber(how, 'packfrom')}`] : [])];
+}
+async function compress(rom, how, tools, name = 'game') {
+  if (!tools.pack) return { error: tr('this IDE was made without {0}', 'v32pack'), said: [] };
+  const args = [...packArguments(how), name + '.v32', name + '.v32z'], r = await runTool(tools.pack, args, { [name + '.v32']: rom }, {}), out = r.files[name + '.v32z'], said = ['v32pack ' + args.join(' '), ...r.said];
+  return r.status === 0 && out ? { rom: out, said } : { error: r.said.filter(l => /^v32pack:/.test(l)).pop() || tr('{0} failed ({1})', 'v32pack', r.status), said };
+}
 // The languages there are tools for, of a list that begins with the ones a visitor most likely wants
 const TITLES = { c: 'C', cpp: 'C++', cs: 'C#', bas: 'BASIC', lua: 'Lua', asm: '' };
 const title = l => l === 'asm' ? tr('assembly') : TITLES[l];
 const offered = tools => Object.keys(TITLES).filter(l => l === 'asm' || (l === 'lua' ? tools.lua : tools.cc && tools[{ c: 'cc', cpp: 'cxx', cs: 'cs', bas: 'bas' }[l]]));
-return { clean, build, LEVELS, title, offered, png, texture, sound, maps, layers, definition, pack, extension, nameOf, stem, soundKind, convert, forStock, forV32c, sources };
+return { clean, build, compress, PACK, packNumber, LEVELS, title, offered, png, texture, sound, maps, layers, definition, pack, extension, nameOf, stem, soundKind, convert, forStock, forV32c, sources };
 })();
 if (typeof module !== 'undefined') module.exports = V32BUILD;
