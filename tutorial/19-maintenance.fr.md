@@ -343,7 +343,7 @@ Puis, dans les Actions du dépôt, lancez-le avec ces entrées :
 | Entrée | Par défaut | |
 |---|---|---|
 | `build_type` | `test` | `test` compile, teste et garde les zips deux jours, nommés `...-test`. `release` fait en plus la publication. Lancez d’abord `test` |
-| `tools_branch` | `dev` | la branche de v32sim, des compilateurs et de v32ref ; là où un dépôt n’en a pas de ce nom, sa branche habituelle |
+| `tools_branch` | `main` | la branche de v32sim, des compilateurs et de v32ref ; là où un dépôt n’en a pas de ce nom, sa branche habituelle |
 | `publish_release` | désactivée | désactivée, elle laisse un brouillon à relire ; activée, elle publie aussitôt |
 | `with_macos` | activée | désactivée, elle omet les paquets macOS : pour les jours où GitHub n’a pas de Mac libre |
 

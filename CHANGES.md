@@ -18,6 +18,7 @@
   them. `make release-build TARGET=linux-armv7-rpi` is new too: the 32-bit Raspberry Pi, with Zig.
 - **`make archive` keeps the packages**: those of this version in `build/dist` go beside the archive before `build/` is deleted, and a web package is made of pages that are in none yet. An older package for the same system goes. docs/BUILD.md.
 - **Gamepad on touch screens laid out anew**, Start in the middle, and its ⇄ button rearranges it: directions as a cross or like the keys W A S D; L and R one on each side, both with the directions, or both with X Y A B; these as a diamond or as a square like the keys. The choice is kept. Without one it follows the screen: on a phone L and R are on each side, on a tablet with the directions, and a phone on its side gets the low forms. It goes away at the first key of a real keyboard (a browser does not tell sooner that there is one), and comes back when the picture is touched.
+- **`release-builds.yml` builds from the tools' `main` branches** unless told otherwise; it took `dev`, which is older by now. Tutorial 19.
 - Fix: a broken link in tutorial 20 (French), which stopped `make langcheck`.
 - Tests: `tests/pack_page.py` is new; `tests/ide_paths.js`, `tests/tiles_page.py`, `tests/bytes_page.py`.
 

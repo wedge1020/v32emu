@@ -384,7 +384,7 @@ Después, en Actions del repositorio, ejecútalo con estas entradas:
 | Entrada | Por defecto | |
 |---|---|---|
 | `build_type` | `test` | `test` compila, prueba y guarda los zips dos días, con nombre `...-test`. `release` además hace la publicación. Ejecuta `test` primero |
-| `tools_branch` | `dev` | la rama de v32sim, los compiladores y v32ref; donde un repositorio no tenga ninguna con ese nombre, la habitual |
+| `tools_branch` | `main` | la rama de v32sim, los compiladores y v32ref; donde un repositorio no tenga ninguna con ese nombre, la habitual |
 | `publish_release` | desactivada | desactivada deja un borrador para revisarlo; activada publica de inmediato |
 | `with_macos` | activada | desactivada omite los paquetes de macOS: para los días en que GitHub no tiene Macs libres |
 

@@ -14,10 +14,10 @@ on:
           - 'test'
           - 'release'
       tools_branch:
-        description: 'Branch of v32cc, v32as, ... to build from (where there is none of that name: main); v32sim comes from the submodule v32sim/, when there is one'
+        description: 'Branch of v32cc, v32as, ... to build from (where there is none of that name: the usual one); v32sim comes from the submodule v32sim/, when there is one'
         type: string
         required: true
-        default: 'dev'
+        default: 'main'
       publish_release:
         description: 'Release runs only: publish the GitHub release at once, instead of leaving it as a draft to review'
         type: boolean

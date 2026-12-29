@@ -384,7 +384,7 @@ Then, in the repository's Actions, run it with these inputs:
 | Input | Default | |
 |---|---|---|
 | `build_type` | `test` | `test` builds, tests and keeps the zips for two days, named `...-test`. `release` also makes the release. Run `test` first |
-| `tools_branch` | `dev` | the branch of v32sim, the compilers and v32ref; where a repository has none of that name, its usual one |
+| `tools_branch` | `main` | the branch of v32sim, the compilers and v32ref; where a repository has none of that name, its usual one |
 | `publish_release` | off | off leaves a draft to look over; on publishes at once |
 | `with_macos` | on | off leaves the macOS packages out: for days when GitHub has no Macs to spare |
 
