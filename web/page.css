@@ -32,10 +32,16 @@
 .v32emu button:focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
 .v32emu button.main { background: var(--mark); color: #1a1400; border-color: var(--mark); font-weight: 600; font-size: 17px; padding: 10px 20px; }
 .v32emu .status { margin-left: auto; color: var(--dim); font-variant-numeric: tabular-nums; }
-.v32emu .pad { display: none; justify-content: space-between; padding: 12px; touch-action: none; user-select: none; -webkit-user-select: none; }
-@media (pointer: coarse) { .v32emu .pad { display: flex; } }
-.v32emu .pad div { display: grid; grid-template-columns: repeat(3, 56px); grid-auto-rows: 48px; gap: 6px; }
-.v32emu .pad button { padding: 0; }
+.v32emu .pad { display: none; container-type: inline-size; padding: 10px 12px; touch-action: none; user-select: none; -webkit-user-select: none; }
+@media (pointer: coarse) { .v32emu .pad { display: flex; justify-content: space-between; align-items: center; } }
+/* L and R at the corners of the cross, Start in the middle, the four as on a real gamepad: X above, B below, Y left, A right. Where there is little height, two rows */
+.v32emu .pad { --rows: 3; } .v32emu .pad > * { --key: clamp(34px, (100cqw - 74px) / 6, 60px); }
+.v32emu .pad div { display: grid; grid-template-columns: repeat(3, var(--key)); grid-template-rows: repeat(var(--rows), var(--key)); gap: 4px; }
+.v32emu .pad .cross { grid-template-areas: "l u r" "w . e" ". d ."; } .v32emu .pad .four { grid-template-areas: ". x ." "y . a" ". b ."; }
+.v32emu .pad button { padding: 0; -webkit-tap-highlight-color: transparent; } .v32emu .pad > button { width: 46px; height: 30px; font-size: 13px; border-radius: 15px; }
+.v32emu .pad .four button { border-radius: 50%; } .v32emu .pad button:active { background: #3a4a59; border-color: var(--dim); }
+.v32emu .pad [data-b="9"] { grid-area: l; } .v32emu .pad [data-b="10"] { grid-area: r; } .v32emu .pad [data-b="2"] { grid-area: u; } .v32emu .pad [data-b="3"] { grid-area: d; } .v32emu .pad [data-b="0"] { grid-area: w; } .v32emu .pad [data-b="1"] { grid-area: e; } .v32emu .pad [data-b="7"] { grid-area: x; } .v32emu .pad [data-b="8"] { grid-area: y; } .v32emu .pad [data-b="5"] { grid-area: a; } .v32emu .pad [data-b="6"] { grid-area: b; }
+@media (max-height: 500px) { .v32emu .pad { --rows: 2; padding: 6px 12px; } .v32emu .pad .cross { grid-template-areas: "l u r" "w d e"; } .v32emu .pad .four { grid-template-areas: "y x" "b a"; grid-template-columns: repeat(2, var(--key)); } .v32emu .pad > * { --key: 44px; } }
 .v32emu .devices { display: flex; flex-wrap: wrap; gap: 10px 20px; padding: 10px 12px; border-top: 1px solid var(--line); }
 .v32emu .devices label { display: flex; flex-direction: column; gap: 2px; color: var(--dim); font-size: 13px; }
 .v32emu select { font: inherit; font-size: 15px; color: var(--text); background: #1d2731; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; max-width: 15em; }

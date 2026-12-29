@@ -4,7 +4,7 @@
 #   WEBFILES=     the IDE's pages for `v32emu --ide`: a folder, or v32emu-VERSION-web.zip of the same release. Without it `make web ide` makes them
 #                 (or, where Emscripten or its SDL3 is missing, build/web is taken as it is). WITHOUT_IDE=1: a package without them
 #   MAC_ARCH=     on a Mac: x86_64 or arm64, if not this Mac's own. The tests of x86_64 need Rosetta on an arm64 Mac
-#   CROSS=        a package for another system, compiled here by Zig: windows-x86_64, windows-arm64, linux-x86_64, linux-arm64 (`make release-build TARGET=`; tools/cross.sh).
+#   CROSS=        a package for another system, compiled here by Zig: windows-x86_64, windows-arm64, linux-x86_64, linux-arm64, linux-armv7-rpi (`make release-build TARGET=`; tools/cross.sh).
 #                 What this computer cannot run is not tried out: with Wine for Windows, or qemu-user for the other Linux, it is
 #   SDL3_KEEP=    where the SDL3 made for this is kept for the next time (default ~/.cache/v32emu); SDL3=PREFIX: that one, made by tools/sdl3-native.sh
 #   VERSION=      what the workflow expects the version to be
@@ -37,8 +37,9 @@ if [ -n "$CROSS" ]; then
         "$HERE") ;;
         windows-x86_64) RUN=$(command -v wine || command -v wine64 || true); [ -n "$RUN" ] || CANNOT="there is no Wine here" ;;
         windows-*) CANNOT="nothing here runs programs of Windows on ARM" ;;
-        *) [ $HERE = "linux-${HERE#linux-}" ] && RUN=$(command -v "qemu-$(echo $ARCH | sed s/arm64/aarch64/)" || command -v "qemu-$(echo $ARCH | sed s/arm64/aarch64/)-static" || true)
-           L=${QEMU_LD_PREFIX:-/usr/$(echo $ARCH | sed s/arm64/aarch64/)-linux-gnu}      # Debian: libc6-arm64-cross
+        *) case $ARCH in arm64) Q=aarch64 G_=aarch64-linux-gnu ;; armv7-rpi) Q=arm G_=arm-linux-gnueabihf ;; *) Q=$ARCH G_=$ARCH-linux-gnu ;; esac
+           [ $HERE = "linux-${HERE#linux-}" ] && RUN=$(command -v "qemu-$Q" || command -v "qemu-$Q-static" || true)
+           L=${QEMU_LD_PREFIX:-/usr/$G_}      # Debian: libc6-arm64-cross, libc6-armhf-cross
            [ -d "$L/lib" ] || RUN=
            QEMU_LD_PREFIX=$L; export QEMU_LD_PREFIX
            [ -n "$RUN" ] || CANNOT="this computer does not run programs of $CROSS" ;;

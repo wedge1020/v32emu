@@ -16,6 +16,7 @@ Every part that is not written in this repository, where it comes from, and whic
 | `make dist` | a zip of the programs, as the releases have it | what `make` has made, zip |
 | `make dist-web` | a zip of the web pages | what `make web ide` has made, zip |
 | `make release-build` | [this system's package](#packages), from start to end | also CMake, curl, zip, unzip; Emscripten or the release's web zip for the IDE |
+| `make dist-all` | [every package](#all-packages-at-once) this computer can make | Emscripten and Zig, and what `make release-build` needs |
 | `make release-upload` | puts it into the release on GitHub | GitHub's `gh` |
 | [CMake](#cmake) | `v32emu`, `v32emu-headless` | CMake 3.16, SDL3, v32sim |
 | `make web-headless` | `v32emu-headless.js` for Node | Emscripten, v32sim |
@@ -143,7 +144,7 @@ make web ide V32REF=../v32ref && make dist-web                 # build/dist/v32e
 ## Packages for other systems, with Zig
 
 ```
-make release-build TARGET=windows-x86_64                       # or windows-arm64, linux-x86_64, linux-arm64, several in quotes, all
+make release-build TARGET=windows-x86_64                       # or windows-arm64, linux-x86_64, linux-arm64, linux-armv7-rpi, several in quotes, all
 ```
 
 compiles the package of another system on this one, a Mac for instance, with `zig cc`. It needs `zig` (or `ZIG="python3 -m ziglang"`), CMake, curl, pkg-config and Python, and zstd for Linux. The tutorial explains it step by step: [Other systems, with Zig](../tutorial/02-building.md#other-systems-with-zig).
@@ -156,8 +157,22 @@ compiles the package of another system on this one, a Mac for instance, with `zi
 
 - All is kept in `~/.cache/v32emu/cross`; objects are in `build/release-TARGET`.
 - The tests run only if this computer can run the program: Wine for `windows-x86_64`, `qemu-user` for the other kind of Linux. Else the script ends with NOT TRIED OUT.
-- `GLIBC=` is the oldest glibc for the Linux programs, 2.31 by default.
+- `GLIBC=` is the oldest glibc for the Linux programs, 2.31 by default (2.36 for `linux-armv7-rpi`).
 - macOS programs can only be made on a Mac. The release workflow does not use Zig: it builds and tests each package on its own system.
+
+## All packages at once
+
+```
+make dist-all archive
+```
+
+**`make dist-all`** makes every package that this computer can, into `build/dist`: first the web pages with the IDE, which go into all the others; on a Mac those for macOS, Apple silicon and Intel; and those for Windows and Linux with Zig, as above. On Linux there is no macOS package. It needs what the parts need: Emscripten, Zig, CMake, curl, pkg-config, zstd; on Apple silicon also Rosetta, for the tests of the Intel package. The SDL3 for the web is made if it is missing.
+
+- What does not work is said, and the others are made all the same. The end lists them, and is an error if one is missing. What each step said is in `build/dist-all/`.
+- `TARGETS="web windows-x86_64"`: only these, of `web`, `macos-arm64`, `macos-x86_64`, `windows-x86_64`, `windows-arm64`, `linux-x86_64`, `linux-arm64`, `linux-armv7-rpi`, and `native` for a system without a name here, OpenBSD for instance. `WEBFILES=` and `WITHOUT_IDE=1` are those of `release-build`.
+- OpenBSD and Haiku are left to the release workflow: Zig has no C library for Haiku, and for OpenBSD SDL3 comes from that system's own packages.
+
+**`make archive`** puts this version's packages from `build/dist` beside the project's folder, next to the archive of the sources, before it deletes `build/`. If `make web ide` has made pages that are in no package yet, that package is made as well. An older package there goes when a new one for the same system takes its place; a `-release` one stays until the next release.
 
 ## CMake
 

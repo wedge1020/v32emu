@@ -197,6 +197,7 @@ ruta de búsqueda en tiempo de ejecución: define `LD_LIBRARY_PATH`, o instala S
 | `make ide` | `build/web/ide.js` y las páginas que lo rodean | Emscripten, los proyectos de las herramientas |
 | `make test` | la prueba corta; con `ORACLE=` y más, todas ([capítulo 4](04-headless-and-tests.es.md)) | v32sim |
 | `make dist`, `make dist-web` | zips como los de las publicaciones ([docs/BUILD.es.md](../docs/BUILD.es.md#paquetes)) | un `make` terminado, o `make web ide`; zip |
+| `make dist-all` | todos los paquetes que este equipo puede hacer ([docs/BUILD.es.md](../docs/BUILD.es.md#todos-los-paquetes-de-una-vez)) | Emscripten, Zig |
 | `make install`, `make sysinstall` | copia lo que se ha compilado ([más abajo](#instalar)) | un `make` terminado |
 | `make uninstall`, `make sysuninstall` | elimina esas copias | |
 | `make version` | muestra o fija la versión | |
@@ -399,6 +400,8 @@ texto de uso.
 `make archive` ejecuta primero `make clean`, así que **borra tu compilación**, y después escribe `../v32emu-project-YYYYMMDD.zip` con la
 parte de fecha de la versión. Deja fuera `v32sim/`, otros zip, parches y copias de seguridad del editor.
 
+Antes, lo que hay en `build/dist` de esta versión, y las páginas web si `make web ide` las ha hecho, se pone junto al archivo como `../v32emu-VERSION-SISTEMA-CPU.zip` y `../v32emu-VERSION-web.zip`; entonces desaparece un paquete anterior para el mismo sistema.
+
 `make clean` borra `build` y `tests/build`, y los archivos de días anteriores: `../v32emu-project-` con ocho cifras y `.zip`. Uno con una palabra propia detrás de la fecha (`v32emu-project-20261226-before-sdl.zip`) se queda.
 
 `make langcheck` ejecuta tres scripts: `tools/lang.py check` (cada texto de las páginas y del programa tiene su versión en español y en
@@ -438,7 +441,7 @@ make release-build TARGET="linux-x86_64 linux-arm64"
 make release-build TARGET=all WEBFILES=v32emu-VERSION-web.zip
 ```
 
-`TARGET` es `windows-x86_64`, `windows-arm64`, `linux-x86_64` o `linux-arm64` (también una Raspberry Pi con un sistema de 64 bits), varios de ellos, o `all`. Los zip llegan a `build/dist/`, con el IDE dentro como en el paquete de este sistema; `make release-upload` los lleva todos.
+`TARGET` es `windows-x86_64`, `windows-arm64`, `linux-x86_64`, `linux-arm64` (también una Raspberry Pi con un sistema de 64 bits) o `linux-armv7-rpi` (una con un sistema de 32 bits, a partir de la Raspberry Pi 2), varios de ellos, o `all`. Los zip llegan a `build/dist/`, con el IDE dentro como en el paquete de este sistema; `make release-upload` los lleva todos.
 
 ```console
 $ make release-build TARGET=windows-x86_64
@@ -463,8 +466,8 @@ Los pasos 1 a 3 tardan unos minutos la primera vez. Lo que hacen se queda en `~/
 
 **Un programa para otro sistema no se prueba, salvo que este equipo pueda ejecutarlo**: Windows x86_64 con [Wine](https://www.winehq.org), y Linux del otro procesador, en Linux, con `qemu-user` y la biblioteca de C de ese procesador (Debian: `qemu-user libc6-arm64-cross`). Entonces se ejecuta la prueba rápida, con el programa y con el del zip, que compara imágenes, sonido y memoria; el programa con ventana no se arranca. Si no, el script dice al final **NOT TRIED OUT** (sin probar). Arranca un paquete así una vez en su sistema antes de dárselo a otros.
 
-- `GLIBC=2.31`, el valor por defecto, es la biblioteca de C más antigua con la que funcionan los programas de Linux: Debian 11 y Ubuntu 20.04 la tienen. Los paquetes del workflow necesitan la de Debian 12.
-- Solo los cuatro destinos de arriba. Un programa de macOS necesita las cabeceras de Apple, así que hay que hacerlo en un Mac; OpenBSD y la Raspberry Pi de 32 bits quedan para el workflow.
+- `GLIBC=2.31`, el valor por defecto, es la biblioteca de C más antigua con la que funcionan los programas de Linux: Debian 11 y Ubuntu 20.04 la tienen. Para `linux-armv7-rpi` es la 2.36, la de Raspberry Pi OS 12. Los paquetes del workflow necesitan la de Debian 12.
+- Solo los cinco destinos de arriba. Un programa de macOS necesita las cabeceras de Apple, así que hay que hacerlo en un Mac; OpenBSD y Haiku quedan para el workflow.
 - Los programas de Windows usan la biblioteca de C que Windows 10 y posteriores llevan incorporada.
 
 Para compilar para otro sistema sin hacer un paquete, para un vistazo rápido:

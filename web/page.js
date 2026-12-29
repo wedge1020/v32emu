@@ -38,8 +38,9 @@ box.innerHTML = `
   <div class="start${splash ? ' splash' : ''}" data-id="start">${splash ? `<img data-id="picture" alt="" hidden>${LOGO}<h2 data-id="name"></h2>` : ''}${button('open', 'open', tr('Open a cartridge (.v32)')).replace('<button', '<button class="main"')}<p data-id="hint">${tr('Loading the emulator…')}</p>${splash ? `<small>v32emu ${V32EMU_VERSION}</small>` : ''}</div>
 </div>
 ${has('pad') ? `<div class="pad" aria-label="${tr('On-screen gamepad')}">
-  <div><button data-b="9">L</button><button data-b="2">▲</button><span></span><button data-b="0">◀</button><button data-b="3">▼</button><button data-b="1">▶</button></div>
-  <div><button data-b="4">Start</button><button data-b="7">X</button><button data-b="10">R</button><button data-b="8">Y</button><button data-b="6">B</button><button data-b="5">A</button></div>
+  <div class="cross"><button data-b="9">L</button><button data-b="2">▲</button><button data-b="10">R</button><button data-b="0">◀</button><button data-b="3">▼</button><button data-b="1">▶</button></div>
+  <button data-b="4">Start</button>
+  <div class="four"><button data-b="7">X</button><button data-b="8">Y</button><button data-b="5">A</button><button data-b="6">B</button></div>
 </div>` : ''}
 <nav>
   ${button('open', 'cart', tr('Open…'), tr('A cartridge or BIOS; with a V32TRACE meta and labels file if you like'))}

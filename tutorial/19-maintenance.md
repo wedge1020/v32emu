@@ -358,8 +358,8 @@ export V32CSHARP=$V32_TOOLS_SRC/v32csharp V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUND
 5. Make the source archive: `make archive`.
 
 > [!WARNING]
-> `make archive` runs `make clean` first. It deletes `build/` and `tests/build/`, so copy the web files away before it, or
-> build again after. It also deletes the older archives, `../v32emu-project-` with eight digits; give one that you want to keep another name.
+> `make archive` runs `make clean` first. It deletes `build/` and `tests/build/`, after putting this version's packages from `build/dist`, and the web pages
+> as a zip, beside the archive. It also deletes the older archives, `../v32emu-project-` with eight digits; give one that you want to keep another name.
 
 The archive is `../v32emu-project-YYYYMMDD.zip`, named from the date part of the version. It holds the source, with the
 checked-in `ide/editor.js` and this tutorial, and leaves out `v32sim/`, zips, patches and files ending in `~`. Two things to
@@ -368,8 +368,8 @@ know: names starting with a dot are not packed except `.gitignore` (so not a `.g
 For a server, copy from `build/web/` only `embed.js`, `ide.js`, `media.js`, `index.html` and `ide.html`, plus
 `tools/v32page.py`. The rest of that directory is object files, libraries and the Node program.
 `v32emu.html` and `v32ide.html` are for handing out. [Chapter 8](08-deploying.md#what-goes-on-the-server) has the layout: a
-directory named after the version and a symbolic link to it. The pages do not display a version number, so that name is how you
-tell what a server runs. Going back is moving the link.
+directory named after the version and a symbolic link to it. The IDE shows its version below the files, and a play screen in its corner;
+for other pages that name is how you tell what a server runs. Going back is moving the link.
 
 ### A release on GitHub
 

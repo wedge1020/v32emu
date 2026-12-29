@@ -351,7 +351,7 @@ dist-web:
 # See tools/release-build.sh, tools/release-upload.sh and docs/BUILD.md. On a Mac, MAC_ARCH=x86_64 or arm64 makes the one for the other kind
 # TARGET="windows-x86_64 linux-arm64", or all: packages for other systems, compiled here by Zig (tools/cross.sh, docs/BUILD.md). ZIG="python3 -m ziglang": if zig is not on the PATH
 TARGET ?=
-TARGETS = $(if $(filter all,$(TARGET)),windows-x86_64 windows-arm64 linux-x86_64 linux-arm64,$(TARGET))
+TARGETS = $(if $(filter all,$(TARGET)),windows-x86_64 windows-arm64 linux-x86_64 linux-arm64 linux-armv7-rpi,$(TARGET))
 release-build:
 ifneq ($(TARGET),)
 	@set -e; for t in $(TARGETS); do $(MAKE) --no-print-directory release-build TARGET= CROSS=$$t; done
@@ -359,6 +359,10 @@ else
 	@CROSS="$(CROSS)" ZIG="$(ZIG)" GLIBC="$(GLIBC)" MAKE="$(MAKE)" CC="$(CC)" V32SIM="$(V32SIM)" V32REF="$(or $(V32REF),$(wildcard $(call beside,v32ref)))" MAC_ARCH="$(MAC_ARCH)" EXE="$(EXE)" \
 	    WEBFILES="$(if $(filter-out undefined file,$(origin WEBFILES)),$(WEBFILES))" DISTNAME="$(if $(filter-out undefined file,$(origin DISTNAME)),$(DISTNAME))" WITHOUT_IDE="$(WITHOUT_IDE)" sh tools/release-build.sh
 endif
+# make dist-all: every package that this computer can make, the web pages and the IDE included; on a Mac those for macOS, Windows and Linux. TARGETS="web windows-x86_64": only these. See tools/dist-all.sh
+dist-all:
+	@ZIG="$(ZIG)" GLIBC="$(GLIBC)" MAKE="$(MAKE)" V32SIM="$(V32SIM)" V32REF="$(or $(V32REF),$(wildcard $(call beside,v32ref)))" SDL3_WEB="$(SDL3_WEB)" WITHOUT_IDE="$(WITHOUT_IDE)" \
+	    WEBFILES="$(if $(filter-out undefined file,$(origin WEBFILES)),$(WEBFILES))" TARGETS="$(if $(filter command environment,$(firstword $(origin TARGETS))),$(TARGETS))" sh tools/dist-all.sh
 release-upload:
 	@sh tools/release-upload.sh $(FILES)
 
@@ -374,8 +378,11 @@ langcheck:
 	python3 -I tools/checklinks.py
 
 ARCHIVE = ../v32emu-project-$(shell echo $(VERSION_NOW) | cut -c1-8).zip
-# the older ones go with `clean`
-archive: clean
+# The packages in build/dist (and what `make web ide` has made) go beside the archive first (tools/keep-dists.sh), then `clean` deletes build/ and the older archives.
+# Named together with what makes packages (make -j dist-all archive), it waits for that
+archive: | $(filter all web ide dist dist-web dist-all release-build,$(MAKECMDGOALS))
+	@MAKE="$(MAKE)" sh tools/keep-dists.sh
+	@$(MAKE) --no-print-directory clean
 	@zip -qr $(ARCHIVE) * $(wildcard .gitignore .github) -x 'v32sim/*' '*.zip' '*.patch' '*~' '*/__pycache__/*' '*/__pycache__/'
 	@echo "wrote $(ARCHIVE)"
 
@@ -384,4 +391,4 @@ clean:
 	rm -rf build tests/build
 	rm -f ../v32emu-project-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9].zip
 
-.PHONY: ide-pages ide-tools release-build release-upload smoke test-all dist dist-web built install uninstall sysinstall sysuninstall ide all headless store store-install web web-headless test langcheck version archive clean
+.PHONY: ide-pages ide-tools dist-all release-build release-upload smoke test-all dist dist-web built install uninstall sysinstall sysuninstall ide all headless store store-install web web-headless test langcheck version archive clean

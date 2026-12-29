@@ -324,11 +324,11 @@ export V32CSHARP=$V32_TOOLS_SRC/v32csharp V32SIM=$V32_TOOLS_SRC/v32sim V32_SOUND
 5. Fabriquez l’archive des sources : `make archive`.
 
 > [!WARNING]
-> `make archive` exécute d’abord `make clean`. Il supprime `build/` et `tests/build/` : copiez donc les fichiers web ailleurs auparavant, ou recompilez après. Il supprime aussi les archives plus anciennes, `../v32emu-project-` avec huit chiffres ; donnez un autre nom à celle que vous voulez garder.
+> `make archive` exécute d’abord `make clean`. Il supprime `build/` et `tests/build/` après avoir mis à côté de l’archive les paquets de cette version qui sont dans `build/dist`, et les pages web dans un zip. Il supprime aussi les archives plus anciennes, `../v32emu-project-` avec huit chiffres ; donnez un autre nom à celle que vous voulez garder.
 
 L’archive est `../v32emu-project-YYYYMMDD.zip`, nommée d’après la partie date de la version. Elle contient les sources, avec l’`ide/editor.js` versionné et ce tutoriel, et laisse de côté `v32sim/`, les zips, les correctifs et les fichiers qui se terminent par `~`. Deux choses à savoir : les noms qui commencent par un point ne sont pas empaquetés, sauf `.gitignore` (donc pas un `.gitmodules`).
 
-Pour un serveur, ne copiez de `build/web/` que `embed.js`, `ide.js`, `media.js`, `index.html` et `ide.html`, plus `tools/v32page.py`. Le reste de ce répertoire, ce sont des fichiers objets, des bibliothèques et le programme Node. `v32emu.html` et `v32ide.html` sont destinés à être distribués. Le [chapitre 8](08-deploying.fr.md#ce-qui-va-sur-le-serveur) donne la disposition : un répertoire nommé d’après la version et un lien symbolique vers lui. Les pages n’affichent pas de numéro de version ; ce nom est donc la façon de savoir ce qu’exécute un serveur. Revenir en arrière, c’est déplacer le lien.
+Pour un serveur, ne copiez de `build/web/` que `embed.js`, `ide.js`, `media.js`, `index.html` et `ide.html`, plus `tools/v32page.py`. Le reste de ce répertoire, ce sont des fichiers objets, des bibliothèques et le programme Node. `v32emu.html` et `v32ide.html` sont destinés à être distribués. Le [chapitre 8](08-deploying.fr.md#ce-qui-va-sur-le-serveur) donne la disposition : un répertoire nommé d’après la version et un lien symbolique vers lui. L’IDE montre sa version sous les fichiers, et un écran d’accueil dans son coin ; pour les autres pages, ce nom est la façon de savoir ce qu’exécute un serveur. Revenir en arrière, c’est déplacer le lien.
 
 ### Une publication sur GitHub
 

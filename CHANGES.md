@@ -12,6 +12,10 @@
   fetches it the first time). `pack` in `data-options`, `data-defaults` and `data-fixed`. docs/IDE.md.
 - **Play screen: a small plus at the V32 logo** when the page's cartridge is a compressed one.
 - **Releases also for OpenBSD on arm64 and for Haiku** (optional builds, both new and not tried yet). For a Raspberry Pi there were linux-arm64 (64-bit) and linux-armv7-rpi (32-bit) already; the release text says so more plainly.
+- **`make dist-all`**: every package that this computer can make, in one go: the web pages with the IDE, on a Mac those for macOS (both kinds), and with Zig those for Windows and Linux. What fails is listed at the end, and the rest is made all the same. `TARGETS=` for some of
+  them. `make release-build TARGET=linux-armv7-rpi` is new too: the 32-bit Raspberry Pi, with Zig.
+- **`make archive` keeps the packages**: those of this version in `build/dist` go beside the archive before `build/` is deleted, and a web package is made of pages that are in none yet. An older package for the same system goes. docs/BUILD.md.
+- **Gamepad on touch screens laid out anew**: L and R with the directions on the left, Start in the middle, X, Y, A and B on the right, placed as on a gamepad. The buttons fit themselves to the width, and with little height (a phone on its side) they take two rows.
 - Fix: a broken link in tutorial 20 (French), which stopped `make langcheck`.
 - Tests: `tests/pack_page.py` is new; `tests/ide_paths.js`, `tests/tiles_page.py`, `tests/bytes_page.py`.
 

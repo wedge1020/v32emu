@@ -63,7 +63,7 @@
 .v32ide .output li.error button { border-color: var(--red); } .v32ide .output li.note button { border-color: var(--dim); }
 .v32ide .output li button:disabled { opacity: 1; } .v32ide .output li button:hover:not(:disabled) { background: #1d2731; }
 .v32ide .machine { grid-area: machine; border-left: 1px solid var(--line); overflow: auto; min-width: 0; }
-.v32ide .machine .v32emu button { padding: 4px 10px; font-size: 14px; }
+.v32ide .machine .v32emu button { padding: 4px 10px; font-size: 14px; } .v32ide .machine .v32emu .pad button { padding: 0; }
 .v32ide dialog { color: var(--text); background: #18212a; border: 1px solid var(--line); border-radius: 10px; padding: 20px; width: min(30em, calc(100vw - 32px)); }
 .v32ide dialog::backdrop { background: #000a; }
 .v32ide dialog form { display: grid; gap: 14px; }

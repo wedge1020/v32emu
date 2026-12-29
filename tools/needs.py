@@ -13,12 +13,14 @@ if b[:2] == b'MZ':
     first, = at('I', pe + 24 + 120)
     d = place(first) if first else None
     while d and at('I', d + 12)[0]: print(string(place(at('I', d + 12)[0]))); d += 20
-elif b[:6] == b'\x7fELF\x02\x01':
-    start, = at('Q', 32); size, count = at('HH', 54); parts = [at('IIQQQQ', start + size * i) for i in range(count)]
-    place = lambda a: next(o + a - v for kind, _, o, v, _, n in parts if kind == 1 and v <= a < v + n)
-    entries = [at('QQ', o + 16 * i) for kind, _, o, _, _, n in parts if kind == 2 for i in range(n // 16)]
+elif b[:6] in (b'\x7fELF\x02\x01', b'\x7fELF\x01\x01'):
+    wide = b[4] == 2; pair, one = ('QQ', 16) if wide else ('II', 8)
+    start, = at('Q', 32) if wide else at('I', 28); size, count = at('HH', 54 if wide else 42)
+    parts = [(h[0], h[2], h[3], h[5]) if wide else (h[0], h[1], h[2], h[4]) for h in (at('IIQQQQ' if wide else 'IIIIII', start + size * i) for i in range(count))]       # kind, place in the file, address, size
+    place = lambda a: next(o + a - v for kind, o, v, n in parts if kind == 1 and v <= a < v + n)
+    entries = [at(pair, o + one * i) for kind, o, _, n in parts if kind == 2 for i in range(n // one)]
     names = next((place(v) for k, v in entries if k == 5), 0)
     for k, v in entries:
         if k == 0: break
         if k == 1: print(string(names + v))
-else: sys.exit('needs.py: not a 64-bit program of Windows or Linux')
+else: sys.exit('needs.py: not a program of Windows or Linux')

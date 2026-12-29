@@ -16,6 +16,7 @@ Tout ce qui n’est pas écrit dans ce dépôt : d’où cela vient, et quelle 
 | `make dist` | un zip des programmes, comme ceux des publications | ce que `make` a produit, zip |
 | `make dist-web` | un zip des pages web | ce que `make web ide` a produit, zip |
 | `make release-build` | [le paquet de ce système](#paquets), du début à la fin | aussi CMake, curl, zip, unzip ; Emscripten ou le zip web de la publication pour l’IDE |
+| `make dist-all` | [tous les paquets](#tous-les-paquets-dun-coup) que cet ordinateur peut faire | Emscripten et Zig, et ce qu’il faut à `make release-build` |
 | `make release-upload` | le met dans la publication sur GitHub | `gh`, de GitHub |
 | [CMake](#cmake) | `v32emu`, `v32emu-headless` | CMake 3.16, SDL3, v32sim |
 | `make web-headless` | `v32emu-headless.js` pour Node | Emscripten, v32sim |
@@ -143,7 +144,7 @@ make web ide V32REF=../v32ref && make dist-web                 # build/dist/v32e
 ## Des paquets pour d’autres systèmes, avec Zig
 
 ```
-make release-build TARGET=windows-x86_64                       # ou windows-arm64, linux-x86_64, linux-arm64, plusieurs entre guillemets, all
+make release-build TARGET=windows-x86_64                       # ou windows-arm64, linux-x86_64, linux-arm64, linux-armv7-rpi, plusieurs entre guillemets, all
 ```
 
 compile sur ce système, un Mac par exemple, le paquet d’un autre, avec `zig cc`. Il faut `zig` (ou `ZIG="python3 -m ziglang"`), CMake, curl, pkg-config et Python, et zstd pour Linux. Le tutoriel l’explique pas à pas : [Autres systèmes, avec Zig](../tutorial/02-building.fr.md#autres-systèmes-avec-zig).
@@ -156,8 +157,22 @@ compile sur ce système, un Mac par exemple, le paquet d’un autre, avec `zig c
 
 - Tout est gardé dans `~/.cache/v32emu/cross` ; les objets sont dans `build/release-TARGET`.
 - Les tests ne passent que si cet ordinateur peut exécuter le programme : Wine pour `windows-x86_64`, `qemu-user` pour l’autre sorte de Linux. Sinon le script finit par NOT TRIED OUT.
-- `GLIBC=` est la plus ancienne glibc pour les programmes Linux, 2.31 par défaut.
+- `GLIBC=` est la plus ancienne glibc pour les programmes Linux, 2.31 par défaut (2.36 pour `linux-armv7-rpi`).
 - Les programmes macOS ne peuvent être faits que sur un Mac. Le workflow de publication n’utilise pas Zig : il compile et teste chaque paquet sur son propre système.
+
+## Tous les paquets d’un coup
+
+```
+make dist-all archive
+```
+
+**`make dist-all`** fait tous les paquets que cet ordinateur peut faire, dans `build/dist` : d’abord les pages web avec l’IDE, qui vont dans tous les autres ; sur un Mac, ceux de macOS, Apple silicon et Intel ; et ceux de Windows et de Linux avec Zig, comme ci-dessus. Sous Linux, il n’y a pas de paquet macOS. Il faut ce qu’il faut aux parties : Emscripten, Zig, CMake, curl, pkg-config, zstd ; sur Apple silicon aussi Rosetta, pour les tests du paquet Intel. Le SDL3 pour le web est fait s’il manque.
+
+- Ce qui ne marche pas est dit, et les autres sont faits quand même. La fin les énumère, et c’est une erreur s’il en manque un. Ce que chaque étape a dit est dans `build/dist-all/`.
+- `TARGETS="web windows-x86_64"` : seulement ceux-là, parmi `web`, `macos-arm64`, `macos-x86_64`, `windows-x86_64`, `windows-arm64`, `linux-x86_64`, `linux-arm64`, `linux-armv7-rpi`, et `native` pour un système qui n’a pas de nom ici, OpenBSD par exemple. `WEBFILES=` et `WITHOUT_IDE=1` sont ceux de `release-build`.
+- OpenBSD et Haiku sont laissés au workflow de publication : Zig n’a pas de bibliothèque C pour Haiku, et sous OpenBSD SDL3 vient des paquets du système lui-même.
+
+**`make archive`** met les paquets de cette version qui sont dans `build/dist` à côté du dossier du projet, près de l’archive des sources, avant de supprimer `build/`. Si `make web ide` a fait des pages qui ne sont encore dans aucun paquet, ce paquet est fait aussi. Un paquet plus ancien disparaît quand un nouveau pour le même système prend sa place ; un `-release` reste jusqu’à la publication suivante.
 
 ## CMake
 

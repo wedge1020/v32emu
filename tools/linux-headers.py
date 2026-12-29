@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """linux-headers.py FOLDER ARCH [CACHE]: what SDL3 has to see of Linux to be compiled for it on another system, a Mac for instance: the headers of X11, Wayland, PipeWire, ALSA and
-the rest, and the names of their libraries, which SDL loads by itself when the program runs. ARCH: x86_64 or arm64.
+the rest, and the names of their libraries, which SDL loads by itself when the program runs. ARCH: x86_64, arm64 or armhf.
 From the packages of Ubuntu 22.04 (named in .github/linux-packages.txt), each checked against the sum in Ubuntu's list, which is known here.
 UBUNTU=ADDRESS: another mirror. Nothing of it goes into the program but what SDL takes from the headers. Needs curl, zstd and a C compiler for this computer."""
 import hashlib, io, lzma, os, re, shutil, subprocess, sys, tarfile, urllib.request
-if len(sys.argv) < 3 or sys.argv[2] not in ('x86_64', 'arm64'): sys.exit(__doc__)
-out, arch = os.path.abspath(sys.argv[1]), {'x86_64': 'amd64', 'arm64': 'arm64'}[sys.argv[2]]
+if len(sys.argv) < 3 or sys.argv[2] not in ('x86_64', 'arm64', 'armhf'): sys.exit(__doc__)
+out, arch = os.path.abspath(sys.argv[1]), {'x86_64': 'amd64', 'arm64': 'arm64', 'armhf': 'armhf'}[sys.argv[2]]
 cache = os.path.abspath(sys.argv[3]) if len(sys.argv) > 3 else out + '.debs'
 base = os.environ.get('UBUNTU') or ('https://archive.ubuntu.com/ubuntu' if arch == 'amd64' else 'https://ports.ubuntu.com/ubuntu-ports')
 fetch_from = 'https://archive.ubuntu.com/ubuntu'
 # Ubuntu 22.04 as it was released does not change any more, so its lists are known
 LISTS = {'amd64': {'main': '37cb57f1554cbfa71c5a29ee9ffee18a9a8c1782bb0568e0874b7ff4ce8f9c11', 'universe': 'd29cb24c93fec5f43255706bce7eb46d4779952039d8c68ac1bb14a6f3655ce2'},
-         'arm64': {'main': 'b80d1f097198f4a2d80f84db0252263d902051a695040acbc085f033048bc9bb', 'universe': '23c1928b7ec0f6a3e396f48f43b6995bdd01a71dd843a6cc89aada0bdaba485d'}}
+         'arm64': {'main': 'b80d1f097198f4a2d80f84db0252263d902051a695040acbc085f033048bc9bb', 'universe': '23c1928b7ec0f6a3e396f48f43b6995bdd01a71dd843a6cc89aada0bdaba485d'},
+         'armhf': {'main': 'b37c1e87fac4baad24ac81a991012b8c4479195524dea699b5e93b50450311ce', 'universe': 'd637f3e600f0e9da52a6e3b983a0fa917aa2a39abe925f18d823b0b9df468375'}}
 SCANNER = 'pool/main/w/wayland/wayland_1.20.0.orig.tar.gz', 'cb04e273c2013f44da1d3bd9e835189a9ab07aa7d4878f183a2beaa9c7b25be8'
 def fetch(server, path, sum_):                          # with curl, which knows this system's certificates and proxies
     keep = os.path.join(cache, sum_[:16] + '-' + os.path.basename(path))

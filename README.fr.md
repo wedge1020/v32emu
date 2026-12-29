@@ -36,6 +36,7 @@ make test                   # un test court qui n’a besoin de rien d’autre
 make dist                   # un zip comme ceux des publications
 make release-build          # le paquet de ce système du début à la fin, testé, comme le fait le workflow de publication
 make release-build TARGET=all   # les paquets pour Windows et Linux, compilés ici avec Zig (docs/BUILD.fr.md)
+make dist-all archive       # tous les paquets que cet ordinateur peut faire (web et IDE, macOS sur un Mac, Windows, Linux), et tous à côté de ce dossier (docs/BUILD.fr.md)
 cmake -S . -B build/cmake && cmake --build build/cmake     # les programmes avec CMake (docs/BUILD.fr.md)
 
 make sdl3-web               # une fois : SDL3 pour le web, avec Emscripten, dans ~/sdl3-web (SDL3_WEB=PRÉFIXE : ailleurs). La SDL3 de Homebrew ou du système ne convient pas

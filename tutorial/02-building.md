@@ -199,6 +199,7 @@ run-time search path: set `LD_LIBRARY_PATH`, or install SDL where the dynamic li
 | `make uninstall`, `make sysuninstall` | removes those copies | |
 | `make test` | the short test; with `ORACLE=` and more, all of them ([chapter 4](04-headless-and-tests.md)) | v32sim |
 | `make dist`, `make dist-web` | zips as the releases have them ([docs/BUILD.md](../docs/BUILD.md#packages)) | a finished `make`, or `make web ide`; zip |
+| `make dist-all` | every package that this computer can make ([docs/BUILD.md](../docs/BUILD.md#all-packages-at-once)) | Emscripten, Zig |
 | `make version` | shows or sets the version | |
 | `make langcheck` | checks the translations and links | python3 |
 | `make archive` | a zip of the sources | zip |
@@ -399,6 +400,8 @@ usage text.
 `make archive` runs `make clean` first, so it **deletes your build**, and then writes `../v32emu-project-YYYYMMDD.zip` with the
 date part of the version. It leaves out `v32sim/`, other zips, patches and editor backup files.
 
+What is in `build/dist` for this version, and the web pages if `make web ide` has made them, is put beside the archive first, as `../v32emu-VERSION-SYSTEM-CPU.zip` and `../v32emu-VERSION-web.zip`; an older package for the same system then goes.
+
 `make clean` removes `build` and `tests/build`, and the archives of earlier days: `../v32emu-project-` with eight digits and `.zip`. An archive with a word of its own behind the date (`v32emu-project-20261226-before-sdl.zip`) stays.
 
 `make langcheck` runs three scripts: `tools/lang.py check` (every text of the pages and the program has its Spanish and French
@@ -438,7 +441,7 @@ make release-build TARGET="linux-x86_64 linux-arm64"
 make release-build TARGET=all WEBFILES=v32emu-VERSION-web.zip
 ```
 
-`TARGET` is `windows-x86_64`, `windows-arm64`, `linux-x86_64` or `linux-arm64` (a Raspberry Pi with a 64-bit system, too), several of them, or `all`. The zips come into `build/dist/`, with the IDE in them as in this system's own package; `make release-upload` takes them all along.
+`TARGET` is `windows-x86_64`, `windows-arm64`, `linux-x86_64`, `linux-arm64` (a Raspberry Pi with a 64-bit system, too) or `linux-armv7-rpi` (one with a 32-bit system, from the Raspberry Pi 2 on), several of them, or `all`. The zips come into `build/dist/`, with the IDE in them as in this system's own package; `make release-upload` takes them all along.
 
 ```console
 $ make release-build TARGET=windows-x86_64
@@ -463,8 +466,8 @@ Steps 1 to 3 take some minutes the first time. What they make stays in `~/.cache
 
 **A program for another system is not tried out, unless this computer can run it**: Windows x86_64 with [Wine](https://www.winehq.org), Linux of the other processor on Linux with `qemu-user` and that processor's C library (Debian: `qemu-user libc6-arm64-cross`). Then the smoke test runs, on the program and on the one in the zip, and compares pictures, sound and memory; the program with its window is not started. Otherwise the script says **NOT TRIED OUT** at the end. Start such a package once on its system before you give it to others.
 
-- `GLIBC=2.31`, the default, is the oldest C library that the Linux programs run with: Debian 11 and Ubuntu 20.04 have it. The packages of the release workflow need Debian 12's.
-- Only the four targets above. A macOS program needs Apple's own headers, so it has to be made on a Mac; OpenBSD and the 32-bit Raspberry Pi are left to the workflow.
+- `GLIBC=2.31`, the default, is the oldest C library that the Linux programs run with: Debian 11 and Ubuntu 20.04 have it. For `linux-armv7-rpi` it is 2.36, that of Raspberry Pi OS 12. The packages of the release workflow need Debian 12's.
+- Only the five targets above. A macOS program needs Apple's own headers, so it has to be made on a Mac; OpenBSD and Haiku are left to the workflow.
 - The Windows programs use the C library that Windows 10 and later have built in.
 
 To compile for another system without making a package, for a quick look:
