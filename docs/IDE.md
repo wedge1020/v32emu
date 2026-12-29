@@ -145,7 +145,7 @@ A link to `lab1/main.c` in `lab1.md` then opens that project. `tools/library.py`
   `main.c`, or the only `.c` file, and what it includes, in the stock dialect. *Use the C library* is `v32cc`'s hosted mode.
 - **C++**: a project with `.cpp` files goes through `v32c++ -g`, all that no other one includes together, then `v32cc` and `v32as`. The headers `<v32/...>` are there, and folders
   called `inc`, `include` and `src` are searched for yours. `.c` files beside the `.cpp` files are compiled by `v32cc` and joined with
-  them, as far as the program uses them; a header needs nothing special for that. A `.c` file with a `main()` of its own stays out. *Compile C through v32c* (Options) takes old Unix C the same way, with v32c++'s C library.
+  them, as far as the program uses them; a header needs nothing special for that. One that does not compile stops the build and shows its errors, also if nothing calls it. A `.c` file with a `main()` of its own stays out. *Compile C through v32c* (Options) takes old Unix C the same way, with v32c++'s C library.
 - **Objects and libraries**: `.v32o` files and `.v32a` libraries in the project are linked with C and C++. Those of `v32cc` (`v32cc -c`, `v32cc --archive`) are for both; for a C++ program compile them with `--target-compat=v32cxx`. A library of
   `v32c++` or `v32c` (`--mklib`) is a list of source files, which have to be in the project where it says. Of a library only what the program needs goes in. An object beside its source (`calc.v32o`, `calc.c`) is not used: the source is compiled anew. The
   stock dialect has neither.
@@ -206,7 +206,7 @@ Text opens in the editor. `.v32`, `.vbin`, `.vtex`, `.vsnd` and `.vmap` open in 
 - **A click on a word** says below where it is in each way of counting, and what it is: number, float, character, the fields of an instruction in binary, a pixel's place and color, a sample's time. The button with a file and a line goes to the source. Shift+click or Shift with the arrows marks more.
 - **Go to**: an offset as they are shown now, in hexadecimal; a range (`20-2F`), which is marked; or a name (`main`).
 
-With the option on, a `.v32`, `.vbin` or `.vmap` that was put into the project with **Import**, and any other file that is not text and has no editor, opens in the viewer too.
+With the option on, a `.v32` or `.vbin` that was put into the project with **Import**, and any other file that is not text and has no editor, opens in the viewer too.
 
 ## The panes
 
@@ -275,6 +275,16 @@ too. In the stock compiler's dialect the line is an `embedded` array of the `.vm
 The numbers are `tiled2vircon`'s: the tiles count from 0, and an empty place is 0 as well. So leave the picture's first tile empty. Tiles flipped in Tiled are shown flipped, but the program gets only their number.
 Everything else that Tiled keeps in the file (objects, properties, groups, more tilesets) stays as it is. Layers may be stored as CSV, XML or Base64, plain, zlib or gzip; what is changed here is written as CSV. Infinite maps and
 Zstandard are not read.
+
+### Maps that are already converted: `.vmap`
+
+A `.vmap` is what `tiled2vircon` makes of one layer: the numbers of the tiles, and nothing else. It opens in the same editor. Since it does not say how wide it is, the width comes from the line of the program that names it, else from the
+`.tmx` with a layer of that name, else it is a guess; the panel has a list to choose another one. The picture is only for looking at it: which one was chosen is kept with the project in this browser, not in the file. A `.vmap` has no layers, and
+painting writes the numbers back. One with numbers that are no tiles, such as -1, opens in the viewer instead.
+
+The line for it has the size, width first: `#tilemap GROUND "ground.vmap" 40 23`, in BASIC `TILEMAP ground, "ground.vmap", 40, 23`, and likewise in the others. The height may be left out, but it is checked if it is there, and a wrong width
+is then noticed. `GROUND_WIDTH` and `GROUND_HEIGHT` come with it; the size of a tile does not. If the map changes its size in the editor, change the line too. The layers of the project's own `.tmx` files can be named this way as well
+(`"obj/ground.vmap"`), but naming the `.tmx` is simpler.
 
 ## Music and effects: `.tone` files
 

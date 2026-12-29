@@ -1,5 +1,13 @@
 # Changes
 
+## 20261229-dev
+- **IDE: `.vmap` files**, the layers that `tiled2vircon` writes. Every language takes one in its tile map line, with its size: `#tilemap GROUND "ground.vmap" 40 23` (with v32cc, v32as, v32c++, v32csharp, V32BASIC and v32lua of
+  20261229-dev). A `.vmap` of the project opens in the tile map editor: the width comes from the program's line, or from the `.tmx` with that layer, and can be chosen; the picture is kept with the project; the line in the panel
+  has the size; painting writes the numbers back. One with numbers that are no tiles (-1) opens in the viewer. docs/IDE.md, "Maps that are already converted"; tutorial 20.
+- **Fix (IDE): a C file that did not compile was left out of a C++ program without an error.** The build went on, and the file's errors were shown as warnings, or not at all if the compiler gave no line. Now the build stops, with the errors of all such
+  files, whether something calls them or not. A `.c` file with a `main()` of its own still stays out. The same if the C files cannot be put into their library.
+- Tests: `tests/ide_paths.js`, `tests/tiles_page.py`, `tests/bytes_page.py`.
+
 ## 20261228-dev
 - **IDE: projects on the web server**, an option: `data-server="/~{user}/cgi-bin/v32store.cgi"` in a page (or `make ide SERVER=...`), and `v32store` on the server (`make store`, `server/v32store.c`).
   Each student's projects are folders of their own account, written as that student: Apache with suEXEC, or OpenBSD's httpd with a slowcgi for each (`server/openbsd.sh`). A course can have its own folder (`data-server-folder`), also a nested one, `2027/cs1320`.

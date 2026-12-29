@@ -17,6 +17,7 @@ writes the file, and `ide/tiles.js`, which is the editor.
 - [The editor](#the-editor)
 - [Into the program](#into-the-program)
 - [The .vmap files](#the-vmap-files)
+  - [A .vmap in `#tilemap`](#a-vmap-in-tilemap)
   - [Build scripts and layers with the same name](#build-scripts-and-layers-with-the-same-name)
 - [Inside tmx.js](#inside-tmxjs)
   - [The XML tree](#the-xml-tree)
@@ -195,6 +196,12 @@ Two consequences:
 
 - A `.tmx` file that cannot be read (infinite, Zstandard) stops the build, even if no source names it.
 - A file of the project wins over the generated one. A stale `obj/Walls.vmap` that came in with an imported `.zip` is used instead of the map. Delete it. (**Open folder** leaves `obj/` out.)
+
+### A .vmap in `#tilemap`
+
+The directives take a `.vmap` as well, with its size, because the file has none: `#tilemap LEVEL "ground.vmap" 40 23` (in BASIC with commas). `ide/tiles.js`'s `line()` writes that line when a `.vmap` is open. The editor
+turns the file into a map with one layer (`V32TMX.raw()`: tile *n* gets the id *n* + 1, and 0 is an empty place), and back into numbers when it is saved (`V32TMX.words()`). `frameOf()` in `ide/ide.js` finds the width, and
+keeps the picture and the tile size with the project. See [IDE.md](../docs/IDE.md#tile-maps-tmx-files).
 
 ### Build scripts and layers with the same name
 

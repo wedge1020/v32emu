@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """tiles_page.py WEB_DIR [PICTURES_DIR]: the tile map editor, the optimizer and what a page can decide (data-languages and so on), in Chromium. WEB_DIR: build/web (make web ide)."""
-import base64, functools, http.server, io, os, sys, tempfile, threading, zipfile
+import base64, functools, http.server, io, os, struct, sys, tempfile, threading, zipfile
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 web = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'build/web'); pictures = sys.argv[2] if len(sys.argv) > 2 else None
@@ -103,6 +103,17 @@ void main( void )
     by('size').click(); by('w').fill('30'); by('h').fill('20'); by('sizes').locator('[type=submit]').click(); tick(); check('another size', len(row(1)) == 30 and row(1)[5] == 4 and row(1, 1)[1] == 8 and 'width="30" height="20"' in text())
     ide('files').locator('[data-file="main.c"]').click(); tick(); ide('files').locator('[data-file="maps/level.tmx"]').click(); tick(2); check('it is all there on coming back', row(1)[5] == 4 and not by('undo').is_disabled())
     p.locator('[data-layer="0"]').click(); check('the first layer needs no name', by('line').inner_text() == '#tilemap LEVEL "maps/level.tmx"', by('line').inner_text())
+
+    # a .vmap in the same editor: its width comes from the program, the picture is kept with the project, and only the numbers are written
+    def raw(name): p.evaluate('v32ide.settled()'); v = bytes(p.evaluate("n => [...v32ide.files()[n]]", name)); return list(struct.unpack('<%di' % (len(v) // 4), v))
+    def put(name, numbers): p.locator('input[data-id=pick]').set_input_files({'name': name, 'mimeType': 'application/octet-stream', 'buffer': struct.pack('<%di' % len(numbers), *numbers)}); p.wait_for_function('n => v32ide.files()[n] !== undefined', arg=name); tick(2)
+    put('Map.vmap', [0] * 600); check('a .vmap opens in the editor, as wide as the map it is made of', p.locator('.tm-root').is_visible() and [S('map')[k] for k in ('width', 'height', 'tw')] == [30, 20, 16], S('map')['width'])
+    put('wall.vmap', [0, 1, 2, 3, 4, 5] * 8); check('another one: a guess', S('map')['width'] * S('map')['height'] == 48 and not by('layers').is_visible() and by('wide').is_visible(), S('map')['width'])
+    by('wide').select_option('6'); tick(); check('another width moves the rows, not the numbers', row(1) == [0, 2, 3, 4, 5, 6] and raw('wall.vmap') == [0, 1, 2, 3, 4, 5] * 8, row(1)); check('its line has the size', by('line').inner_text() == '#tilemap WALL "wall.vmap" 6 8', by('line').inner_text())
+    by('picture').select_option('gfx/tiles.png'); p.wait_for_function("v32ide.studio('tiles').state.map.sets.length === 1"); tick(); choose(7); click(0, 1); check('painting writes the number', raw('wall.vmap')[6:12] == [7, 1, 2, 3, 4, 5], raw('wall.vmap')); by('nums').check(); shot('vmap')
+    ide('files').locator('[data-file="main.c"]').click(); tick(); ide('files').locator('[data-file="Map.vmap"]').click(); tick(2); ide('files').locator('[data-file="wall.vmap"]').click(); tick(2); check('width and picture are still there', S('map')['width'] == 6 and p.evaluate("v32ide.studio('tiles').palette().length") == 1, S('map')['width'])
+    put('minus.vmap', [1, -1, 3, 4]); check('numbers that are no tiles: not in the editor', not p.locator('.tm-root').is_visible())
+    add('new.vmap'); tick(2); check('+ makes one', len(raw('new.vmap')) == 920 and S('map')['width'] == 40)
 
     # the program with it, optimized as well, and a breakpoint in the optimized one
     def words(level, **more):

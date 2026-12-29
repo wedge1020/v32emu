@@ -88,7 +88,7 @@ with sync_playwright() as pw:
     write('main.c', MAIN); build(); p.locator('[data-group=products]').click(); check('the group folds', not product('parts.v32').is_visible()); p.locator('[data-group=products]').click()
 
     # large files, and files of the project
-    by('pick').set_input_files(kib('level.vmap', struct.pack('<6I', 1, 2, 3, 65, 66, 67))); check('a .vmap of the project opens too', until(lambda: p.locator('.by-root').is_visible() and by('file').text_content() == 'level.vmap') and any('00000041' in r for r in rows()), rows()); check('... and can be renamed', by('rename').is_visible() and not by('keep').is_visible())
+    by('pick').set_input_files(kib('level.vmap', struct.pack('<6I', 1, 2, 3, 65, 0xFFFFFFFF, 67))); check('a .vmap of the project opens too, if its numbers are no tiles', until(lambda: p.locator('.by-root').is_visible() and by('file').text_content() == 'level.vmap') and any('00000041' in r for r in rows()), rows()); check('... and can be renamed', by('rename').is_visible() and not by('keep').is_visible())
     by('pick').set_input_files(kib('odd.dat', b'\0\1\2\3\4\5\6')); check('one that ends within a word', until(lambda: by('file').text_content() == 'odd.dat') and any('060504' in r for r in rows()), rows())
     big = b'V32-CART' + plain[8:88] + struct.pack('<2I', 1, 0) + plain[96:128] + plain[128:128 + 12 + 4 * n] + vtex
     by('pick').set_input_files(kib('big.v32', big)); until(lambda: by('file').text_content() == 'big.v32' and p.locator('.by-list tr').count() == 3); view('per').select_option('1'); view('base').select_option('file'); view('code').uncheck(); total = p.evaluate('window.v32ide.bytes().rows()'); check('a large one', total > 900000, total)

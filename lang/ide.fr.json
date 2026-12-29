@@ -743,5 +743,8 @@
  "the key is not right any more: load the page again to sign in": "la clé n’est plus la bonne : rechargez la page pour vous connecter",
  "this file is too large for the server: at most {0} MB": "ce fichier est trop grand pour le serveur : {0} Mo au plus",
  "there is no space left for you on the server": "il ne vous reste plus d’espace sur le serveur",
- "That key is not right.": "Cette clé n’est pas la bonne."
+ "That key is not right.": "Cette clé n’est pas la bonne.",
+ "A .vmap does not say how wide its map is. If the rows look shifted, choose another width.": "Un .vmap ne dit pas quelle est la largeur de sa carte. Si les lignes semblent décalées, choisissez une autre largeur.",
+ "{0} × {1} tiles": "{0} × {1} tuiles",
+ "({0}: does not compile, so the program is not built)": "({0} : ne se compile pas, le programme n’est donc pas construit)"
 }

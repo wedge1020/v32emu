@@ -17,6 +17,7 @@ escribe el archivo, e `ide/tiles.js`, que es el editor.
 - [El editor](#el-editor)
 - [Al programa](#al-programa)
 - [Los archivos .vmap](#los-archivos-vmap)
+  - [Un .vmap en `#tilemap`](#un-vmap-en-tilemap)
   - [Scripts de construcción y capas con el mismo nombre](#scripts-de-construcción-y-capas-con-el-mismo-nombre)
 - [Dentro de tmx.js](#dentro-de-tmxjs)
   - [El árbol XML](#el-árbol-xml)
@@ -195,6 +196,12 @@ Dos consecuencias:
 
 - Un archivo `.tmx` que no se puede leer (infinito, Zstandard) detiene la construcción, aunque ningún fuente lo nombre.
 - Un archivo del proyecto prevalece sobre el generado. Un `obj/Walls.vmap` antiguo que haya llegado con un `.zip` importado se usa en lugar del mapa. Bórralo. (**Abrir carpeta** omite `obj/`.)
+
+### Un .vmap en `#tilemap`
+
+Las directivas también aceptan un `.vmap`, con su tamaño, porque el archivo no lo tiene: `#tilemap LEVEL "ground.vmap" 40 23` (en BASIC, con comas). `line()`, en `ide/tiles.js`, escribe esa línea cuando hay un `.vmap` abierto. El editor
+convierte el archivo en un mapa con una sola capa (`V32TMX.raw()`: la baldosa *n* recibe el id *n* + 1, y 0 es un lugar vacío), y de nuevo en números al guardarlo (`V32TMX.words()`). `frameOf()`, en `ide/ide.js`, averigua el ancho y
+guarda la imagen y el tamaño de las baldosas con el proyecto. Consulta [IDE.es.md](../docs/IDE.es.md#mapas-de-baldosas-archivos-tmx).
 
 ### Scripts de construcción y capas con el mismo nombre
 

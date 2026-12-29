@@ -17,6 +17,7 @@ les nombres qu’un programme reçoit, l’éditeur de cartes de l’IDE, la lig
 - [L’éditeur](#léditeur)
 - [Dans le programme](#dans-le-programme)
 - [Les fichiers .vmap](#les-fichiers-vmap)
+  - [Un .vmap dans `#tilemap`](#un-vmap-dans-tilemap)
   - [Scripts de compilation et calques de même nom](#scripts-de-compilation-et-calques-de-même-nom)
 - [À l’intérieur de tmx.js](#à-lintérieur-de-tmxjs)
   - [L’arbre XML](#larbre-xml)
@@ -195,6 +196,12 @@ Deux conséquences :
 
 - Un fichier `.tmx` qui ne peut pas être lu (infini, Zstandard) arrête la compilation, même si aucun source ne le nomme.
 - Un fichier du projet l’emporte sur celui qui est généré. Un `obj/Walls.vmap` périmé, arrivé avec un `.zip` importé, est utilisé à la place de la carte. Supprimez-le. (**Ouvrir dossier** laisse `obj/` de côté.)
+
+### Un .vmap dans `#tilemap`
+
+Les directives acceptent aussi un `.vmap`, avec sa taille, car le fichier n’en a pas : `#tilemap LEVEL "ground.vmap" 40 23` (en BASIC, avec des virgules). `line()`, dans `ide/tiles.js`, écrit cette ligne quand un `.vmap` est ouvert.
+L’éditeur fait du fichier une carte à un seul calque (`V32TMX.raw()` : la tuile *n* reçoit l’id *n* + 1, et 0 est une place vide), et la remet en nombres à l’enregistrement (`V32TMX.words()`). `frameOf()`, dans `ide/ide.js`, trouve la
+largeur et garde l’image et la taille des tuiles avec le projet. Voir [IDE.fr.md](../docs/IDE.fr.md#cartes-de-tuiles--les-fichiers-tmx).
 
 ### Scripts de compilation et calques de même nom
 

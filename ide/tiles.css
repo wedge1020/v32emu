@@ -11,5 +11,7 @@
 .v32ide .tm-root ol li input[type=checkbox] { margin: 0 2px 0 8px; flex: none; }
 .v32ide .tm-root ol li button { display: block; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .v32ide .tm-line { margin: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #0c1116; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+.v32ide .tm-part { display: contents; }
+.v32ide .tm-part[hidden] { display: none; }
 .v32ide .tm-root form.px-row { margin: 0; }
 .v32ide .px-narrow .tm-pick { max-height: max(200px, 100cqh - 110px); }

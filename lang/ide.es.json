@@ -743,5 +743,8 @@
  "the key is not right any more: load the page again to sign in": "la clave ya no es correcta: vuelve a cargar la página para entrar",
  "this file is too large for the server: at most {0} MB": "este archivo es demasiado grande para el servidor: como máximo {0} MB",
  "there is no space left for you on the server": "no te queda espacio en el servidor",
- "That key is not right.": "Esa clave no es correcta."
+ "That key is not right.": "Esa clave no es correcta.",
+ "A .vmap does not say how wide its map is. If the rows look shifted, choose another width.": "Un .vmap no dice qué ancho tiene su mapa. Si las filas se ven desplazadas, elige otro ancho.",
+ "{0} × {1} tiles": "{0} × {1} baldosas",
+ "({0}: does not compile, so the program is not built)": "({0}: no se compila, así que el programa no se genera)"
 }

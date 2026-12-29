@@ -202,9 +202,7 @@ function pack(def, vbin, textures, sounds) {
 async function maps(tmx) {
   const map = await V32TMX.read(tmx), out = {};
   for (const l of map.layers) {
-    const v = V32TMX.numbers(map, l), b = new DataView(new ArrayBuffer(v.length * 4));
-    v.forEach((t, i) => b.setUint32(4 * i, t, true));
-    out[`${l.name}.vmap`] = new Uint8Array(b.buffer);
+    out[`${l.name}.vmap`] = V32TMX.words(V32TMX.numbers(map, l));
   }
   return out;
 }
@@ -388,18 +386,23 @@ async function build({ name, files, options: chosen = {}, only, products }, tool
       let r = await plusplus_(args, from);
       log.push(...r.said); messages.push(...understand(r.said));
       if (r.status !== 0 || !r.files[`obj/${base}.c`]) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', by, r.status)); return result; }
-      const more_ = [], wrongInC = [];
+      const more_ = [];
       if (joined.length) {                              // through a library, so that only what is called gets in, as with a file nobody uses
-        const own = f => `obj/c/${stem(f).replace(/\//g, '_')}.v32o`, good = [], c_ = free(options.cc).filter(o => /^-[DUIWf]/.test(o));
+        const own = f => `obj/c/${stem(f).replace(/\//g, '_')}.v32o`, good = [], failed = [], c_ = free(options.cc).filter(o => /^-[DUIWf]/.test(o));
         for (const f of joined) {
           const a = ['-c', '-g', '--target-compat=v32cxx', ...headers.flatMap(d => ['-I', d]), ...hints, ...c_, f, '-o', own(f)];
           log.push('v32cc ' + a.join(' '));
           const o = await run(tools.cc, a, r.files, tools.sdk);
-          log.push(...o.said); if (o.status === 0) { messages.push(...understand(o.said)); good.push(own(f)); r = { ...r, files: o.files }; } else wrongInC.push(...understand(o.said));
+          log.push(...o.said); const m = understand(o.said); messages.push(...m);
+          if (o.status === 0) { good.push(own(f)); r = { ...r, files: o.files }; } else { failed.push(f); if (!m.some(x => x.kind === 'error')) fail(tr('{0} failed ({1})', 'v32cc ' + f, o.status), f); }
         }
+        // as with any compiler: a program is not made without one of its files, whether something calls it or not
+        if (failed.length) { log.push(tr('({0}: does not compile, so the program is not built)', failed.join(', '))); return result; }
         if (good.length) {
           const a = ['--archive', '-o', 'obj/c.v32a', ...good]; log.push('v32cc ' + a.join(' '));
-          const o = await run(tools.cc, a, r.files, tools.sdk); log.push(...o.said); if (o.status === 0) { r = { ...r, files: o.files }; more_.push('obj/c.v32a'); }
+          const o = await run(tools.cc, a, r.files, tools.sdk); log.push(...o.said); messages.push(...understand(o.said));
+          if (o.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', 'v32cc --archive', o.status)); return result; }
+          r = { ...r, files: o.files }; more_.push('obj/c.v32a');
         }
       }
       // the C that v32c++ writes still includes the project's own .h files, and lies in obj/: so all folders that such a line could have meant
@@ -407,7 +410,7 @@ async function build({ name, files, options: chosen = {}, only, products }, tool
       const then = ['-g', '--target-compat=v32cxx', ...seen.flatMap(d => ['-I', d]), ...hints, ...free(options.cc), `obj/${base}.c`, ...objects, ...more_, ...archives, '-o', `obj/${base}.asm`, '--no-build-scripts'];
       log.push('v32cc ' + then.join(' '));
       r = await run(tools.cc, then, r.files, tools.sdk);
-      log.push(...r.said); messages.push(...(r.status === 0 ? wrongInC.map(m => ({ ...m, kind: m.kind === 'error' ? 'warning' : m.kind })) : wrongInC), ...understand(r.said));      // C that does not compile matters if something calls it
+      log.push(...r.said); messages.push(...understand(r.said));
       if (r.status !== 0) { if (!messages.some(m => m.kind === 'error')) fail(tr('{0} failed ({1})', 'v32cc', r.status)); return result; }
       made = r.files; assembly = `obj/${base}.asm`;
     } else if (bas.length) {
@@ -532,6 +535,6 @@ async function build({ name, files, options: chosen = {}, only, products }, tool
 const TITLES = { c: 'C', cpp: 'C++', cs: 'C#', bas: 'BASIC', lua: 'Lua', asm: '' };
 const title = l => l === 'asm' ? tr('assembly') : TITLES[l];
 const offered = tools => Object.keys(TITLES).filter(l => l === 'asm' || (l === 'lua' ? tools.lua : tools.cc && tools[{ c: 'cc', cpp: 'cxx', cs: 'cs', bas: 'bas' }[l]]));
-return { build, LEVELS, title, offered, png, texture, sound, maps, layers, definition, pack, extension, nameOf, stem, soundKind, convert, forStock, forV32c, sources };
+return { clean, build, LEVELS, title, offered, png, texture, sound, maps, layers, definition, pack, extension, nameOf, stem, soundKind, convert, forStock, forV32c, sources };
 })();
 if (typeof module !== 'undefined') module.exports = V32BUILD;

@@ -1,4 +1,4 @@
-// The IDE's tile map editor: the tile layers of a Tiled map (.tmx), painted with the tiles of a picture.
+// The IDE's tile map editor: the tile layers of a Tiled map (.tmx), or a .vmap, painted with the tiles of a picture.
 //
 //   const editor = V32TILES.make(parent, { changed(text, name), files(), language(), stock(), error(text) });
 //   await editor.show('level.tmx', bytes);   ...   await editor.flush();   editor.hide();
@@ -22,14 +22,14 @@ const identifier = s => String(s).replace(/\W/g, '_').replace(/^(?=\d|$)/, '_');
 const from = (file, path) => { const out = file.split('/').slice(0, -1); for (const s of String(path).split(/[\\/]+/)) if (s === '..') out.pop(); else if (s && s !== '.') out.push(s); return out.join('/'); };       // a path in a map, from the map's folder
 const to = (file, path) => { const a = file.split('/').slice(0, -1), b = path.split('/'); while (a.length && b.length > 1 && a[0] === b[0]) { a.shift(); b.shift(); } return '../'.repeat(a.length) + b.join('/'); };
 
-// The line that brings a layer into a program, and how a tile of it is read there
+// The line that brings a layer into a program, and how a tile of it is read there. That of a .vmap has the size, which the file does not say
 function line(file, layer, language, { stock = false, first = true, width = 0, height = 0 } = {}) {
-  const base = file.replace(/^.*\//, '').replace(/\.[^.]*$/, ''), id = identifier(first ? base : base + '_' + layer), up = id.toUpperCase(), which = first ? '' : ` "${layer}"`;
-  if (stock) return [`embedded int[ ${height} ][ ${width} ] ${id} = "obj/${base}/${layer}.vmap";`, `${id}[ y ][ x ]`];
+  const base = file.replace(/^.*\//, '').replace(/\.[^.]*$/, ''), id = identifier(first ? base : base + '_' + layer), up = id.toUpperCase(), raw = /\.vmap$/i.test(file), which = raw ? ` ${width} ${height}` : first ? '' : ` "${layer}"`;
+  if (stock) return [`embedded int[ ${height} ][ ${width} ] ${id} = "${raw ? file : `obj/${base}/${layer}.vmap`}";`, `${id}[ y ][ x ]`];
   switch (language) {
     case 'lua': return [`--#tilemap ${id} "${file}"${which}`, `tilemap.get(${id}, x, y)`];
     case 'asm': return [`%tilemap _${id} "${file}"${which}`, `_${id} + y * _${id}_WIDTH + x`];
-    case 'bas': return [`TILEMAP ${id}, "${file}"${first ? '' : `, "${layer}"`}`, `${id}(y, x)`];
+    case 'bas': return [`TILEMAP ${id}, "${file}"${raw ? `, ${width}, ${height}` : first ? '' : `, "${layer}"`}`, `${id}(y, x)`];
     case 'cs': return [`#tilemap ${id} "${file}"${which}`, `${id}[y, x]`];
     default: return [`#tilemap ${up} "${file}"${which}`, `${up}[y][x]`];
   }
@@ -59,10 +59,11 @@ function make(parent, on = {}) {
     <form class="px-row" data-tm="setform"><select data-tm="picture" aria-label="${tr('Picture with the tiles')}"></select><span class="px-group">${number('tw', tr('Tile width'), 16, 1, 1024)}×${number('th', tr('Tile height'), 16, 1, 1024)}</span></form>
     <p class="px-hint" data-tm="note" hidden></p>
     <div class="tm-pick" data-tm="palette"><canvas tabindex="0" aria-label="${tr('Tiles: drag to take several as the brush')}"></canvas></div>
-    <h3>${tr('Layers')}</h3>
+    <div class="tm-part" data-tm="unsaid" hidden><h3>${tr('Width')}</h3><div class="px-row"><select data-tm="wide" aria-label="${tr('Width in tiles')}"></select></div><p class="px-hint">${tr('A .vmap does not say how wide its map is. If the rows look shifted, choose another width.')}</p></div>
+    <div class="tm-part" data-tm="layered"><h3>${tr('Layers')}</h3>
     <ol data-tm="layers" aria-label="${tr('Layers')}"></ol>
     <div class="px-row">${button('add', tr('New layer'), '+', tr('New layer'))}${button('up', tr('Move up'), '↑', tr('Draw it above the next one'))}${button('down', tr('Move down'), '↓', tr('Draw it below the one before'))}${button('drop', tr('Delete layer'), tr('Delete'), tr('Delete layer'))}</div>
-    <label class="px-field">${tr('Name')} <input type="text" data-tm="name" aria-label="${tr('Layer name')}" spellcheck="false"></label>
+    <label class="px-field">${tr('Name')} <input type="text" data-tm="name" aria-label="${tr('Layer name')}" spellcheck="false"></label></div>
     <h3>${tr('In the program')}</h3>
     <pre class="tm-line" data-tm="line" tabindex="0"></pre>
     <div class="px-row">${button('copy', tr('Copy the line'), tr('Copy'), tr('Copy the line'))}<span class="px-hint" data-tm="how"></span></div>
@@ -97,9 +98,10 @@ function make(parent, on = {}) {
   }
   function buttons() { $('undo').disabled = !S.undo.length; $('redo').disabled = !S.redo.length; }
   function later() { pending = true; clearTimeout(timer); timer = setTimeout(flush, 400); }
+  const raw = () => /\.vmap$/i.test(S.name || '');
   function flush() {
     clearTimeout(timer);
-    if (pending && S.map) { pending = false; const name = S.name; try { given = V32TMX.write(S.map); queue = queue.then(() => on.changed?.(given, name)); } catch (e) { on.error?.(`${name}: ${e.message}`); } }
+    if (pending && S.map) { pending = false; const name = S.name; try { if (raw()) { const { width, tw, th, sets: [s] } = S.map; given = V32TMX.words(V32TMX.numbers(S.map, S.map.layers[0])); on.framed?.(name, given.length / 4, { width, tw, th, set: s ? { ...s, node: null } : null }); } else given = V32TMX.write(S.map); queue = queue.then(() => on.changed?.(given, name)); } catch (e) { on.error?.(`${name}: ${e.message}`); } }
     return queue;
   }
 
@@ -296,6 +298,8 @@ function make(parent, on = {}) {
     const why = art.filter(a => a.why).map(a => a.why), note = !m.sets.length ? (pngs.length ? tr('Choose the picture that holds the tiles, and their size.') : tr('First make or import a picture with the tiles, side by side.')) : why.length ? why.join('; ') : !m.flat ? tr('This map is not orthogonal: it is shown as if it were.') : tr('For the program, empty places and the first tile are both 0: best leave the first tile empty.');
     $('note').textContent = note; $('note').hidden = !note;
     $('layers').innerHTML = m.layers.map((l, i) => `<li><input type="checkbox" data-show="${i}" ${l.visible ? 'checked' : ''} aria-label="${tr('Show {0}', esc(l.name))}"><button type="button" data-layer="${i}" aria-current="${i === S.at}">${esc(l.name) || '&nbsp;'}</button></li>`).reverse().join('');      // the upper one first, as they lie
+    $('unsaid').hidden = !raw(); $('layered').hidden = raw();
+    if (raw()) { const n = m.width * m.height, all = []; for (let w = 1; w <= Math.min(n, 4096); w++) if (n % w === 0 && n / w <= 4096 || w === m.width) all.push(w); $('wide').innerHTML = all.map(w => `<option value="${w}"${w === m.width ? ' selected' : ''}>${tr('{0} × {1} tiles', w, n / w)}</option>`).join(''); }
     const l = layer(), near = d => m.layers[S.at + d] && m.layers[S.at + d].parent === l.parent;
     $('up').disabled = !l || !near(1); $('down').disabled = !l || !near(-1); $('drop').disabled = m.layers.length < 2; $('name').disabled = !l; if (l && $('name') !== document.activeElement) $('name').value = l.name;
     if (l) { const [a, b] = line(S.name, l.name, on.language ? on.language() : 'c', { stock: on.stock && on.stock(), first: m.layers[0] === l, width: m.width, height: m.height }); $('line').textContent = a; $('how').innerHTML = tr('then {0}', `<code>${esc(b)}</code>`); }
@@ -319,6 +323,7 @@ function make(parent, on = {}) {
   $('copy').onclick = async () => { const t = $('line').textContent; try { await navigator.clipboard.writeText(t); } catch (e) { const r = document.createRange(); r.selectNodeContents($('line')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); } $('copy').textContent = tr('Copied'); setTimeout(() => { $('copy').textContent = tr('Copy'); }, 1500); };
   for (const b of root.querySelectorAll('[data-tool]')) b.onclick = () => tool(b.dataset.tool);
   $('undo').onclick = () => travel(true); $('redo').onclick = () => travel(false); $('in').onclick = () => closer(); $('out').onclick = () => further(); $('fit').onclick = () => { fit(); redraw(); };
+  $('wide').onchange = () => { const w = +$('wide').value, n = W() * H(); if (w && w !== W()) { change(() => { S.map.width = w; S.map.height = n / w; }); needFit = true; redraw(); } };
   $('grid').onchange = $('nums').onchange = redraw;
   $('size').onclick = () => { $('sizes').hidden = !$('sizes').hidden; $('w').value = W(); $('h').value = H(); if (!$('sizes').hidden) $('w').focus(); }; $('nosize').onclick = () => { $('sizes').hidden = true; };
   $('sizes').onsubmit = e => {
@@ -332,10 +337,10 @@ function make(parent, on = {}) {
 
   async function show(name, data) {
     up(); await flush(); hidden = false;
-    const t = new TextDecoder().decode(data), same = name === S.name && t === given && S.map;
+    const own = /\.vmap$/i.test(name), t = own ? data : new TextDecoder().decode(data), same = name === S.name && S.map && (own ? given.length === t.length && t.every((b, i) => b === given[i]) : t === given);
     if (!same) {
       Object.assign(S, { name, map: null, at: 0, undo: [], redo: [], sel: null, brush: { w: 1, h: 1, ids: new Uint32Array(1) } }); given = t; chosen = null; art = [];
-      try { const m = await V32TMX.read(data); if (!m.layers.length) m.layers.push({ name: tr('Layer'), visible: true, tiles: new Uint32Array(m.width * m.height), parent: m.root }); S.map = m; message.hidden = true; } catch (e) { message.textContent = `${name}: ${e.message}`; message.hidden = false; }
+      try { const m = own ? await V32TMX.raw(data, on.frame(name, data.length / 4)) : await V32TMX.read(data); if (!m.layers.length) m.layers.push({ name: tr('Layer'), visible: true, tiles: new Uint32Array(m.width * m.height), parent: m.root }); S.map = m; message.hidden = true; } catch (e) { message.textContent = `${name}: ${e.message}`; message.hidden = false; }
       needFit = true;
     }
     await pictures();

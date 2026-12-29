@@ -3,6 +3,7 @@
 //   const map = await V32TMX.read(bytes);        map.width, .height, .tw, .th (a tile's size), .sets, .layers: [{ name, tiles, visible }]
 //   V32TMX.numbers(map, map.layers[0])           what a program gets: tiled2vircon's numbers
 //   V32TMX.write(map) -> text                    the layers and tilesets as they are in `map` now
+//   V32TMX.words(tiles), V32TMX.raw(bytes, frame)   a .vmap: the numbers of one layer, which do not say its width: frame is { width, tw, th, set }
 //
 // `tiles` holds Tiled's own ids: 0 is empty, the rest count from the tileset's first id, the upper bits say flipped or turned.
 if (typeof V32LANG === 'undefined') globalThis.V32LANG = require('../lang/lang.js');
@@ -115,6 +116,17 @@ const blank = (width, height, tw, th) => `<?xml version="1.0" encoding="UTF-8"?>
  </layer>
 </map>
 `;
-return { read, write, numbers, tileset, blank, first, FLIPS, MOST };
+// ---- .vmap: what tiled2vircon makes of a layer. Whole little-endian words, a number for each tile ----
+function words(tiles) { const b = new DataView(new ArrayBuffer(tiles.length * 4)); tiles.forEach((t, i) => b.setUint32(4 * i, t, true)); return new Uint8Array(b.buffer); }
+function tilesIn(bytes) {                              // null: not a .vmap, or one with numbers that are no tiles, such as -1
+  const n = bytes.length / 4, v = new DataView(bytes.buffer, bytes.byteOffset, bytes.length); if (!n || n % 1 || n > MOST) return null;
+  const t = Uint32Array.from({ length: n }, (_, i) => v.getUint32(4 * i, true)); return t.every(x => x < 0x0FFFFFFF) ? t : null;
+}
+async function raw(bytes, { width, tw = 16, th = 16, set = null }) {      // as a map with one layer. 0 is shown as an empty place
+  const t = tilesIn(bytes), map = await read(new TextEncoder().encode(blank(width, t.length / width, tw, th)));
+  map.layers[0].tiles = t.map(x => x && x + 1); if (set) map.sets = [{ ...set, node: null, first: 1, source: null }];
+  return map;
+}
+return { read, write, numbers, tileset, blank, first, words, tilesIn, raw, FLIPS, MOST };
 })();
 if (typeof module !== 'undefined') module.exports = V32TMX;

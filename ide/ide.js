@@ -250,10 +250,34 @@ const vircon = {
 const studios = {
   pixels: { files: /\.(png|vtex)$/i, make: at => V32PIXELS.make(at, { ...also, regions: regionsChanged }), show: async (s, f) => s.show(f, await vircon.png(f), files[stem(f) + '.regions'] && text(files[stem(f) + '.regions'])) },
   tone: { files: /\.tone$/i, make: at => V32TONE.make(at, { ...also, wav: (data, name) => addFile(folderOf(opened.f) + name, data), edit: (name, line) => { showFile(name, true); editor.go(line || 1); } }), show: (s, f) => s.show(f, text(files[f])) },
-  tiles: { files: /\.tmx$/i, make: at => V32TILES.make(at, { ...also, files: () => files, stock: () => language() === 'c' && !!chosen().stock }), show: (s, f) => s.show(f, files[f]) },
+  tiles: { files: /\.(tmx|vmap)$/i, make: at => V32TILES.make(at, { ...also, frame: frameOf, framed: (f, count, frame) => { const m = about.maps || (about.maps = {}); m[f] = { ...frame, count, said: widthSaid(f) }; remember(); }, files: () => files, stock: () => language() === 'c' && !!chosen().stock }), show: (s, f) => s.show(f, files[f]) },
   wave: { files: /\.(wav|vsnd|ogg|mp3|flac|aiff?|opus|m4a|aac|wma|au|voc)$/i, make: at => V32WAVE.make(at, also), show: (s, f) => s.show(f, vircon.wav(f)) }
 };
-const folderOf = f => f.replace(/[^/]*$/, ''), studioOf = f => locked(f) ? undefined : EDITORS.find(k => studios[k].files.test(f));
+// A .vmap does not say how wide it is, nor what its tiles look like: the line of the program that names it has the width; what was chosen in the editor is kept with the project
+function widthSaid(f) {
+  let near = 0; const last = p => nameOf(p.replace(/\\+/g, '/')).toLowerCase();
+  for (const s in files) if (/\.(c|h|cpp|cc|cxx|hpp|hh|hxx|cs|lua|asm|inc|bas|bi)$/i.test(s))
+    for (const m of text(files[s]).matchAll(/\btilemap\s+[\w$]+\s*,?\s*"([^"\n]+\.vmap)"\s*,?\s*(\d+)|\bembedded\s+int\s*\[\s*\d+\s*\]\s*\[\s*(\d+)\s*\]\s*\w+\s*=\s*"([^"\n]+\.vmap)"/gi)) {
+      const p = m[1] || m[4], w = +(m[2] || m[3]); if (last(p) !== last(f)) continue;
+      if (V32BUILD.clean(folderOf(s) + p).toLowerCase() === f.toLowerCase()) return w;
+      near = near || w;
+    }
+  return near;
+}
+function frameOf(f, count) {
+  const own = about.maps && about.maps[f], said = widthSaid(f), fits = w => w > 0 && count % w === 0;
+  const frame = own ? { tw: own.tw, th: own.th, set: own.set } : {};
+  if (own && own.count === count && own.said === said) return { ...frame, width: own.width };
+  if (fits(said)) return { ...frame, width: said };
+  if (own && fits(own.width)) return { ...frame, width: own.width };
+  for (const t in files) if (/\.tmx$/i.test(t)) for (const [l] of text(files[t]).matchAll(/<layer\s[^>]*>/g)) {      // the map it was made of
+    const a = k => (new RegExp(`\\s${k}="([^"]*)"`).exec(l) || [])[1], size = k => +(new RegExp(`<map\\s[^>]*\\s${k}="(\\d+)"`).exec(text(files[t])) || [])[1] || 16;
+    if (a('name') === nameOf(stem(f)) && a('width') * a('height') === count) return { tw: size('tilewidth'), th: size('tileheight'), ...frame, width: +a('width') };
+  }
+  let width = count; for (let w = 1; w <= count; w++) if (fits(w) && Math.abs(w - Math.sqrt(count * 16 / 9)) < Math.abs(width - Math.sqrt(count * 16 / 9))) width = w;       // about as wide as a screen
+  return { ...frame, width };
+}
+const folderOf = f => f.replace(/[^/]*$/, ''), studioOf = f => locked(f) || /\.vmap$/i.test(f) && !V32TMX.tilesIn(files[f]) ? undefined : EDITORS.find(k => studios[k].files.test(f));
 const studio = k => { const s = studios[k]; if (!s.at) { s.at = $('art').appendChild(el(`<div class="studio" data-studio="${k}"></div>`)); s.it = s.make(s.at); } return s.it; };
 const flushed = async () => { if (opened) await studio(opened.k).flush(); };
 const show = f => art = art.then(async () => {
@@ -472,7 +496,7 @@ const TYPES = () => {
     ...languages.flatMap(k => [{ group: 'program', ext: k, name: Object.keys(files).some(kindOf) ? 'more' : 'main', what: V32BUILD.title(k).replace(/^./, c => c.toUpperCase()) }, ...(k === 'c' || k === 'cpp' && !LANGUAGES.includes('c') ? [{ group: 'program', ext: 'h', name: 'more', what: tr('C header'), dim: tr('for #include') }] : [])]),
     ...(editor('pixels') ? [{ group: 'graphics', ext: 'png', name: 'picture', what: tr('Picture'), dim: tr('sprites, tiles, a background') }] : []),
     ...(editor('tiles') ? [{ group: 'graphics', ext: 'tmx', name: 'level', what: tr('Tile map'), dim: tr('a level made of tiles') }] : []),
-    { group: 'graphics', id: 'pick-graphics', pick: '.png,.jpg,.jpeg,.gif,.bmp,.webp,.tmx,.tsx,.regions,.vtex', what: tr('From a file…'), dim: 'PNG, VTEX, Tiled' },
+    { group: 'graphics', id: 'pick-graphics', pick: '.png,.jpg,.jpeg,.gif,.bmp,.webp,.tmx,.tsx,.regions,.vtex,.vmap', what: tr('From a file…'), dim: 'PNG, VTEX, Tiled, VMAP' },
     ...(editor('tone') ? [{ group: 'sound', ext: 'tone', name: 'music', what: tr('Music and effects'), dim: tr('as notes, for V32SYNTH') }, { group: 'sound', id: 'pick-midi', pick: '.mid,.midi,audio/midi', what: tr('Music from a MIDI file…'), dim: '' }] : []),
     ...(editor('wave') ? [{ group: 'sound', ext: 'wav', name: 'sound', what: tr('Recording'), dim: tr('from the microphone') }] : []),
     { group: 'sound', id: 'pick-sound', pick: '.wav,.mp3,.ogg,.flac,.aiff,.aif,.opus,.m4a,.vsnd,audio/*', what: tr('From a sound file…'), dim: 'WAV, MP3, Ogg, FLAC, VSND' },
@@ -485,7 +509,7 @@ const TYPES = () => {
 const bare = /^(makefile|readme|license|copying)$/i;
 const freeName = p => { let n = p; for (let i = 2; files[n]; i++) n = p.replace(/(\.[^./]*)?$/, x => `-${i}${x}`); return n; };
 const usualFolder = x => { const c = {}; for (const f in files) if (extension(f) === x) c[folderOf(f)] = (c[folderOf(f)] || 0) + 1; return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || ''; };      // where the project has its others of this kind
-const empty = async p => /\.tmx$/i.test(p) ? bytes(V32TMX.blank(40, 23, 16, 16)) : /\.png$/i.test(p) && PART('pixels') ? V32PIXELS.encode({ width: 64, height: 64, data: new Uint8Array(64 * 64 * 4) })
+const empty = async p => /\.tmx$/i.test(p) ? bytes(V32TMX.blank(40, 23, 16, 16)) : /\.vmap$/i.test(p) ? new Uint8Array(40 * 23 * 4) : /\.png$/i.test(p) && PART('pixels') ? V32PIXELS.encode({ width: 64, height: 64, data: new Uint8Array(64 * 64 * 4) })
   : /\.vtex$/i.test(p) ? vircon.pack('V32-VTEX', [64, 64], new Uint8Array(64 * 64 * 4)) : /\.vsnd$/i.test(p) ? vircon.pack('V32-VSND', [4410], new Uint8Array(4410 * 4)) : /\.tone$/i.test(p) && PART('tone') ? bytes(V32TONE.blank()) : /\.wav$/i.test(p) && PART('wave') ? V32AUDIO.wav(new Int16Array(8820)) : new Uint8Array(0);
 async function newFile(group) {
   // the + of a group has its own kinds; Program has Other as well, for a language of one's own
@@ -545,6 +569,7 @@ on('rename', async () => {
   if (barred(to) && !barred(was)) return tell(tr('Not renamed'), tr('Programs on this page are written in {0}.', titles()));
   if (files[to]) return tell(tr('Not renamed'), tr('{0} is there already.', to));
   await settled(); if (opened) studio(opened.k).hide(); opened = null; await save(); const data = files[was]; if (breaks()[was]) { breaks()[to] = breaks()[was]; delete breaks()[was]; remember(); }
+  if (about.maps && about.maps[was]) { about.maps[to] = about.maps[was]; delete about.maps[was]; remember(); }
   if (about.options && about.options.main === was) { about.options = { ...about.options, main: to }; remember(); }
   file = null; await dropFile(was); editor.forget(was); await addFile(to, data);
 });

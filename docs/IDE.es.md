@@ -145,7 +145,7 @@ Un enlace a `lab1/main.c` en `lab1.md` abre entonces ese proyecto. `tools/librar
   `main.c`, o el único archivo `.c`, y lo que incluya, en el dialecto oficial. *Usar la biblioteca de C* es el modo alojado (*hosted*) de `v32cc`.
 - **C++**: un proyecto con archivos `.cpp` pasa por `v32c++ -g`, con todos los que ningún otro incluye, juntos, y después por `v32cc` y `v32as`. Las cabeceras `<v32/...>` están ahí, y las tuyas se buscan en las
   carpetas llamadas `inc`, `include` y `src`. Los archivos `.c` junto a los `.cpp` los compila `v32cc` y se unen a
-  ellos, en la medida en que el programa los usa; una cabecera no necesita nada especial para ello. Un archivo `.c` con su propio `main()` se queda fuera. *Compilar C con v32c* (Opciones) trata del mismo modo el C del Unix antiguo, con la biblioteca de C de v32c++.
+  ellos, en la medida en que el programa los usa; una cabecera no necesita nada especial para ello. Uno que no se compila detiene la compilación y muestra sus errores, aunque nada lo llame. Un archivo `.c` con su propio `main()` se queda fuera. *Compilar C con v32c* (Opciones) trata del mismo modo el C del Unix antiguo, con la biblioteca de C de v32c++.
 - **Objetos y bibliotecas**: los archivos `.v32o` y las bibliotecas `.v32a` del proyecto se enlazan con C y con C++. Los de `v32cc` (`v32cc -c`, `v32cc --archive`) sirven para ambos; para un programa de C++, compílalos con `--target-compat=v32cxx`. Una biblioteca de
   `v32c++` o `v32c` (`--mklib`) es una lista de archivos fuente, que deben estar en el proyecto donde ella dice. De una biblioteca solo entra lo que el programa necesita. Un objeto junto a su fuente (`calc.v32o`, `calc.c`) no se usa: la fuente se compila de nuevo. El
   dialecto original no tiene ni unos ni otras.
@@ -206,7 +206,7 @@ El texto se abre en el editor. `.v32`, `.vbin`, `.vtex`, `.vsnd` y `.vmap` se ab
 - **Un clic en una palabra** dice abajo dónde está en cada forma de contar y qué es: número, float, carácter, los campos de una instrucción en binario, el lugar y el color de un píxel, el tiempo de una muestra. El botón con un archivo y una línea lleva al código fuente. Mayús+clic, o Mayús con las flechas, marca más.
 - **Ir a**: una posición como las que se muestran ahora, en hexadecimal; un intervalo (`20-2F`), que queda marcado; o un nombre (`main`).
 
-Con la opción activada, un `.v32`, `.vbin` o `.vmap` que se puso en el proyecto con **Importar**, y cualquier otro archivo que no es texto ni tiene editor, también se abre en el visor.
+Con la opción activada, un `.v32` o `.vbin` que se puso en el proyecto con **Importar**, y cualquier otro archivo que no es texto ni tiene editor, también se abre en el visor.
 
 ## Los paneles
 
@@ -276,6 +276,16 @@ la línea de órdenes. En el dialecto del compilador original, la línea es un a
 Los números son los de `tiled2vircon`: las baldosas se cuentan desde 0, y un hueco vacío es también 0. Así que deja vacía la primera baldosa de la imagen. Las baldosas volteadas en Tiled se muestran volteadas, pero el programa solo recibe su número.
 Todo lo demás que Tiled guarda en el archivo (objetos, propiedades, grupos, más conjuntos de baldosas) se queda como está. Las capas pueden estar guardadas como CSV, XML o Base64, sin comprimir, con zlib o con gzip; lo que se cambia aquí se escribe como CSV. Los mapas infinitos y
 Zstandard no se leen.
+
+### Mapas ya convertidos: `.vmap`
+
+Un `.vmap` es lo que `tiled2vircon` hace de una capa: los números de las baldosas y nada más. Se abre en el mismo editor. Como no dice qué ancho tiene, el ancho sale de la línea del programa que lo nombra; si no la hay, del `.tmx` que tenga
+una capa con ese nombre; y si no, se estima. El panel tiene una lista para elegir otro. La imagen solo sirve para verlo: cuál se eligió se guarda con el proyecto en este navegador, no en el archivo. Un `.vmap` no tiene capas, y al pintar se
+escriben de nuevo los números. Si tiene números que no son baldosas, como -1, se abre en el visor.
+
+Su línea lleva el tamaño, primero el ancho: `#tilemap GROUND "ground.vmap" 40 23`, en BASIC `TILEMAP ground, "ground.vmap", 40, 23`, y de forma parecida en los demás. El alto se puede omitir, pero si está se comprueba, y así se nota un ancho
+equivocado. Con ella vienen `GROUND_WIDTH` y `GROUND_HEIGHT`; el tamaño de una baldosa, no. Si el mapa cambia de tamaño en el editor, cambia también la línea. Las capas de los `.tmx` del propio proyecto también se pueden nombrar así
+(`"obj/ground.vmap"`), pero es más sencillo nombrar el `.tmx`.
 
 ## Música y efectos: archivos `.tone`
 

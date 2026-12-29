@@ -145,7 +145,7 @@ Un lien vers `lab1/main.c` dans `lab1.md` ouvre alors ce projet. `tools/library.
   `main.c`, ou l’unique fichier `.c`, et ce qu’il inclut, dans le dialecte d’origine. *Utiliser la bibliothèque C* est le mode hébergé (*hosted*) de `v32cc`.
 - **C++** : un projet avec des fichiers `.cpp` passe par `v32c++ -g`, tous ceux qu’aucun autre n’inclut étant compilés ensemble, puis par `v32cc` et `v32as`. Les fichiers d’en-tête `<v32/...>` y sont, et les dossiers
   nommés `inc`, `include` et `src` sont explorés pour les vôtres. Les fichiers `.c` à côté des fichiers `.cpp` sont compilés par `v32cc` et
-  réunis avec eux, dans la mesure où le programme s’en sert ; un en-tête n’a besoin de rien de spécial pour cela. Un fichier `.c` qui a son propre `main()` reste dehors. *Compiler le C avec v32c* (Options) prend de la même façon le C de l’ancien Unix, avec la bibliothèque C de v32c++.
+  réunis avec eux, dans la mesure où le programme s’en sert ; un en-tête n’a besoin de rien de spécial pour cela. Un fichier qui ne se compile pas arrête la compilation et montre ses erreurs, même si rien ne l’appelle. Un fichier `.c` qui a son propre `main()` reste dehors. *Compiler le C avec v32c* (Options) prend de la même façon le C de l’ancien Unix, avec la bibliothèque C de v32c++.
 - **Objets et bibliothèques** : les fichiers `.v32o` et les bibliothèques `.v32a` du projet sont liés avec le C et le C++. Ceux de `v32cc` (`v32cc -c`, `v32cc --archive`) servent aux deux ; pour un programme C++, compilez-les avec `--target-compat=v32cxx`. Une bibliothèque de
   `v32c++` ou de `v32c` (`--mklib`) est une liste de fichiers source, qui doivent se trouver dans le projet là où elle le dit. D’une bibliothèque n’entre que ce dont le programme a besoin. Un objet à côté de sa source (`calc.v32o`, `calc.c`) n’est pas utilisé : la source est recompilée. Le
   dialecte d’origine n’a ni les uns ni les autres.
@@ -206,7 +206,7 @@ Le texte s’ouvre dans l’éditeur. `.v32`, `.vbin`, `.vtex`, `.vsnd` et `.vma
 - **Un clic sur un mot** dit en bas où il se trouve dans chaque façon de compter, et ce qu’il est : nombre, float, caractère, les champs d’une instruction en binaire, la place et la couleur d’un pixel, l’instant d’un échantillon. Le bouton portant un fichier et une ligne mène au code source. Maj+clic, ou Maj avec les flèches, marque davantage.
 - **Aller à** : une position telle qu’affichée en ce moment, en hexadécimal ; un intervalle (`20-2F`), qui est marqué ; ou un nom (`main`).
 
-Avec l’option activée, un `.v32`, `.vbin` ou `.vmap` mis dans le projet avec **Importer**, et tout autre fichier qui n’est pas du texte et n’a pas d’éditeur, s’ouvre aussi dans la visionneuse.
+Avec l’option activée, un `.v32` ou `.vbin` mis dans le projet avec **Importer**, et tout autre fichier qui n’est pas du texte et n’a pas d’éditeur, s’ouvre aussi dans la visionneuse.
 
 ## Les volets
 
@@ -276,6 +276,16 @@ aussi. Dans le dialecte du compilateur d’origine, la ligne est un tableau `emb
 Les numéros sont ceux de `tiled2vircon` : les tuiles se comptent à partir de 0, et une case vide vaut 0 elle aussi. Laissez donc vide la première tuile de l’image. Les tuiles retournées dans Tiled sont affichées retournées, mais le programme ne reçoit que leur numéro.
 Tout le reste de ce que Tiled garde dans le fichier (objets, propriétés, groupes, autres jeux de tuiles) reste tel quel. Les calques peuvent être enregistrés en CSV, en XML ou en Base64, sans compression, en zlib ou en gzip ; ce qui est modifié ici est écrit en CSV. Les cartes infinies et
 Zstandard ne sont pas lus.
+
+### Cartes déjà converties : `.vmap`
+
+Un `.vmap` est ce que `tiled2vircon` fait d’un calque : les numéros des tuiles, et rien d’autre. Il s’ouvre dans le même éditeur. Comme il ne dit pas sa largeur, celle-ci vient de la ligne du programme qui le nomme, sinon du `.tmx` qui a un
+calque de ce nom, sinon elle est estimée ; le panneau a une liste pour en choisir une autre. L’image ne sert qu’à le voir : celle qui a été choisie est gardée avec le projet dans ce navigateur, pas dans le fichier. Un `.vmap` n’a pas de calques,
+et peindre réécrit les numéros. S’il contient des nombres qui ne sont pas des tuiles, comme -1, il s’ouvre dans la visionneuse.
+
+Sa ligne porte la taille, la largeur d’abord : `#tilemap GROUND "ground.vmap" 40 23`, en BASIC `TILEMAP ground, "ground.vmap", 40, 23`, et de même dans les autres langages. La hauteur peut être omise, mais elle est vérifiée si elle est là, et
+une largeur fausse se remarque alors. `GROUND_WIDTH` et `GROUND_HEIGHT` viennent avec ; la taille d’une tuile, non. Si la carte change de taille dans l’éditeur, changez aussi la ligne. Les calques des `.tmx` du projet peuvent aussi être nommés
+ainsi (`"obj/ground.vmap"`), mais nommer le `.tmx` est plus simple.
 
 ## Musique et effets : les fichiers `.tone`
 
