@@ -1,6 +1,8 @@
 # Changes
 
 ## 20261229-dev
+- **Debug panel: a fifth page, Devices** (`5`, or `Ctrl+Alt+5` with a v32kbd): what is on each gamepad port, a gamepad with what plays it
+  (the keyboard, a controller's name) and its buttons held lit, a v32kbd, a v32mouse, or nothing. README, "Debug panel".
 - **IDE: `.vmap` files**, the layers that `tiled2vircon` writes. Every language takes one in its tile map line, with its size: `#tilemap GROUND "ground.vmap" 40 23` (with v32cc, v32as, v32c++, v32csharp, V32BASIC and v32lua of
   20261229-dev). A `.vmap` of the project opens in the tile map editor: the width comes from the program's line, or from the `.tmx` with that layer, and can be chosen; the picture is kept with the project; the line in the panel
   has the size; painting writes the numbers back. One with numbers that are no tiles (-1) opens in the viewer. docs/IDE.md, "Maps that are already converted"; tutorial 20.

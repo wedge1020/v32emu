@@ -166,7 +166,7 @@ In a browser the **Devices** button has all of this, and the page remembers it f
 
 ## Debug panel
 
-The key left of `1` (`` ` ``) opens it beside the picture. `1` to `4` choose the page; with a v32kbd, `Ctrl+Alt+1` to `4`
+The key left of `1` (`` ` ``) opens it beside the picture. `1` to `5` choose the page; with a v32kbd, `Ctrl+Alt+1` to `5`
 (while the panel is open, those are its pages and not the window's size):
 
 1. **CPU**: registers (those that changed are yellow), and the code from IP on, disassembled
@@ -175,6 +175,8 @@ The key left of `1` (`` ` ``) opens it beside the picture. `1` to `4` choose the
 4. **Load**: CPU and GPU load with their history, and for cycles, GPU pixels, draws, sound channels and the time a frame costs this
    computer: now, average, 95th percentile and peak since the cartridge started. Also how many frames missed their WAIT or
    had draws dropped, and in which frame the peaks were. `R` starts the figures anew
+5. **Devices**: what is on each gamepad port: a gamepad, with what plays it (the keyboard, a controller) and its buttons held lit, a
+   v32kbd or a v32mouse, or nothing
 
 `P` pauses; then `N` runs one frame and `I` one instruction.
 

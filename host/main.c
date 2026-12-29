@@ -122,6 +122,21 @@ static void input(void)                            // pass on what has changed s
     }
 }
 
+// the debug panel's Devices page (panel.h)
+int panel_pad(int p, unsigned *bits, const char **who)
+{
+    static char both[96];
+    *bits = 0;
+    *who = NULL;
+    if (p == devices_keyboard_port()) return 1;
+    if (p == devices_mouse_port()) return 2;
+    if (devices_on(p) || (p != key_pad && !pad[p])) return -1;      // (a v32dev's channel is in the card, not on a port)
+    for (int b = 0; b < V32_BUTTONS; b++) if (held[p][b]) *bits |= 1u << b;
+    if (pad[p] && p == key_pad) { SDL_snprintf(both, sizeof both, T("the keyboard and %s"), SDL_GetGamepadName(pad[p])); *who = both; }
+    else *who = pad[p] ? SDL_GetGamepadName(pad[p]) : T("the keyboard");
+    return 0;
+}
+
 static void connect_pads(void)
 {
     SDL_memset(held, 0, sizeof held);
@@ -1151,7 +1166,7 @@ static bool size_key(const SDL_KeyboardEvent *e)
     if (!(e->mod & SDL_KMOD_CTRL) || e->mod & (SDL_KMOD_SHIFT | SDL_KMOD_GUI)) return false;
     if (e->scancode >= SDL_SCANCODE_1 && e->scancode <= SDL_SCANCODE_9) k = SDLK_1 + (e->scancode - SDL_SCANCODE_1);      // by position: a French keyboard has & é " there
     if (k != SDLK_F && (k < SDLK_1 || k > SDLK_9)) return false;
-    if (panel && (e->mod & SDL_KMOD_ALT) && k >= SDLK_1 && k <= SDLK_4) return false;   // Ctrl+Alt+1 to 4: the debug panel's page (with a v32kbd, the only way)
+    if (panel && (e->mod & SDL_KMOD_ALT) && k >= SDLK_1 && k <= SDLK_5) return false;   // Ctrl+Alt+1 to 5: the debug panel's page (with a v32kbd, the only way)
     if (e->repeat) return true;
     if (k == SDLK_F) { v32web_command('f'); return true; }
     int x = (int)(k - SDLK_0), most = largest();

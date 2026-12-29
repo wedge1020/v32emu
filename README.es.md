@@ -166,7 +166,7 @@ En un navegador, el botón **Dispositivos** tiene todo esto, y la página lo rec
 
 ## Panel de depuración
 
-La tecla a la izquierda del `1` (`` ` ``) lo abre junto a la imagen. De `1` a `4` eligen la página; con un v32kbd, de `Ctrl+Alt+1` a `4`
+La tecla a la izquierda del `1` (`` ` ``) lo abre junto a la imagen. De `1` a `5` eligen la página; con un v32kbd, de `Ctrl+Alt+1` a `5`
 (con el panel abierto son sus páginas, y no el tamaño de la ventana):
 
 1. **CPU**: los registros (los que han cambiado, en amarillo) y el código desde IP, desensamblado
@@ -175,6 +175,8 @@ La tecla a la izquierda del `1` (`` ` ``) lo abre junto a la imagen. De `1` a `4
 4. **Carga**: carga de CPU y GPU con su historial, y para los ciclos, los píxeles de GPU, los dibujos, los canales de sonido y el tiempo que un fotograma le cuesta a este
    equipo: ahora, media, percentil 95 y máximo desde que arrancó el cartucho. También cuántos fotogramas se saltaron su WAIT o
    tuvieron dibujos omitidos, y en qué fotograma se dieron los picos. `R` pone las cifras a cero
+5. **Dispositivos**: qué hay en cada puerto de mando: un mando, con quién lo maneja (el teclado, un mando físico) y sus botones pulsados
+   iluminados, un v32kbd o un v32mouse, o nada
 
 `P` pausa; después `N` ejecuta un fotograma e `I` una instrucción.
 

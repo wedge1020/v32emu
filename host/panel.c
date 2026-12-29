@@ -1,11 +1,11 @@
-// The debug panel: registers and code, memory, IOPorts, CPU and GPU load. It only looks; v32sim is
+// The debug panel: registers and code, memory, IOPorts, CPU and GPU load, what is on the gamepad ports. It only looks; v32sim is
 // the debugger. SDL's built-in 8 x 8 font: 41 columns by 35 rows.
 #include "panel.h"
 #include "v32core.h"
 #include "lang.h"
 #include "text.h"
 
-enum { REGISTERS, MEMORY, PORTS, LOAD, PAGES };
+enum { REGISTERS, MEMORY, PORTS, LOAD, DEVICES, PAGES };
 static int      page;
 static uint32_t address;                 // MEMORY: the first word shown
 static int      ports_top;
@@ -205,15 +205,38 @@ static void load(host_load host)
     SAY(DIM, T("clears %d  texture changes %d"), s.clears, s.textures);
 }
 
+// what is on each gamepad port: a gamepad with what plays it and its buttons held lit, a v32kbd, a v32mouse, or nothing
+static void devices(void)
+{
+    static const char *c[V32_BUTTONS] = { "<", ">", "^", "v", "St", "A", "B", "X", "Y", "L", "R" };
+    for (int p = 0; p < 4 && row < ROWS - 1; p++) {
+        unsigned held;
+        const char *who;
+        int kind = panel_pad(p, &held, &who);
+        if (kind < 0)  { SAY(DIM, T("%d  nothing"), p + 1); continue; }
+        if (kind == 1) { SAY(TEXT, "%d  v32kbd", p + 1); continue; }
+        if (kind == 2) { SAY(TEXT, "%d  v32mouse", p + 1); continue; }
+        char t[64];
+        int k = SDL_snprintf(t, sizeof t, "%d  %-8s ", p + 1, T("gamepad"));
+        at(0, row, TEXT, t);
+        for (int i = 0, x = k; i < V32_BUTTONS; i++) {
+            at(x, row, held >> i & 1 ? HOT : 0x3A4048, c[i]);
+            x += (int)SDL_strlen(c[i]) + 1;
+        }
+        row++;
+        if (who) SAY(DIM, "   %.36s", who);
+        row++;
+    }
+}
+
 void panel_draw(SDL_Renderer *renderer, bool paused, host_load host)
 {
     ren = renderer;
     row = 0;
     SDL_FRect box = { V32_WIDTH, 0, PANEL_W, V32_HEIGHT };
     color(0x10161C); SDL_RenderFillRect(ren, &box);
-    const char *title[PAGES] = { "1 CPU", T("2 Memory"), T("3 Ports"), T("4 Load") };
-    static const int column[PAGES] = { 0, 7, 17, 27 };
-    for (int i = 0; i < PAGES; i++) at(column[i], 0, i == page ? HOT : DIM, title[i]);
+    const char *title[PAGES] = { "1 CPU", T("2 Memory"), T("3 Ports"), T("4 Load"), T("5 Devices") };
+    for (int i = 0, x = 0; i < PAGES; i++) { at(x, 0, i == page ? HOT : DIM, title[i]); x += (int)SDL_utf8strlen(title[i]) + 1; }
     row = 1;
     SAY(paused ? HOT : DIM, "%s", paused ? T("paused: P go on, N frame, I instruction") : T("P pause"));
     row++;
@@ -222,6 +245,7 @@ void panel_draw(SDL_Renderer *renderer, bool paused, host_load host)
     case MEMORY:    memory(); break;
     case PORTS:     ports(); break;
     case LOAD:      load(host); break;
+    case DEVICES:   devices(); break;
     }
 }
 

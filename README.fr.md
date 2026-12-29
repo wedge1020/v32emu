@@ -166,7 +166,7 @@ Dans un navigateur, le bouton **Périphériques** propose tout cela, et la page 
 
 ## Panneau de débogage
 
-La touche à gauche du `1` (`` ` ``) l’ouvre à côté de l’image. `1` à `4` choisissent la page ; avec un v32kbd, `Ctrl+Alt+1` à `4`
+La touche à gauche du `1` (`` ` ``) l’ouvre à côté de l’image. `1` à `5` choisissent la page ; avec un v32kbd, `Ctrl+Alt+1` à `5`
 (quand le panneau est ouvert, ce sont ses pages et non la taille de la fenêtre) :
 
 1. **CPU** : les registres (ceux qui ont changé sont en jaune), et le code à partir d’IP, désassemblé
@@ -175,6 +175,8 @@ La touche à gauche du `1` (`` ` ``) l’ouvre à côté de l’image. `1` à `4
 4. **Charge** : la charge du CPU et du GPU avec leur historique, et pour les cycles, les pixels du GPU, les dessins, les canaux sonores et le temps qu’une trame coûte à cet
    ordinateur : maintenant, moyenne, 95e centile et maximum depuis le démarrage de la cartouche. Ainsi que le nombre de trames qui ont manqué leur WAIT ou
    dont des dessins ont été abandonnés, et dans quelle trame se sont produits les maxima. `R` remet les mesures à zéro
+5. **Périphériques** : ce qui est branché sur chaque port de manette : une manette, avec ce qui la joue (le clavier, une manette
+   physique) et ses boutons enfoncés allumés, un v32kbd ou un v32mouse, ou rien
 
 `P` met en pause ; puis `N` exécute une trame et `I` une instruction.
 
