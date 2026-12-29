@@ -39,8 +39,14 @@ box.innerHTML = `
 </div>
 ${has('pad') ? `<div class="pad" aria-label="${tr('On-screen gamepad')}">
   <div class="cross"><button data-b="9">L</button><button data-b="2">▲</button><button data-b="10">R</button><button data-b="0">◀</button><button data-b="3">▼</button><button data-b="1">▶</button></div>
-  <button data-b="4">Start</button>
+  <div class="mid"><button data-b="4">Start</button><button data-id="arrange" title="${tr('Arrange the buttons')}" aria-label="${tr('Arrange the buttons')}">⇄</button></div>
   <div class="four"><button data-b="7">X</button><button data-b="8">Y</button><button data-b="5">A</button><button data-b="6">B</button></div>
+</div>
+<div class="devices" data-id="padlist" hidden>
+  ${[['dir', tr('Directions'), [['cross', tr('cross')], ['keys', tr('like the keys W A S D')]]],
+     ['lr', tr('L and R'), [['sides', tr('one on each side')], ['left', tr('both with the directions')], ['right', tr('both with X Y A B')]]],
+     ['four', 'X Y A B', [['diamond', tr('diamond')], ['square', tr('square, like the keys A S Z X')]]]].map(([id, name, l]) => `<label>${name}
+    <select data-pad="${id}"><option value="">${tr('to suit the screen')}</option>${l.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`).join('')}
 </div>` : ''}
 <nav>
   ${button('open', 'cart', tr('Open…'), tr('A cartridge or BIOS; with a V32TRACE meta and labels file if you like'))}
@@ -393,6 +399,32 @@ click('mute', () => { muted = !muted; call('v32web_mute', null, +muted); $('mute
 for (const b of box.querySelectorAll('[data-b]')) {
   const press = down => e => { e.preventDefault(); call('v32web_button', null, +b.dataset.b, down); };
   b.onpointerdown = press(1); b.onpointerup = b.onpointercancel = b.onpointerleave = press(0);
+}
+// How they are arranged: the visitor's choice, the same for every page of this site; what is not chosen follows the screen.
+// page.css has the places; L and R move into the group that they belong to
+if (has('pad')) {
+  const pad = box.querySelector('.pad'), selects = [...box.querySelectorAll('select[data-pad]')], small = matchMedia('(max-width: 600px), (max-height: 500px)'), low = matchMedia('(max-height: 500px)');
+  let mine = {}; try { mine = JSON.parse(localStorage.getItem('v32emu-pad')) || {}; } catch (e) {}
+  const arrange = () => {
+    const now = { dir: mine.dir || (low.matches ? 'keys' : 'cross'), lr: mine.lr || (small.matches ? 'sides' : 'left'), four: mine.four || (low.matches ? 'square' : 'diamond') };
+    Object.assign(pad.dataset, now);
+    const [cross, four] = ['.cross', '.four'].map(c => pad.querySelector(c)), [l, r] = [9, 10].map(n => pad.querySelector(`[data-b="${n}"]`));
+    (now.lr === 'right' ? four : cross).prepend(l); (now.lr === 'left' ? cross : four).append(r);
+  };
+  for (const s of selects) {
+    s.value = mine[s.dataset.pad] || ''; if (s.selectedIndex < 0) { delete mine[s.dataset.pad]; s.value = ''; }
+    s.onchange = () => { mine[s.dataset.pad] = s.value; try { localStorage.setItem('v32emu-pad', JSON.stringify(mine)); } catch (e) {} arrange(); };
+  }
+  small.addEventListener('change', arrange); low.addEventListener('change', arrange); arrange();
+  click('arrange', () => { $('padlist').hidden = !$('padlist').hidden; });
+  // Not beside a real keyboard. A browser does not tell whether there is one, so the first key says it, and a finger on the picture takes it back.
+  // Keys in a text field do not count (the keyboard on the screen types there), nor do a phone's own buttons
+  const show = yes => {
+    if (pad.hidden === !yes) return;
+    pad.hidden = !yes; if (!yes) { $('padlist').hidden = true; if (ready) for (const b of pad.querySelectorAll('[data-b]')) call('v32web_button', null, +b.dataset.b, 0); }
+  };
+  addEventListener('keydown', e => { if (e.code && !/^(Unidentified|Audio|Media|Volume|Power|Browser|Launch)/.test(e.code) && !e.target.closest?.('input, textarea, select, [contenteditable]')) show(false); }, true);
+  box.querySelector('.screen').addEventListener('pointerdown', e => { if (e.pointerType === 'touch') show(true); }, true);
 }
 
 // ---- the debugger: v32sim's, whose answers and commands go through this pane ----

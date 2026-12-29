@@ -73,7 +73,9 @@ Atributos del elemento `data-v32emu`:
 
 Funciones: `open`, `reload`, `restart`, `panel` (panel de depuración, pausa, avance paso a paso), `random`, `trace`, `fullscreen`, `sound` (el
 botón Silenciar), `card` (guardarla y cargarla como archivo), `status` (fotogramas por segundo), `debugger`, `devices`
-(elegir teclado, ratón, discos y terminal), `pad` (mando en pantalla en pantallas táctiles).
+(elegir teclado, ratón, discos y terminal), `pad` (mando en pantalla en pantallas táctiles;
+su botón ⇄ lo recoloca: direcciones en cruz o como W A S D, L y R uno a cada lado o juntos a la izquierda o a la derecha, X Y A B en rombo o en cuadrado.
+Desaparece con la primera tecla de un teclado de verdad, y vuelve al tocar la imagen).
 Omitir una quita su botón y su tecla. El programa de escritorio tiene lo mismo con `--features=LIST`.
 
 Esto ordena una página; no es un candado. Quien pueda editar la página, o descargar el cartucho, puede hacerlo.

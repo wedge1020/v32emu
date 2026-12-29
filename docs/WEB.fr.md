@@ -73,7 +73,9 @@ Les attributs de l’élément `data-v32emu` :
 
 Fonctions : `open`, `reload`, `restart`, `panel` (panneau de débogage, pause, pas à pas), `random`, `trace`, `fullscreen`, `sound` (le
 bouton Muet), `card` (l’enregistrer et la charger sous forme de fichier), `status` (images par seconde), `debugger`, `devices`
-(choix du clavier, de la souris, des disques et du terminal), `pad` (manette à l’écran sur les écrans tactiles).
+(choix du clavier, de la souris, des disques et du terminal), `pad` (manette à l’écran sur les écrans tactiles ;
+son bouton ⇄ la réarrange : directions en croix ou comme W A S D, L et R de chaque côté ou ensemble à gauche ou à droite, X Y A B en losange ou en carré.
+Elle disparaît à la première touche d’un vrai clavier, et revient quand on touche l’image).
 En omettre une retire son bouton et sa touche. Le programme de bureau offre la même chose avec `--features=LIST`.
 
 Cela met de l’ordre dans une page ; ce n’est pas un verrou. Qui peut modifier la page, ou télécharger la cartouche, peut le faire.

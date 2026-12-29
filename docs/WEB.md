@@ -73,7 +73,9 @@ Attributes of the `data-v32emu` element:
 
 Features: `open`, `reload`, `restart`, `panel` (debug panel, pause, stepping), `random`, `trace`, `fullscreen`, `sound` (the
 Mute button), `card` (save and load it as a file), `status` (frames per second), `debugger`, `devices`
-(choosing keyboard, mouse, disks and terminal), `pad` (on-screen gamepad on touch screens).
+(choosing keyboard, mouse, disks and terminal), `pad` (on-screen gamepad on touch screens;
+its ⇄ button rearranges it: directions as a cross or like W A S D, L and R on each side or together left or right, X Y A B as a diamond or a square.
+It goes away at the first key of a real keyboard, and comes back when the picture is touched).
 Leaving one out takes away its button and its key. The desktop program has the same with `--features=LIST`.
 
 This tidies a page; it is not a lock. Whoever can edit the page, or download the cartridge, can do so.

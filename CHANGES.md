@@ -15,7 +15,7 @@
 - **`make dist-all`**: every package that this computer can make, in one go: the web pages with the IDE, on a Mac those for macOS (both kinds), and with Zig those for Windows and Linux. What fails is listed at the end, and the rest is made all the same. `TARGETS=` for some of
   them. `make release-build TARGET=linux-armv7-rpi` is new too: the 32-bit Raspberry Pi, with Zig.
 - **`make archive` keeps the packages**: those of this version in `build/dist` go beside the archive before `build/` is deleted, and a web package is made of pages that are in none yet. An older package for the same system goes. docs/BUILD.md.
-- **Gamepad on touch screens laid out anew**: L and R with the directions on the left, Start in the middle, X, Y, A and B on the right, placed as on a gamepad. The buttons fit themselves to the width, and with little height (a phone on its side) they take two rows.
+- **Gamepad on touch screens laid out anew**, Start in the middle, and its ⇄ button rearranges it: directions as a cross or like the keys W A S D; L and R one on each side, both with the directions, or both with X Y A B; these as a diamond or as a square like the keys. The choice is kept. Without one it follows the screen: on a phone L and R are on each side, on a tablet with the directions, and a phone on its side gets the low forms. It goes away at the first key of a real keyboard (a browser does not tell sooner that there is one), and comes back when the picture is touched.
 - Fix: a broken link in tutorial 20 (French), which stopped `make langcheck`.
 - Tests: `tests/pack_page.py` is new; `tests/ide_paths.js`, `tests/tiles_page.py`, `tests/bytes_page.py`.
 
