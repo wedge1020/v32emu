@@ -1,1 +1,1 @@
-#define VERSION "20261229-dev"
+#define VERSION "20270101-release"
