@@ -1,5 +1,9 @@
 # Changes
 
+## 20270101-release
+- Release workflow: the release no longer waits for the macOS packages; a job `macos-upload` adds them when GitHub had a Mac. When something else fails, the
+  release is still made, as a draft whose text says what is missing.
+
 ## 20261229-dev
 - **Debug panel: a fifth page, Devices** (`5`, or `Ctrl+Alt+5` with a v32kbd): what is on each gamepad port, a gamepad with what plays it
   (the keyboard, a controller's name) and its buttons held lit, a v32kbd, a v32mouse, or nothing. README, "Debug panel".

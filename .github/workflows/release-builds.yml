@@ -24,7 +24,7 @@ on:
         required: false
         default: false
       with_macos:
-        description: 'Build the macOS packages here. Off when GitHub has no Macs to spare: `make release-build` and `make release-upload` on a Mac add them'
+        description: 'Build the macOS packages here. The release does not wait for them: they join it when GitHub has a Mac free. Without one, `make release-build` and `make release-upload` on a Mac add them'
         type: boolean
         required: false
         default: true
@@ -281,8 +281,8 @@ jobs:
           path: build/dist/${{ env.DISTNAME }}.zip
           retention-days: ${{ inputs.build_type == 'test' && 2 || 0 }}
 
-  # A job of its own, because GitHub does not always have a Mac: jobs then wait, and are cancelled without having begun. The release is made all the same,
-  # and says what it lacks. Each on its own kind of machine, so that the tests run there
+  # A job of its own that nothing waits for, because GitHub does not always have a Mac: jobs then wait for hours, and are cancelled without having begun.
+  # The job `macos-upload` puts the packages into the release when there are any. Each on its own kind of machine, so that the tests run there
   macos:
     name: Build (macos-${{ matrix.arch }})
     needs: [version, web]
@@ -326,12 +326,12 @@ jobs:
           retention-days: ${{ inputs.build_type == 'test' && 2 || 0 }}
 
   # As in the other tools: a draft (unless publish_release), a tag v<VERSION> at the commit that was built, -dev versions as pre-releases;
-  # run again for the same version, it replaces the zips. The only job that can write to the repository.
+  # run again for the same version, it replaces the zips. When something fails, the release is made all the same, always as a draft then: it has the packages
+  # that did build, and its text begins with what is missing. Only with no package at all is there none.
   release:
     name: ${{ inputs.publish_release && 'Publish Release' || 'Create Draft Release' }}
-    needs: [version, build, macos, web]
-    # always(): also when a macOS job was cancelled, or left out. What must be there is looked at below, and the web and build jobs must have gone well
-    if: always() && inputs.build_type == 'release' && needs.web.result == 'success' && needs.build.result == 'success'
+    needs: [version, web, build]
+    if: ${{ !cancelled() && inputs.build_type == 'release' && needs.version.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -350,26 +350,32 @@ jobs:
         with:
           name: sources
       - name: Check the Packages
+        id: check
         shell: bash
+        env:
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          MISSING=0
+          ls artifacts/*.zip || { echo "::error::no package was built: there is nothing to release"; exit 1; }
+          : > problems.txt
           for target in web windows-x86_64 linux-x86_64 linux-arm64; do
             zip="artifacts/${{ env.PROJECT_NAME }}-${VERSION}-${target}.zip"
-            [ -f "$zip" ] || { echo "::error::$zip is missing"; MISSING=1; }
-          done
-          [ "$MISSING" = 0 ]
-          for target in macos-arm64 macos-x86_64; do
-            [ -f "artifacts/${{ env.PROJECT_NAME }}-${VERSION}-${target}.zip" ] || echo "::warning::no ${target} package. On a Mac: make release-build (MAC_ARCH=x86_64 for the Intel one), make release-upload"
+            [ -f "$zip" ] || { echo "::error::$zip is missing"; echo "- no $target package" >> problems.txt; }
           done
           for target in windows-arm64 linux-armv7-rpi openbsd-x86_64 openbsd-arm64 haiku-x86_64; do
             [ -f "artifacts/${{ env.PROJECT_NAME }}-${VERSION}-${target}.zip" ] || echo "::warning::no ${target} package: that (optional) build did not succeed"
           done
-          ls -l artifacts
+          for job in $(jq -r 'to_entries[] | select(.value.result != "success") | .key' <<< "$NEEDS"); do
+            echo "::error::the job '$job' failed"; echo "- the job \`$job\` failed: see the run in Actions" >> problems.txt
+          done
+          if [ -s problems.txt ]; then echo "complete=false" >> "$GITHUB_OUTPUT"; else echo "complete=true" >> "$GITHUB_OUTPUT"; fi
       - name: Write the Checksums and the Release Text
         shell: bash
         run: |
           (cd artifacts && sha256sum -- *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
-          sed "s|@VERSION@|${VERSION}|g" .github/release-notes.md > release-notes.md
+          if [ -s problems.txt ]; then
+            { echo "> [!WARNING]"; echo "> This release is not complete (take this note out before you publish it):"; sed 's/^/> /' problems.txt; echo; } > release-notes.md
+          else : > release-notes.md; fi
+          sed "s|@VERSION@|${VERSION}|g" .github/release-notes.md >> release-notes.md
           { echo; echo "## Built from"; echo; echo "SDL $SDL_VERSION, Emscripten $EMSCRIPTEN_VERSION, and:"; echo; echo '```text'; cat sources.txt; echo '```'; } >> release-notes.md
       - uses: softprops/action-gh-release@v2
         with:
@@ -377,9 +383,32 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: "${{ env.PROJECT_NAME }} Release v${{ needs.version.outputs.version }}"
           body_path: release-notes.md
-          draft: ${{ !inputs.publish_release }}
+          draft: ${{ !inputs.publish_release || steps.check.outputs.complete != 'true' }}
           prerelease: ${{ contains(needs.version.outputs.version, '-dev') }}
           fail_on_unmatched_files: true
           files: |
             artifacts/*.zip
             artifacts/SHA256SUMS.txt
+
+  # The macOS packages join the release when there are any, with their checksums
+  macos-upload:
+    name: Add the macOS Packages
+    needs: [version, macos, release]
+    if: ${{ !cancelled() && inputs.with_macos && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: ${{ env.PROJECT_NAME }}-package-macos*
+          merge-multiple: true
+      - name: Into the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -- artifacts/*-macos-*.zip
+          [ -f "$1" ] || { echo "::warning::no macOS package was made. On a Mac: make release-build (MAC_ARCH=x86_64 for the Intel one), make release-upload"; exit 0; }
+          YES=1 REPO="$GITHUB_REPOSITORY" sh tools/release-upload.sh "$@"
