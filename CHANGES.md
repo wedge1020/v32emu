@@ -3,6 +3,8 @@
 ## 20270101-release
 - Release workflow: the release no longer waits for the macOS packages; a job `macos-upload` adds them when GitHub had a Mac. When something else fails, the
   release is still made, as a draft whose text says what is missing.
+- Release workflow: a push that changes the workflow while a release is being built no longer makes its last step fail (403).
+- Release workflow: the Haiku zip is made on R1/beta6. Haiku took the packages of R1/beta5 off its servers, so nothing could be installed there any more.
 
 ## 20261229-dev
 - **Debug panel: a fifth page, Devices** (`5`, or `Ctrl+Alt+5` with a v32kbd): what is on each gamepad port, a gamepad with what plays it

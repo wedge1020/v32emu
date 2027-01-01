@@ -20,7 +20,7 @@ This is the first release (`@VERSION@`). **Try it without installing anything:**
 | `v32emu-@VERSION@-macos-arm64.zip`, `-macos-x86_64.zip` | macOS 11 and later, Apple silicon and Intel |
 | `v32emu-@VERSION@-linux-x86_64.zip`, `-linux-arm64.zip`, `-linux-armv7-rpi.zip` | Linux with glibc 2.36 or later (Debian 12, Ubuntu 23.04, Raspberry Pi OS 12...); arm64 is also the one for a 64-bit Raspberry Pi, armv7-rpi for a 32-bit system on it |
 | `v32emu-@VERSION@-openbsd-x86_64.zip`, `-openbsd-arm64.zip` | OpenBSD, with the `sdl3` package |
-| `v32emu-@VERSION@-haiku-x86_64.zip` | Haiku R1/beta 5 |
+| `v32emu-@VERSION@-haiku-x86_64.zip` | Haiku R1/beta 6 |
 | `v32emu-@VERSION@-web.zip` | a folder for a web server: the emulator, the IDE and the tutorials. `v32emu.html` and `v32ide.html` in it also open from the disk |
 
 macOS, Windows on ARM, 32-bit ARM, OpenBSD and Haiku are included when their (optional) builds succeeded. Check a download against `SHA256SUMS.txt`.
